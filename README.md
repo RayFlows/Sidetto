@@ -36,7 +36,7 @@
 
 [GitHub Releases](https://github.com/RayFlows/Sidetto/releases)
 
-[CNB 国内源](https://cnb.cool/fouramstage/SideStage)
+[CNB 国内源](https://cnb.cool/fouramstage/Sidetto)
 
 目前提供 Windows 10 / 11 x64 安装包，下载文件名以 `-Setup-x64.exe` 结尾的安装程序即可（不需要单独装.NET）。
 

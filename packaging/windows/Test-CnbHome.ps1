@@ -20,7 +20,7 @@ $savedProtocols = $env:GIT_ALLOW_PROTOCOL
 
 function Invoke-RestMethod([uri] $Uri) {
     <# 旧正式版与新测试版使用不同名称，所有附件都在本机生成。 #>
-    if ($Uri.AbsoluteUri -cnotmatch '^https://cnb.cool/example/mirror/-/releases/tags/(v[^/]+)$') { throw '意外的发行来源。' }
+    if ($Uri.AbsoluteUri -cnotmatch '^https://cnb\.cool/(?:example/mirror|fouramstage/Sidetto)/-/releases/tags/(v[^/]+)$') { throw '意外的发行来源。' }
     $tagName = $Matches[1]
     $brand = if ($tagName -like 'v0.*' -or $tagName -eq 'v1.0.0-beta.2') { 'SideStage' } else { 'Sidetto' }
     @{ tag_name = $tagName; draft = $false; assets = @(@{ name = "$brand-$($tagName.Substring(1))-Setup-x64.exe"; size = 1024 }) }
@@ -62,8 +62,10 @@ try {
     git -C $origin commit -qm 'project renamed, installer unchanged'
     git -C $origin tag v0.9.3
     [IO.File]::WriteAllText((Join-Path $origin 'released.txt'), 'new')
-    [IO.File]::WriteAllText((Join-Path $origin 'README.md'), "# SideStage`n`n原发行说明")
-    git -C $origin add released.txt README.md
+    $links = "[CNB](https://cnb.cool/fouramstage/SideStage) [GitHub](https://github.com/RayFlows/SideStage/releases)"
+    [IO.File]::WriteAllText((Join-Path $origin 'README.md'), "# SideStage`n`n原发行说明`n$links")
+    [IO.File]::WriteAllText((Join-Path $origin 'README.en.md'), $links)
+    git -C $origin add released.txt README.md README.en.md
     git -C $origin commit -qm 'new'
     git -C $origin tag -a v1.0.0-beta.10 -m 'annotated'
     git -C $origin tag v1.0.0
@@ -134,6 +136,34 @@ try {
     try { Invoke-TestSync 'v1.0.0-beta.10'; throw '未拒绝覆盖手工分支。' }
     catch { if ($_.Exception.Message -notlike '*不是发布镜像维护的分支*') { throw } }
     if ((Get-TestMain) -ne $manual) { throw '手工分支被修改。' }
+
+    # 用同一个发布标签分别更新两个独立镜像，后续发布测试版时旧首页仍保留迁移说明。
+    git config --add "url.$from.insteadOf" 'https://github.com/RayFlows/Sidetto.git'
+    foreach ($name in 'SideStage','Sidetto') {
+        $target = Join-Path $root "$name.git"
+        git init -q --bare -b main $target
+        $localUrl = [UriBuilder]::new('file','',-1,$target.Replace('\','/')).Uri.AbsoluteUri
+        git config "url.$localUrl.insteadOf" "https://cnb.cool/fouramstage/$name.git"
+        $options = @{ GitHubRepository='RayFlows/Sidetto'; CnbRepository="fouramstage/$name" }
+        & $script @options -Tag v1.0.0
+        & $script @options -Tag v1.1.0-beta.1
+        $readme = (git -C $target show main:README.md) -join "`n"
+        if ($name -ceq 'SideStage') {
+            if (!$readme.Contains('SideStage 已更名为 Sidetto') -or !$readme.Contains('检查更新') -or
+                !$readme.Contains('https://cnb.cool/fouramstage/Sidetto)') -or $readme -match '原发行说明|/download/') {
+                throw '旧镜像首页缺少迁移说明或出现了重复下载入口。'
+            }
+        } else {
+            $english = (git -C $target show main:README.en.md) -join "`n"
+            foreach ($page in $readme,$english) {
+                if ($page -match '(RayFlows|fouramstage)/SideStage' -or !$page.Contains('https://cnb.cool/fouramstage/Sidetto)') -or
+                    !$page.Contains('https://github.com/RayFlows/Sidetto/releases')) { throw '新镜像仍指向旧仓库。' }
+            }
+            if ($readme -notmatch '原发行说明' -or $readme -notmatch '下载正式版（v1\.0\.0）.*试用测试版（v1\.1\.0-beta\.1）') {
+                throw '新镜像缺少原文或下载入口。'
+            }
+        }
+    }
     Write-Output '镜像首页离线验收通过。'
 } finally {
     Pop-Location

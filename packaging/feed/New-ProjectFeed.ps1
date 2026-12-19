@@ -18,7 +18,7 @@ param(
     [string[]] $Version,
     [hashtable[]] $Rules,
     [ValidatePattern('\A(?-i:RayFlows)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Github = 'RayFlows/Sidetto',
-    [ValidatePattern('\A(?-i:fouramstage)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Cnb = 'fouramstage/SideStage'
+    [ValidatePattern('\A(?-i:fouramstage)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Cnb = 'fouramstage/Sidetto'
 )
 $ErrorActionPreference = 'Stop'
 $Kind = $Kind.ToLowerInvariant()

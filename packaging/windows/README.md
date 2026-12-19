@@ -56,14 +56,13 @@
 
 检查时请把 `-GitHubRepository` 换成现在的 GitHub 仓库名，`-CnbRepository` 填您想验证的国内源。旧版检查更新时不会自动跟随仓库跳转，所以这条命令会先按旧版的方式读 CNB 发行列表。下载附件时可以跟随 CDN 跳转。
 
-## GitHub 和 CNB 要一起改名吗？
+## 为什么在 CNB 有两个仓库？
 
-可以分开改。现在 GitHub 用 `RayFlows/Sidetto`，CNB 继续用 `fouramstage/SideStage`。国内下载首页跟着正式版的产品名走，下载链接跟着实际上传的附件名走。
+[Sidetto](https://cnb.cool/fouramstage/Sidetto) 是现在的国内下载站。[SideStage](https://cnb.cool/fouramstage/SideStage) 的首页放了迁移说明，旧版还会从这里检查更新。假如两边的版本号对不上，部分用户会看到「未发现可用的新版本」，详见[旧版升级测试](../../docs/sidetto-upgrade.md#假如-cnb-的旧地址失效了呢)。
 
-**直接在 CNB 改了仓库名怎么办？** 我们[试了一次](../../docs/sidetto-upgrade.md#如果把-cnb-的仓库直接改名呢)，改名后两个地址指向同一个仓库。这种情况下，把 `CNB_REPOSITORY` 设为改名后的仓库路径，保持 `CNB_DUAL_PUBLISH` 关闭。打包和签名清单用新路径，发完新版后用上面的 `-CheckOnly` 从旧路径再检查一次。
-
-1. **保留旧的国内源。** 打包用 `-UpdateRepository RayFlows/Sidetto`。生成[签名清单](../feed/README.md)时可以省略 `-Github` 和 `-Cnb`。工作流会读取当前的 GitHub 仓库名。
-2. **同时维护两个国内源。** 假如另建了 `fouramstage/Sidetto`，新仓库留空，给同步令牌配置对应的写入权限。等工作流合入默认分支后，在 GitHub Actions 的仓库变量里设置 `CNB_DUAL_PUBLISH=true`。官方仓库会分别向 `fouramstage/SideStage` 和 `fouramstage/Sidetto` 同步同一份发行版。这时 `CNB_REPOSITORY` 暂时不起作用。手动运行工作流可以补齐已有的正式版和测试版。
-3. **切换国内下载地址。** 两个仓库都能匿名下载、校验通过后，打包时用 `-CnbRepository fouramstage/Sidetto`，生成签名清单时用 `-Cnb fouramstage/Sidetto`。继续给旧版同步更新的原因见[升级测试](../../docs/sidetto-upgrade.md)。只保留新源时，先设置 `CNB_REPOSITORY=fouramstage/Sidetto`，再关闭 `CNB_DUAL_PUBLISH`。
+1. 打包时指定 `-UpdateRepository RayFlows/Sidetto`，国内源默认用 `fouramstage/Sidetto`。生成[签名清单](../feed/README.md)时可以省略 `-Github` 和 `-Cnb`。
+2. GitHub Actions 的仓库变量 `CNB_DUAL_PUBLISH=true` 时，官方仓库的每次发布都会分别同步到两个国内源。同步令牌需要有两个仓库的写入权限。只同步一边时，关闭这个变量，用 `CNB_REPOSITORY` 指定仓库，默认是 `fouramstage/Sidetto`。
+3. 补发以前的版本时，工作流会核对 GitHub 当前的最新正式版。假如最新的是 `v0.3.0`，这时补发 `v0.2.2`，下载首页仍然推荐 `v0.3.0`。手动同步一次 `v0.3.0` 也可以更新两边的最新正式版标记。
+4. 发布后看一下两个同步任务的结果。如果其中一个失败了，重新运行失败的任务即可。两边都能免登录下载并通过校验后，再发布签名清单。
 
 [返回源码目录](../../src/README.md) · [各版本更新日志](../../docs/releases/)

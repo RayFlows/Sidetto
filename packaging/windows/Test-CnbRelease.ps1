@@ -52,8 +52,13 @@ function Invoke-RestMethod([uri] $Uri, $Headers, $MaximumRedirection, $Authentic
         $listed = if ($scenario -eq 'check-incomplete') { @($assets | Where-Object name -CNE 'SHA256SUMS.sig') } else { $assets }
         return ,@(@{ tag_name = 'v1.2.3'; draft = $false; prerelease = $false; assets = $listed })
     }
+    if ($Uri.AbsoluteUri -ceq 'https://api.github.com/repos/example/source/releases/latest') {
+        if ($scenario -like 'check-*' -or $scenario -in 'preview','same') { throw '多余的最新版本查询。' }
+        @{ tag_name = if ($scenario -in 'latest','confirm') { 'v1.2.3' } else { 'v1.3.0' } }
+        return
+    }
     if ($Uri.AbsoluteUri -cne 'https://api.github.com/repos/example/source/releases/tags/v1.2.3') { throw '意外的发行来源。' }
-    @{ tag_name = 'v1.2.3'; draft = $false; prerelease = $false; assets = $assets; body = '补充说明' }
+    @{ tag_name = 'v1.2.3'; draft = $false; prerelease = $scenario -eq 'preview'; assets = $assets; body = '补充说明' }
 }
 
 function Invoke-WebRequest([uri] $Uri, $Method, $OutFile, $InFile, $Body, $Headers, [switch] $SkipHttpErrorCheck) {
@@ -88,8 +93,13 @@ function Invoke-WebRequest([uri] $Uri, $Method, $OutFile, $InFile, $Body, $Heade
     if ($Method -eq 'GET') { $result = $state.Release }
     elseif ($Method -eq 'PATCH') {
         $patch = ConvertFrom-Json $Body -AsHashtable
-        if ($state.Release.draft -eq $false -and ($patch.Count -ne 1 -or !$patch.Contains('body'))) {
-            throw '已发布版本仅可补写说明。'
+        if ($patch.Contains('make_latest')) {
+            if ($patch.Count -ne 1 -or $patch.make_latest -cne 'true' -or $state.Release.draft -or $state.Reads -ne 3) {
+                throw '最新标记应在发布并核对全部附件后单独写入。'
+            }
+            $state.Promoted++
+        } elseif ($state.Release.draft -eq $false -and ($patch.Count -ne 1 -or !$patch.Contains('body'))) {
+            throw '已发布版本仅可补写说明和最新标记。'
         }
         if ($state.Release.draft -and $state.Release.assets.Count -ne 3) { throw '附件未齐就发布了草稿。' }
         $state.Patches++
@@ -114,12 +124,12 @@ $readToken = $env:SIDESTAGE_GITHUB_READ_TOKEN
 try {
     $env:CNB_TOKEN = 'offline-test'
     $env:SIDESTAGE_GITHUB_READ_TOKEN = $null
-    foreach ($scenario in 'timeout','confirm','unavailable','forbidden','notes','same','mismatch') {
-        $published = $scenario -in 'notes','same','mismatch'
-        $state = @{ Wait = 0; Tickets = 0; Puts = 0; Patches = 0; Reads = 0
-            Release = @{ id = '1'; tag_name = 'v1.2.3'; prerelease = $false; draft = !$published
+    foreach ($scenario in 'timeout','confirm','unavailable','forbidden','notes','same','mismatch','latest','preview') {
+        $published = $scenario -in 'notes','same','mismatch','latest','preview'
+        $state = @{ Wait = 0; Tickets = 0; Puts = 0; Patches = 0; Reads = 0; Promoted = 0
+            Release = @{ id = '1'; tag_name = 'v1.2.3'; prerelease = $scenario -eq 'preview'; draft = !$published; is_latest = $scenario -eq 'same'
                 assets = @($assets | Where-Object name -CEQ 'SHA256SUMS.txt'); body = '旧说明' } }
-        if ($scenario -eq 'same') { $state.Release.body = '补充说明' }
+        if ($scenario -in 'same','latest','preview') { $state.Release.body = '补充说明' }
         $failure = $null
         try { $null = & $sync -Tag v1.2.3 -GitHubRepository example/source -CnbRepository example/mirror }
         catch { $failure = $_.Exception.Message }
@@ -130,9 +140,12 @@ try {
             'forbidden'   { $failure -like '*403*' -and $state.Puts -eq 1 -and !$state.Wait }
             'notes'       { !$failure -and $state.Patches -eq 1 }
             'same'        { !$failure -and !$state.Patches }
+            'latest'      { !$failure -and $state.Patches -eq 1 }
+            'preview'     { !$failure -and !$state.Patches }
             'mismatch'    { $failure -like '*与 GitHub 不同*' }
         }
-        if (!$ok -or ($published -and $state.Tickets) -or ($failure -and $state.Patches) -or
+        if (!$ok -or $state.Promoted -ne [int]($scenario -in 'latest','confirm') -or
+            ($published -and $state.Tickets) -or ($failure -and $state.Patches) -or
             (!$failure -and ($state.Release.draft -or $state.Release.body -cne '补充说明' -or $state.Reads -ne 3))) {
             throw "同步验收失败（$scenario），原因 $failure，现场 $(ConvertTo-Json $state -Depth 5)"
         }
@@ -154,7 +167,7 @@ try {
         }
         if (!$ok) { throw "只读检查验收失败（$scenario），原因 $failure" }
     }
-    Write-Output "$Product 的 CNB 同步和只读检查离线验收通过，12 个场景。"
+    Write-Output "$Product 的 CNB 同步和只读检查离线验收通过，14 个场景。"
 } finally {
     $env:CNB_TOKEN = $previous
     $env:SIDESTAGE_GITHUB_READ_TOKEN = $readToken
