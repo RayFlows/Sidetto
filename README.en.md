@@ -36,7 +36,7 @@ Sidetto is for scripts and apps that run directly on a physical PC and need to c
 
 [GitHub Releases](https://github.com/RayFlows/Sidetto/releases)
 
-[CNB mirror for China](https://cnb.cool/fouramstage/SideStage)
+[CNB mirror for China](https://cnb.cool/fouramstage/Sidetto)
 
 Installers are available for Windows 10 and 11 x64. Download the file ending in `-Setup-x64.exe`. The installer includes the .NET runtime.
 

@@ -28,8 +28,17 @@ function Get-PublicInstaller([string] $ReleaseTag) {
     & "$PSScriptRoot/Get-ReleaseInstaller.ps1" -Release $release -Tag $ReleaseTag
 }
 
-function New-HomeTree([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
-    <# 从发布树只替换 README.md；如标签已经带有说明，则保留原文放在下载入口下方。使用临时索引隔离宿主。 #>
+function Get-HomeReadme([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
+    <# 旧客户端仍在读 SideStage 的发行列表。只改首页，保留原来的下载地址。 #>
+    if ($CnbRepository -ceq 'fouramstage/SideStage' -and $GitHubRepository -ceq 'RayFlows/Sidetto') {
+        return @"
+# SideStage 已更名为 Sidetto
+
+项目已迁移至 [Sidetto](https://cnb.cool/fouramstage/Sidetto)，您可以前往新仓库下载最新版本。
+
+如果您已经安装了 SideStage，直接在应用内点击「立即检查更新」即可。我们会继续在这里同步发行版，供旧版用户更新。
+"@
+    }
     $buttons = @(
         if ($StableTag) {
             $stableFile = Get-PublicInstaller $StableTag
@@ -64,15 +73,33 @@ $product 把本机的 Windows RDP 子会话放在独立窗口里，让主桌面�
         $original = (git show "${Commit}:README.md") -join "`n"
         $readme += "`n`n" + ($original -creplace '\A# (SideStage|Sidetto)[ \t]*\n+', '')
     }
+    return $readme
+}
+
+function New-HomeTree([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
+    <# v0.3.0 发布时两个仓库都还叫 SideStage。只在镜像的中英文说明中更新链接，保留原标签。 #>
+    $pages = @{ 'README.md' = Get-HomeReadme $Commit $MainTag $StableTag $PreviewTag }
+    if ($CnbRepository -ceq 'fouramstage/Sidetto' -and $GitHubRepository -ceq 'RayFlows/Sidetto') {
+        if (git ls-tree --name-only $Commit -- README.en.md) {
+            $pages['README.en.md'] = (git show "${Commit}:README.en.md") -join "`n"
+        }
+        foreach ($page in @($pages.Keys)) {
+            $pages[$page] = $pages[$page].Replace('https://cnb.cool/fouramstage/SideStage', $cnb).
+                Replace('https://github.com/RayFlows/SideStage', $github).
+                Replace('/RayFlows/SideStage/', '/RayFlows/Sidetto/')
+        }
+    }
     $tmp = (New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(), [guid]::NewGuid().ToString('N')))).FullName
     $oldIndex = $env:GIT_INDEX_FILE
     try {
         $env:GIT_INDEX_FILE = Join-Path $tmp 'index'
         $file = Join-Path $tmp 'README.md'
-        [IO.File]::WriteAllText($file, ($readme.TrimEnd() -replace "`r`n","`n") + "`n", [Text.UTF8Encoding]::new($false))
-        $blob = git hash-object -w -- $file
         git read-tree $Commit
-        git update-index --add --cacheinfo "100644,$blob,README.md"
+        foreach ($page in $pages.Keys) {
+            [IO.File]::WriteAllText($file, ($pages[$page].TrimEnd() -replace "`r`n","`n") + "`n", [Text.UTF8Encoding]::new($false))
+            $blob = git hash-object -w -- $file
+            git update-index --add --cacheinfo "100644,$blob,$page"
+        }
         git write-tree
     } finally {
         $env:GIT_INDEX_FILE = $oldIndex

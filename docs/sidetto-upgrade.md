@@ -12,12 +12,18 @@
 
 ## GitHub 改名之后，旧版还能更新吗？
 
-2026 年 12 月 19 日，GitHub 仓库从 `RayFlows/SideStage` 改成了 [RayFlows/Sidetto](https://github.com/RayFlows/Sidetto)，CNB 继续用 `fouramstage/SideStage`。以前克隆的仓库可以在项目根目录运行 `git remote set-url origin https://github.com/RayFlows/Sidetto.git`，本地文件夹可以继续叫 SideStage。
+2026 年 12 月 19 日，GitHub 仓库从 `RayFlows/SideStage` 改成了 [RayFlows/Sidetto](https://github.com/RayFlows/Sidetto)。以前克隆的仓库可以在项目根目录运行 `git remote set-url origin https://github.com/RayFlows/Sidetto.git`，本地文件夹可以继续叫 SideStage。
 
 1. 改名后，GitHub 原来的发行列表接口返回 HTTP 301。我们用 `v0.2.0`、`v0.2.1`、`v0.2.2` 和 `v0.3.0-beta.1` 到 `v0.3.0-beta.6` 的更新代码分别查了一次线上发行版。打开和关闭「接受测试版更新推送」各测了一遍，18 次都找到了 `v0.3.0`。
 2. 用 `v0.2.1` 的下载代码，从原来的 GitHub 和 CNB 地址分别下载了 `SideStage-0.3.0-Setup-x64.exe`。两次都通过了签名和 SHA-256 校验。再用[双源检查脚本](../packaging/windows/Sync-CnbRelease.ps1)核对 GitHub 新地址和 CNB 原地址，安装包、校验清单和签名都一致。
 
 `v0.2.1` 会先查 CNB 的发行列表，下载附件时还能跟随 GitHub 的跳转。后续调整国内源时，记得把这种情况也测一遍。
+
+## 国内下载地址改到哪里了？
+
+同一天，我们在 CNB 单独建了 [fouramstage/Sidetto](https://cnb.cool/fouramstage/Sidetto)。[fouramstage/SideStage](https://cnb.cool/fouramstage/SideStage) 保留了旧版检查更新和下载用的地址。两个仓库的 ID 分别是 `2134271933743484928` 和 `2125118443866820608`。后续发布时，[同一份安装包会同步到两边](../packaging/windows/README.md#为什么在-cnb-有两个仓库)。
+
+迁移时有一版比较特殊。`v0.2.0-beta.4` 在 GitHub 上保留了标签，发行附件只在旧 CNB 上。我们比对了两个仓库的标签提交，又用本机留存的安装包、校验清单和签名核对了这三个附件。这个版本按原样保留在 CNB。
 
 ## 旧版实际会选哪个包？
 

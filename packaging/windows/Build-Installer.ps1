@@ -8,8 +8,8 @@
 .PARAMETER UpdateRepository
     可选的公开 GitHub 发布仓库，格式为 owner/repo；与国内源均留空时生成离线试装版。
 .PARAMETER CnbRepository
-    CNB 公开仓库路径，允许子组织。RayFlows/SideStage 和 RayFlows/Sidetto 默认沿用
-    fouramstage/SideStage。国内源单独迁移时显式传入新路径。离线试装包不联网。
+    CNB 公开仓库路径，允许子组织。官方发行包默认使用 fouramstage/Sidetto。
+    测试旧版更新时可以指定 fouramstage/SideStage。离线试装包不联网。
 .PARAMETER UpdateSigningThumbprint
     联网发行包必填。使用当前用户证书库的 RSA 签名证书，私钥不进入输出目录；
     可用 SIDESTAGE_UPDATE_SIGNER 环境变量复用同一指纹。离线试装不需要证书。
@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Stop'
 # 只给官方 GitHub 发行包配对已确认的国内镜像，避免开发包或派生项目误查官方版本。
 if ($UpdateRepository -in @('RayFlows/SideStage','RayFlows/Sidetto') -and !$PSBoundParameters.ContainsKey('CnbRepository')) {
-    $CnbRepository = 'fouramstage/SideStage'
+    $CnbRepository = 'fouramstage/Sidetto'
 }
 $root = (Get-Item -LiteralPath "$PSScriptRoot/../..").FullName
 $compiler = (Get-Command $Iscc -CommandType Application -ErrorAction Stop).Source

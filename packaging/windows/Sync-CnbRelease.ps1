@@ -3,7 +3,7 @@
     将 GitHub 已发布的安装包原样同步到维护者指定的 CNB 公开仓库。
 .DESCRIPTION
     使用 PowerShell 7。先校验 GitHub 附件，再非强制推送单个标签，上传到草稿并发布。
-    中断后可以重跑。已公开的版本核对文件后只更新发行说明。写入令牌仅来自 CNB_TOKEN 环境变量。
+    中断后可以重跑。已公开的版本核对文件后只更新发行说明和最新正式版标记。写入令牌仅来自 CNB_TOKEN 环境变量。
 .PARAMETER CheckOnly
     下载并校验 GitHub 公开附件。指定 CnbRepository 时，同时从该地址匿名检查发行列表和附件。
     不需要 CNB 账号，不更改任何远端或本地 Git 引用。
@@ -98,6 +98,18 @@ function Assert-PublicCopy([string] $Root) {
     }
 }
 
+function Set-CnbLatest($Release) {
+    <# 补发的历史版本会排在发行列表前面。只给 GitHub 当前推荐的正式版设置最新标记。 #>
+    if ($gh.prerelease -or $Release.is_latest) { return }
+    $latest = Invoke-ReleaseTransfer '核对 GitHub 最新正式版' {
+        Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepository/releases/latest" @metadata
+    }
+    if ($latest.tag_name -cne $Tag -or $latest.draft -or $latest.prerelease) { return }
+    $null = Invoke-ReleaseTransfer '标记 CNB 最新正式版' {
+        Invoke-CnbApi PATCH "$api/$($Release.id)" @{ make_latest = 'true' }
+    }
+}
+
 function Send-DraftAsset([IO.FileInfo] $FileInfo, [string] $ReleaseId) {
     <# 确认请求丢失时，附件可能已经写入草稿。先回读再申请新地址，遇到发布状态变化就停止。 #>
     $name = $FileInfo.Name
@@ -169,6 +181,7 @@ try {
     if ($release -and !$release.draft) {
         if ($release.prerelease -ne $gh.prerelease) { throw '已公开镜像的发行渠道与 GitHub 不一致。' }
         Assert-PublicCopy $public
+        Set-CnbLatest $release
         if (([string]$release.body).Replace("`r`n","`n") -cne ([string]$gh.body).Replace("`r`n","`n")) {
             $null = Invoke-ReleaseTransfer '同步 CNB 发行说明' {
                 Invoke-CnbApi PATCH "$api/$($release.id)" @{ body = [string]$gh.body }
@@ -201,6 +214,7 @@ try {
         Invoke-CnbApi PATCH "$api/$($release.id)" @{ draft = $false; prerelease = [bool]$gh.prerelease; body = [string]$gh.body }
     }
     Assert-PublicCopy $public
+    Set-CnbLatest $release
     Write-Output "已校验国内公开下载：$public/tag/$Tag"
 } finally {
     # 仅清理本次创建的几个固定文件，不递归操作临时目录。
