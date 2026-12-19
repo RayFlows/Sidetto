@@ -1,6 +1,6 @@
 # 手机怎么又连到子会话里去了？
 
-在 [Issue #23](https://github.com/RayFlows/SideStage/issues/23) 里，有用户用 UU 远程连回电脑，看到的是子会话。我们在本机试了一下，断开 Sidetto 后手机一直在转圈，点一下连接，手机又能看到了。前后负责给手机传画面的 UU 串流进程一直在同一个子会话里。
+在 [Issue #23](https://github.com/RayFlows/Sidetto/issues/23) 里，有用户用 UU 远程连回电脑，看到的是子会话。我们在本机试了一下，断开 Sidetto 后手机一直在转圈，点一下连接，手机又能看到了。前后负责给手机传画面的 UU 串流进程一直在同一个子会话里。
 
 ## 什么时候会断开 Sidetto？
 
