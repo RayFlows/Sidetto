@@ -8,9 +8,9 @@ body:
       value: |
         用中文或英文填写即可。 / Write in Chinese or English.
 
-        提交前可以先查看[使用方法](https://github.com/RayFlows/SideStage#使用方法)和 [Q&A](https://github.com/RayFlows/SideStage#qa)，或[搜索现有 Issue](https://github.com/RayFlows/SideStage/issues?q=is%3Aissue)。
+        提交前可以先查看[使用方法](https://github.com/RayFlows/Sidetto#使用方法)和 [Q&A](https://github.com/RayFlows/Sidetto#qa)，或[搜索现有 Issue](https://github.com/RayFlows/Sidetto/issues?q=is%3Aissue)。
 
-        You can check the [usage guide](https://github.com/RayFlows/SideStage/blob/main/README.en.md#usage) and [Q&A](https://github.com/RayFlows/SideStage/blob/main/README.en.md#qa), or [search existing issues](https://github.com/RayFlows/SideStage/issues?q=is%3Aissue).
+        You can check the [usage guide](https://github.com/RayFlows/Sidetto/blob/main/README.en.md#usage) and [Q&A](https://github.com/RayFlows/Sidetto/blob/main/README.en.md#qa), or [search existing issues](https://github.com/RayFlows/Sidetto/issues?q=is%3Aissue).
   - type: textarea
     id: goal
     attributes:

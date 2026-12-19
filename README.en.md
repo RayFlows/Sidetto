@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="#download"><img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-1E9BFA?style=flat-square" /></a>
-  <a href="https://github.com/RayFlows/SideStage/releases"><img alt="Latest release, including prereleases" src="https://img.shields.io/github/v/release/RayFlows/SideStage?include_prereleases&amp;sort=semver&amp;label=release&amp;style=flat-square&amp;color=1E9BFA" /></a>
-  <a href="https://github.com/RayFlows/SideStage/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/RayFlows/SideStage/total?style=flat-square&amp;logo=github&amp;label=downloads&amp;color=1E9BFA" /></a>
+  <a href="https://github.com/RayFlows/Sidetto/releases"><img alt="Latest release, including prereleases" src="https://img.shields.io/github/v/release/RayFlows/Sidetto?include_prereleases&amp;sort=semver&amp;label=release&amp;style=flat-square&amp;color=1E9BFA" /></a>
+  <a href="https://github.com/RayFlows/Sidetto/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/RayFlows/Sidetto/total?style=flat-square&amp;logo=github&amp;label=downloads&amp;color=1E9BFA" /></a>
 </p>
 <p align="center">⭐ If Sidetto helps you, give it a star! To get update notifications, choose Watch → Custom → Releases.</p>
 
@@ -30,11 +30,11 @@ Sidetto is for scripts and apps that run directly on a physical PC and need to c
 5. **Keep startup apps from opening a second time.** Under “Start when signing in to the child session” (子会话登录时启动), choose which startup entries to skip, individually or in bulk. The main desktop keeps its usual startup settings. Available in the `v0.2.0` series.
 6. **Leave programs open while you disconnect or update.** Choose “Disconnect” to keep the child session and its programs open. Reconnect later to check progress. Scripts that rely on fresh frames or mouse input may stall after you disconnect. Keep Sidetto connected and minimize it while those scripts run. When you're ready to end the programs, choose “Sign out of child session.”
 7. **Fit the session on your desktop while keeping the resolution your script needs.** For example, keep the session at `1920 × 1080` and scale its display to fit a smaller window with the same aspect ratio. You can also mute the child session independently of the main desktop.
-8. **Keep using your mouse while an AI tool controls a browser.** Run tools such as Codex and the browser they control in the child session. If both desktops use the same browser data, the browser may open in only one session. See [#25](https://github.com/RayFlows/SideStage/issues/25).
+8. **Keep using your mouse while an AI tool controls a browser.** Run tools such as Codex and the browser they control in the child session. If both desktops use the same browser data, the browser may open in only one session. See [#25](https://github.com/RayFlows/Sidetto/issues/25).
 
 ## Download
 
-[GitHub Releases](https://github.com/RayFlows/SideStage/releases)
+[GitHub Releases](https://github.com/RayFlows/Sidetto/releases)
 
 [CNB mirror for China](https://cnb.cool/fouramstage/SideStage)
 

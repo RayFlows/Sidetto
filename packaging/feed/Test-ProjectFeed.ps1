@@ -113,12 +113,14 @@ try {
     $route = @{ action='route'; minVersion='0.2.0'; maxVersion='0.3.0-beta.10'; channel='stable'; target='0.3.0'; entry='Sidetto.exe' }
     $pause = @{ action='pause'; minVersion='0.3.0-beta.2'; maxVersion='0.3.0-beta.10'; channel='preview' }
     $block = @{ action='block'; version='0.4.0' }
-    $null = & $generator @options -Kind compatibility -Rules $route,$pause,$block -Github RayFlows/Sidetto
+    # 不指定仓库时，正式版从 Sidetto 读取 GitHub 附件，国内源仍用 SideStage。
+    $null = & $generator @options -Kind compatibility -Rules $route,$pause,$block
     $policy = Read-VerifiedDocument "$repository/result/compatibility.json"
     $next = $policy.items | Where-Object action -CEQ 'route'
     if ($policy.kind -cne 'sidetto/v2/compatibility' -or $policy.items.Count -ne 3 -or
         $next.release.installer -cne 'SideStage-0.3.0-Setup-x64.exe' -or $next.release.github -cne 'RayFlows/Sidetto' -or
-        $next.entry -cne 'Sidetto.exe' -or $next.maxVersion -cne '0.3.0-beta.10' -or $downloads.Count -ne 6) {
+        $next.release.cnb -cne 'fouramstage/SideStage' -or $next.entry -cne 'Sidetto.exe' -or
+        $next.maxVersion -cne '0.3.0-beta.10' -or $downloads.Count -ne 6) {
         throw '过渡版本清单内容或双源检查有误。'
     }
     Assert-FeedRejected @{ Kind='compatibility'; Rules=@($route,$route) } '范围有重叠'

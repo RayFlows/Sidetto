@@ -1,6 +1,6 @@
 # 用手机连回主桌面，或者单独操作子会话
 
-2026 年 12 月 17 日至 18 日的调查记录，对应 [Issue #23](https://github.com/RayFlows/SideStage/issues/23)。当时测试的应用叫 SideStage，现已更名为 Sidetto。以下时间均为北京时间，进程和会话编号只对应当次测试。
+2026 年 12 月 17 日至 18 日的调查记录，对应 [Issue #23](https://github.com/RayFlows/Sidetto/issues/23)。当时测试的应用叫 SideStage，现已更名为 Sidetto。以下时间均为北京时间，进程和会话编号只对应当次测试。
 
 想知道该开哪个选项，可以先看[远程连接与主桌面](./remote-desktop.md)。下面保留了手机上看到的画面、Windows 记录的时间和我们还没验证的几处猜想。
 

@@ -8,7 +8,16 @@
 
 这个版本的更新器只认 `SideStage-版本号-Setup-x64.exe`。如果直接发布 `Sidetto-0.3.0-Setup-x64.exe`，它会跳过这个安装包。旧的正式版 `v0.2.2` 比您正在用的测试版还低，`v0.3.0-beta.5` 又在您关掉的测试版推送里，最后看到的就是「未发现可用的新版本」。
 
-从 `v0.3.0-beta.6` 开始，窗口、安装向导和快捷方式都叫 Sidetto。安装包和程序文件暂时沿用 SideStage 的名字。`v0.3.0` 正式版也计划沿用这套命名。这样关掉测试版推送的用户可以等到正式版再直接更新。
+从 `v0.3.0-beta.6` 开始，窗口、安装向导和快捷方式都叫 Sidetto。`v0.3.0` 正式版的安装包和程序文件也沿用了 SideStage 的名字。这样关掉测试版推送的用户也可以直接更新到正式版。
+
+## GitHub 改名之后，旧版还能更新吗？
+
+2026 年 12 月 19 日，GitHub 仓库从 `RayFlows/SideStage` 改成了 [RayFlows/Sidetto](https://github.com/RayFlows/Sidetto)，CNB 继续用 `fouramstage/SideStage`。以前克隆的仓库可以在项目根目录运行 `git remote set-url origin https://github.com/RayFlows/Sidetto.git`，本地文件夹可以继续叫 SideStage。
+
+1. 改名后，GitHub 原来的发行列表接口返回 HTTP 301。我们用 `v0.2.0`、`v0.2.1`、`v0.2.2` 和 `v0.3.0-beta.1` 到 `v0.3.0-beta.6` 的更新代码分别查了一次线上发行版。打开和关闭「接受测试版更新推送」各测了一遍，18 次都找到了 `v0.3.0`。
+2. 用 `v0.2.1` 的下载代码，从原来的 GitHub 和 CNB 地址分别下载了 `SideStage-0.3.0-Setup-x64.exe`。两次都通过了签名和 SHA-256 校验。再用[双源检查脚本](../packaging/windows/Sync-CnbRelease.ps1)核对 GitHub 新地址和 CNB 原地址，安装包、校验清单和签名都一致。
+
+`v0.2.1` 会先查 CNB 的发行列表，下载附件时还能跟随 GitHub 的跳转。后续调整国内源时，记得把这种情况也测一遍。
 
 ## 旧版实际会选哪个包？
 

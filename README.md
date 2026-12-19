@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="#下载"><img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-1E9BFA?style=flat-square" /></a>
-  <a href="https://github.com/RayFlows/SideStage/releases"><img alt="发行版本（含预发行版）" src="https://img.shields.io/github/v/release/RayFlows/SideStage?include_prereleases&amp;sort=semver&amp;label=release&amp;style=flat-square&amp;color=1E9BFA" /></a>
-  <a href="https://github.com/RayFlows/SideStage/releases"><img alt="GitHub 下载量" src="https://img.shields.io/github/downloads/RayFlows/SideStage/total?style=flat-square&amp;logo=github&amp;label=downloads&amp;color=1E9BFA" /></a>
+  <a href="https://github.com/RayFlows/Sidetto/releases"><img alt="发行版本（含预发行版）" src="https://img.shields.io/github/v/release/RayFlows/Sidetto?include_prereleases&amp;sort=semver&amp;label=release&amp;style=flat-square&amp;color=1E9BFA" /></a>
+  <a href="https://github.com/RayFlows/Sidetto/releases"><img alt="GitHub 下载量" src="https://img.shields.io/github/downloads/RayFlows/Sidetto/total?style=flat-square&amp;logo=github&amp;label=downloads&amp;color=1E9BFA" /></a>
 </p>
 <p align="center">⭐ 喜欢项目的话，感谢您点一个Star啦~ 您也可以收到更新通知哦~</p>
 
@@ -30,11 +30,11 @@
 5. **主桌面已经启动的软件，登录子会话时又开了一遍。** 在启动项设置里，可以逐项选择哪些程序在登录子会话时跳过，也可以批量开关。主桌面仍按原有设置启动。（\*此功能从 `v0.2.0` 开始提供）
 6. **想更新 Sidetto 或暂时断开连接，但子会话里的程序还开着。** 选择「断开连接」可以保留子会话和其中运行的程序，下次连接时继续查看进度。假如您的脚本要一直看画面、点鼠标，建议保持连接，把 Sidetto 最小化。断开后脚本可能会停在原地。需要结束里面的程序时，再选择「注销子会话」。
 7. **脚本需要固定分辨率，但子会话窗口太占地方。** 可以让子会话保持在脚本需要的分辨率（如 `1920 × 1080`），同时让画面按比例缩放到较小的窗口。也可以单独将子会话静音，主桌面的声音照常播放。
-8. **Codex 等 AI 工具的 Computer Use 功能会占用鼠标和浏览器。** 把这些工具和它们操作的浏览器放进子会话，您可以继续在主桌面用鼠标。（\*假如两边都用同一份浏览器数据，可能只有一边能打开浏览器，详见 [#25](https://github.com/RayFlows/SideStage/issues/25)。）
+8. **Codex 等 AI 工具的 Computer Use 功能会占用鼠标和浏览器。** 把这些工具和它们操作的浏览器放进子会话，您可以继续在主桌面用鼠标。（\*假如两边都用同一份浏览器数据，可能只有一边能打开浏览器，详见 [#25](https://github.com/RayFlows/Sidetto/issues/25)。）
 
 ## 下载
 
-[GitHub Releases](https://github.com/RayFlows/SideStage/releases) 
+[GitHub Releases](https://github.com/RayFlows/Sidetto/releases)
 
 [CNB 国内源](https://cnb.cool/fouramstage/SideStage)
 

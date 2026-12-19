@@ -17,7 +17,7 @@ param(
     [string] $Title, [string] $Body, [string] $MinVersion, [string] $MaxVersion,
     [string[]] $Version,
     [hashtable[]] $Rules,
-    [ValidatePattern('\A(?-i:RayFlows)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Github = 'RayFlows/SideStage',
+    [ValidatePattern('\A(?-i:RayFlows)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Github = 'RayFlows/Sidetto',
     [ValidatePattern('\A(?-i:fouramstage)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Cnb = 'fouramstage/SideStage'
 )
 $ErrorActionPreference = 'Stop'
