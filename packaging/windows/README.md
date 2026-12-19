@@ -1,6 +1,6 @@
 # 怎么打一个 Sidetto 安装包？
 
-如果您只是想在自己的电脑上试装一下，装好 .NET 10 SDK 和 Inno Setup 6（6.5 及以上的 6.x 版本），在仓库根目录打开 PowerShell，运行：
+如果您只是想在自己的电脑上试装一下，装好 .NET 10 SDK 和 Inno Setup 6（6.5 及以上的 6.x 版本），在仓库根目录用 PowerShell 7.4 或更高版本运行下面这条命令。
 
 ```powershell
 ./packaging/windows/Build-Installer.ps1 -Version 0.0.1-alpha.1 -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'

@@ -65,7 +65,7 @@ try {
     $links = "[CNB](https://cnb.cool/fouramstage/SideStage) [GitHub](https://github.com/RayFlows/SideStage/releases)"
     $links += ' ![release](https://img.shields.io/github/v/release/RayFlows/SideStage?include_prereleases)'
     [IO.File]::WriteAllText((Join-Path $origin 'README.md'), "# SideStage`n`n原发行说明`n$links")
-    [IO.File]::WriteAllText((Join-Path $origin 'README.en.md'), $links)
+    [IO.File]::WriteAllText((Join-Path $origin 'README.en.md'), "# SideStage`n`nOriginal release notes`n$links")
     git -C $origin add released.txt README.md README.en.md
     git -C $origin commit -qm 'new'
     git -C $origin tag v0.3.0
@@ -88,13 +88,17 @@ try {
     $first = Get-TestMain
     $readme = (git -C $mirror show 'main:README.md') -join "`n"
     if (!$readme.Contains('https://cnb.cool/example/mirror/-/releases/download/v1.0.0-beta.2/SideStage-1.0.0-beta.2-Setup-x64.exe')) { throw '缺少首版下载链接。' }
+    if (git -C $mirror ls-tree --name-only main -- README.en.md) { throw '历史标签没有英文原文，不应生成空的英文页。' }
     Invoke-TestSync 'v1.0.0-beta.2'
     if ((Get-TestMain) -ne $first) { throw '重复运行产生多余提交。' }
     Invoke-TestSync 'v1.0.0-beta.10'
     $latest = Get-TestMain
     $commit = git -C $origin rev-parse 'v1.0.0-beta.10^{commit}'
     if ((git -C $mirror rev-parse 'main^1') -ne $first -or (git -C $mirror rev-parse 'main^2') -ne $commit) { throw '镜像或发行提交的父链不正确。' }
-    if ((git -C $mirror diff --name-only $commit main) -cne 'README.md') { throw '镜像包含了发行源码以外的改动。' }
+    if (((git -C $mirror diff --name-only $commit main) -join ',') -cne 'README.en.md,README.md') { throw '镜像应只修改中英文首页。' }
+    $english = (git -C $mirror show 'main:README.en.md') -join "`n"
+    if (!$english.Contains('[Try preview (v1.0.0-beta.10)](https://cnb.cool/example/mirror/-/releases/download/v1.0.0-beta.10/Sidetto-1.0.0-beta.10-Setup-x64.exe)') -or
+        $english.Contains('Download stable')) { throw '只有测试版时英文首页的下载入口有误。' }
     if (((git -C $mirror show 'main:README.md') -join "`n") -notmatch '原发行说明') { throw '未保留发行版原有的 README。' }
     Invoke-TestSync 'v1.0.0-beta.2'
     if ((Get-TestMain) -ne $latest -or (git write-tree) -ne $index) { throw '旧版本回退了首页或改变了工作索引。' }
@@ -159,7 +163,23 @@ try {
                 !$readme.Contains('https://cnb.cool/fouramstage/Sidetto)') -or $readme -match '原发行说明|/download/') {
                 throw '旧镜像首页缺少迁移说明或出现了重复下载入口。'
             }
+            $english = (git -C $target show main:README.en.md) -join "`n"
+            if (!$readme.Contains('[English](./README.en.md)') -or !$english.Contains('[简体中文](./README.md)') -or
+                !$english.Contains('SideStage is now Sidetto') -or !$english.Contains('立即检查更新') -or
+                !$english.Contains('v0.3.0') -or !$english.Contains('https://cnb.cool/fouramstage/Sidetto/-/releases)') -or
+                $english -match 'Original release notes|/download/|/SideStage\b') {
+                throw '旧镜像中英文迁移页无法互相访问，或英文页仍指向旧下载站。'
+            }
         } else {
+            & $script @options -Tag v0.3.0
+            $transition = git -C $target rev-parse main
+            $english = (git -C $target show main:README.en.md) -join "`n"
+            if (!$english.Contains('[Download stable (v0.3.0)](https://cnb.cool/fouramstage/Sidetto/-/releases/download/v0.3.0/SideStage-0.3.0-Setup-x64.exe)') -or
+                !$english.Contains('Original release notes') -or $english.Contains('Try preview') -or $english.Contains('# SideStage')) {
+                throw '英文过渡版首页没有沿用原安装包文件名，或丢失了原文。'
+            }
+            & $script @options -Tag v0.3.0
+            if ((git -C $target rev-parse main) -ne $transition) { throw '重复同步中英文首页产生了多余提交。' }
             & $script @options -Tag v1.0.0
             & $script @options -Tag v1.1.0-beta.1
             $readme = (git -C $target show main:README.md) -join "`n"
@@ -171,6 +191,11 @@ try {
             }
             if ($readme -notmatch '原发行说明' -or $readme -notmatch '下载正式版（v1\.0\.0）.*试用测试版（v1\.1\.0-beta\.1）') {
                 throw '新镜像缺少原文或下载入口。'
+            }
+            if (!$english.Contains('[Download stable (v1.0.0)](https://cnb.cool/fouramstage/Sidetto/-/releases/download/v1.0.0/Sidetto-1.0.0-Setup-x64.exe)') -or
+                !$english.Contains('[Try preview (v1.1.0-beta.1)](https://cnb.cool/fouramstage/Sidetto/-/releases/download/v1.1.0-beta.1/Sidetto-1.1.0-beta.1-Setup-x64.exe)') -or
+                !$english.Contains('https://cnb.cool/fouramstage/Sidetto/-/releases/tag/v1.0.0)')) {
+                throw '英文首页的正式版、测试版或校验文件链接有误。'
             }
         }
     }
