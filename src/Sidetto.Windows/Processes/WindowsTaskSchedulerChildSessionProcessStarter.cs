@@ -442,7 +442,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
 
         throw new ChildProcessLaunchException(
             "ResolveSessionAgent",
-            $"未找到会话内启动代理：{deployedPath}。请将 Sidetto.SessionAgent.exe 部署到程序集目录，或设置 SIDESTAGE_SESSION_AGENT_PATH。");
+            $"未找到会话内启动代理：{deployedPath}。请将 Sidetto.SessionAgent.exe 部署到程序集目录，或设置 SIDETTO_SESSION_AGENT_PATH。");
     }
 
     /// <summary>
