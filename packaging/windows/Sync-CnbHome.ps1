@@ -84,9 +84,8 @@ function New-HomeTree([string] $Commit, [string] $MainTag, [string] $StableTag, 
             $pages['README.en.md'] = (git show "${Commit}:README.en.md") -join "`n"
         }
         foreach ($page in @($pages.Keys)) {
-            $pages[$page] = $pages[$page].Replace('https://cnb.cool/fouramstage/SideStage', $cnb).
-                Replace('https://github.com/RayFlows/SideStage', $github).
-                Replace('/RayFlows/SideStage/', '/RayFlows/Sidetto/')
+            $pages[$page] = $pages[$page].Replace('https://cnb.cool/fouramstage/SideStage', $cnb) `
+                -creplace '/RayFlows/SideStage\b', '/RayFlows/Sidetto'
         }
     }
     $tmp = (New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(), [guid]::NewGuid().ToString('N')))).FullName
