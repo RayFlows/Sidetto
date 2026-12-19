@@ -63,6 +63,7 @@ try {
     git -C $origin tag v0.9.3
     [IO.File]::WriteAllText((Join-Path $origin 'released.txt'), 'new')
     $links = "[CNB](https://cnb.cool/fouramstage/SideStage) [GitHub](https://github.com/RayFlows/SideStage/releases)"
+    $links += ' ![release](https://img.shields.io/github/v/release/RayFlows/SideStage?include_prereleases)'
     [IO.File]::WriteAllText((Join-Path $origin 'README.md'), "# SideStage`n`n原发行说明`n$links")
     [IO.File]::WriteAllText((Join-Path $origin 'README.en.md'), $links)
     git -C $origin add released.txt README.md README.en.md
@@ -157,7 +158,8 @@ try {
             $english = (git -C $target show main:README.en.md) -join "`n"
             foreach ($page in $readme,$english) {
                 if ($page -match '(RayFlows|fouramstage)/SideStage' -or !$page.Contains('https://cnb.cool/fouramstage/Sidetto)') -or
-                    !$page.Contains('https://github.com/RayFlows/Sidetto/releases')) { throw '新镜像仍指向旧仓库。' }
+                    !$page.Contains('https://github.com/RayFlows/Sidetto/releases') -or
+                    !$page.Contains('/github/v/release/RayFlows/Sidetto?include_prereleases')) { throw '新镜像链接或徽章有误。' }
             }
             if ($readme -notmatch '原发行说明' -or $readme -notmatch '下载正式版（v1\.0\.0）.*试用测试版（v1\.1\.0-beta\.1）') {
                 throw '新镜像缺少原文或下载入口。'
