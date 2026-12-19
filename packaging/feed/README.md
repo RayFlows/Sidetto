@@ -34,7 +34,7 @@ $output = Join-Path $PWD "artifacts/feed/$([guid]::NewGuid().ToString('N'))"
 
 ## 怎么发布更新？
 
-1. 在 GitHub 发布后，等 [CNB 的两个同步任务](../windows/README.md#为什么在-cnb-有两个仓库)都通过。本地保留对应的 `artifacts/releases/版本号/` 和 `docs/releases/v版本号.md`。清单默认从 `RayFlows/Sidetto` 和 `fouramstage/Sidetto` 读取附件。
+1. 在 GitHub 发布后，等[同步 CNB 发行版](../../.github/workflows/cnb-release.yml)运行成功。本地保留对应的 `artifacts/releases/版本号/` 和 `docs/releases/v版本号.md`。清单默认从 `RayFlows/Sidetto` 和 `fouramstage/Sidetto` 读取附件。
 2. 用 `-Kind updates -Version 0.3.0` 生成正式版清单。有更新的测试版时可以同时传 `-Version 0.3.0,0.3.1-beta.1`。仓库迁移后通过 `-Github` 和 `-Cnb` 指定新的仓库路径。工具会回读两个平台的安装包、校验清单和签名。
 3. 核对后在服务器上运行 `sudo /srv/sidetto/ops/publish.sh updates < updates.json`。清单默认有效 30 天，最长 90 天。未提供适用的新版本、过期或站点暂时不可用时，客户端继续检查 GitHub 和 CNB。
 

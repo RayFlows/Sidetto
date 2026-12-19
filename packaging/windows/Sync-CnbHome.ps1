@@ -31,11 +31,14 @@ function Get-PublicInstaller([string] $ReleaseTag) {
     & "$PSScriptRoot/Get-ReleaseInstaller.ps1" -Release $release -Tag $ReleaseTag
 }
 
-function Get-HomeReadme([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
+function Get-HomePages([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
     <# 旧客户端仍在读 SideStage 的发行列表。只改首页，保留原来的下载地址。 #>
     if ($CnbRepository -ceq 'fouramstage/SideStage' -and $GitHubRepository -ceq 'RayFlows/Sidetto') {
-        return @"
+        return @{
+            'README.md' = @'
 # SideStage 已更名为 Sidetto
+
+简体中文 · [English](./README.en.md)
 
 项目已迁移至 [Sidetto](https://cnb.cool/fouramstage/Sidetto)。您可以到[国内下载站](https://cnb.cool/fouramstage/Sidetto/-/releases)下载最新版本。遇到问题欢迎到 [GitHub](https://github.com/RayFlows/Sidetto/issues) 反馈。
 
@@ -45,19 +48,40 @@ function Get-HomeReadme([string] $Commit, [string] $MainTag, [string] $StableTag
 
 这个仓库保留了截至 v0.3.0 的发行版，供旧版用户更新。升级到 v0.3.0 后，重新打开应用，再检查一次更新就可以收到 Sidetto 的后续版本了。
 
-（PS：v0.3.0 的安装包还叫 SideStage-0.3.0-Setup-x64.exe。直接覆盖安装就好，原来的设置会保留。）
-"@
+（PS v0.3.0 的安装包还叫 `SideStage-0.3.0-Setup-x64.exe`。直接覆盖安装就好，原来的设置会保留。）
+'@
+            'README.en.md' = @'
+# SideStage is now Sidetto
+
+[简体中文](./README.md) · English
+
+The project has moved to [Sidetto](https://cnb.cool/fouramstage/Sidetto). [Download the latest release](https://cnb.cool/fouramstage/Sidetto/-/releases) or [report an issue on GitHub](https://github.com/RayFlows/Sidetto/issues).
+
+## Already using SideStage?
+
+Choose Check for updates now (立即检查更新) in the app. This also works if you previously skipped the release.
+
+This repository keeps releases through `v0.3.0` so older versions can update. Install `v0.3.0`, reopen the app and check again for later Sidetto releases.
+
+The `v0.3.0` installer is still called `SideStage-0.3.0-Setup-x64.exe`. Installing over your existing copy keeps your settings.
+'@
+        }
     }
-    $buttons = @(
-        if ($StableTag) {
-            $stableFile = Get-PublicInstaller $StableTag
-            "**[下载正式版（$StableTag）]($cnb/-/releases/download/$StableTag/$stableFile)**"
-        }
-        if ($PreviewTag) {
-            $previewFile = Get-PublicInstaller $PreviewTag
-            "[试用测试版（$PreviewTag）]($cnb/-/releases/download/$PreviewTag/$previewFile)"
-        }
-    ) -join ' · '
+    # 两种语言共用同一次查询的附件，正式版和测试版可能仍沿用不同的文件名。
+    $buttons = @()
+    $englishButtons = @()
+    if ($StableTag) {
+        $stableFile = Get-PublicInstaller $StableTag
+        $url = "$cnb/-/releases/download/$StableTag/$stableFile"
+        $buttons += "**[下载正式版（$StableTag）]($url)**"
+        $englishButtons += "**[Download stable ($StableTag)]($url)**"
+    }
+    if ($PreviewTag) {
+        $previewFile = Get-PublicInstaller $PreviewTag
+        $url = "$cnb/-/releases/download/$PreviewTag/$previewFile"
+        $buttons += "[试用测试版（$PreviewTag）]($url)"
+        $englishButtons += "[Try preview ($PreviewTag)]($url)"
+    }
     # Sidetto 过渡版的附件仍叫 SideStage。只读取首页对应源码里的产品名，不加载或执行项目。
     $product = if ($StableTag) { $stableFile.Split('-')[0] } else { $previewFile.Split('-')[0] }
     foreach ($projectPath in 'src/Sidetto.App/Sidetto.App.csproj','src/SideStage.App/SideStage.App.csproj') {
@@ -69,34 +93,45 @@ function Get-HomeReadme([string] $Commit, [string] $MainTag, [string] $StableTag
             break
         }
     }
-    $readme = @"
-# $product
-
-$buttons
+    $pages = @{}
+    $pages['README.md'] = @"
+$($buttons -join ' · ')
 
 [本版说明与 SHA-256 校验文件]($cnb/-/releases/tag/$MainTag) · [全部发行版]($cnb/-/releases) · [GitHub 开发主仓]($github)
 
 $product 把本机的 Windows RDP 子会话放在独立窗口里，让主桌面继续使用。此页展示的是 **$MainTag** 的源码。
 "@
-    if (git ls-tree --name-only $Commit -- README.md) {
-        $original = (git show "${Commit}:README.md") -join "`n"
-        $readme += "`n`n" + ($original -creplace '\A# (SideStage|Sidetto)[ \t]*\n+', '')
-    }
-    return $readme
-}
+    if (git ls-tree --name-only $Commit -- README.en.md) {
+        $pages['README.en.md'] = @"
+$($englishButtons -join ' · ')
 
-function New-HomeTree([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
-    <# v0.3.0 发布时两个仓库都还叫 SideStage。只在镜像的中英文说明中更新链接，保留原标签。 #>
-    $pages = @{ 'README.md' = Get-HomeReadme $Commit $MainTag $StableTag $PreviewTag }
-    if ($CnbRepository -ceq 'fouramstage/Sidetto' -and $GitHubRepository -ceq 'RayFlows/Sidetto') {
-        if (git ls-tree --name-only $Commit -- README.en.md) {
-            $pages['README.en.md'] = (git show "${Commit}:README.en.md") -join "`n"
+[Release notes and SHA-256 checksums]($cnb/-/releases/tag/$MainTag) · [All releases]($cnb/-/releases) · [GitHub repository]($github)
+
+This page shows the source code for **$MainTag**.
+"@
+    }
+    foreach ($page in @($pages.Keys)) {
+        $original = ''
+        if (git ls-tree --name-only $Commit -- $page) {
+            $original = (git show "${Commit}:$page") -join "`n"
         }
-        foreach ($page in @($pages.Keys)) {
+        # 带图标的新版首页已有居中标题。早期标签可能只有 Markdown 标题，或还没有说明文件。
+        if ($original -notmatch '<h1\b') {
+            $pages[$page] = "# $product`n`n" + $pages[$page]
+            $original = $original -creplace '\A# (SideStage|Sidetto)[ \t]*\n+', ''
+        }
+        if ($original) { $pages[$page] += "`n`n" + $original }
+        if ($CnbRepository -ceq 'fouramstage/Sidetto' -and $GitHubRepository -ceq 'RayFlows/Sidetto') {
+            # v0.3.0 发布时两个仓库都还叫 SideStage，只在镜像说明中更新链接。
             $pages[$page] = $pages[$page].Replace('https://cnb.cool/fouramstage/SideStage', $cnb) `
                 -creplace '/RayFlows/SideStage\b', '/RayFlows/Sidetto'
         }
     }
+    return $pages
+}
+
+function New-HomeTree([string] $Commit, [string] $MainTag, [string] $StableTag, [string] $PreviewTag) {
+    $pages = Get-HomePages $Commit $MainTag $StableTag $PreviewTag
     $tmp = (New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(), [guid]::NewGuid().ToString('N')))).FullName
     $oldIndex = $env:GIT_INDEX_FILE
     try {
