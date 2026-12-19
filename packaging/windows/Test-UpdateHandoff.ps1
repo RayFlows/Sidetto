@@ -12,24 +12,50 @@
     交互验收 Windows 授权结果。点「是」须取得管理员权限，点「否」须记录用户取消并打开普通窗口。
 .PARAMETER RenameToSidetto
     模拟从过渡版的 SideStage.exe 升级并重启到 Sidetto.exe。
+.PARAMETER BridgeUpdater
+    指定从 v0.3.0 正式版解出的 SideStage.Updater.exe，搭配该版的隔离宿主和交接代码验收更名升级。
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Iscc, [switch] $ElevatedHost, [switch] $RequestAdministratorOnRestart,
-    [switch] $VerifyRestartConsent, [switch] $RenameToSidetto)
+    [switch] $VerifyRestartConsent, [switch] $RenameToSidetto, [string] $BridgeUpdater)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath "$PSScriptRoot/../..").FullName
 $id = [guid]::NewGuid().ToString()
 $run = Join-Path $root "artifacts/checks/handoff/$id"
 $payload = Join-Path $run 'payload'
 $dir = Join-Path $run 'installed'
-$previousPrefix = if ($RenameToSidetto) { 'SideStage' } else { 'Sidetto' }
+$previousPrefix = if ($RenameToSidetto -or $BridgeUpdater) { 'SideStage' } else { 'Sidetto' }
+$previousVersion = if ($BridgeUpdater) { '0.3.0' } else { '1.0.0' }
+$nextVersion = if ($BridgeUpdater) { '0.3.1' } else { '1.1.0' }
 $product = 'Sidetto'
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$id}_is1"
 $preferenceKey = "HKCU:\Software\Sidetto.Tests\$id"
 $compiler = (Get-Command $Iscc -CommandType Application).Source
 if ((Test-Path -LiteralPath $run) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $preferenceKey)) { throw '隔离路径已占用。' }
 $null = New-Item -ItemType Directory -Path $payload
-& dotnet publish (Join-Path $root 'tests/UpdaterFixture') -c Release -r win-x64 --self-contained false -o $payload
+if ($BridgeUpdater) {
+    # 过渡版从自身目录复制 SideStage.Updater.exe。用该版的宿主复现真实文件名和交接流程。
+    $bridgeSource = Join-Path $run 'bridge-source'
+    $bridgePayload = Join-Path $run 'bridge'
+    $commit = '45778e3d0734f57109fd3632086939d38a722147'
+    & git -C $root archive --format=zip "--output=$run/bridge.zip" $commit -- Directory.Build.props global.json `
+        tests/UpdaterFixture src/Sidetto.App/Features/Updates src/Sidetto.App/Features/Startup/StartupElevation.cs `
+        src/Sidetto.App/Features/Startup/StartupUserAccess.cs
+    if ($LASTEXITCODE) { throw '无法读取 v0.3.0 的交接代码，请确认本地有该版本的提交。' }
+    Expand-Archive -LiteralPath "$run/bridge.zip" -DestinationPath $bridgeSource
+    & dotnet publish "$bridgeSource/tests/UpdaterFixture" -c Release -r win-x64 --self-contained false `
+        "-p:Version=$previousVersion" -o $bridgePayload
+    if ($LASTEXITCODE) { throw '过渡版验收宿主编译失败。' }
+    Copy-Item -LiteralPath $BridgeUpdater -Destination "$bridgePayload/SideStage.Updater.exe"
+    # 固定 v0.3.0 已签名安装文件清单里的摘要，防止误用改了名字的其他版本。
+    $bridgeHash = '7d8dd6bebfc12cd31029f25973e45614b11b59b688e1ff6e67672718f6376e7a'
+    if ((Get-FileHash -LiteralPath "$bridgePayload/SideStage.Updater.exe").Hash -ne $bridgeHash) {
+        throw '更新器与 v0.3.0 正式版的安装文件清单不符。'
+    }
+}
+# 模拟更名时两份安装包共用一个宿主。旧入口的文件版本需要与首次安装记录相符，安装器才会清理它。
+$fixtureVersion = if ($BridgeUpdater) { $nextVersion } else { $previousVersion }
+& dotnet publish (Join-Path $root 'tests/UpdaterFixture') -c Release -r win-x64 --self-contained false "-p:Version=$fixtureVersion" -o $payload
 if ($LASTEXITCODE) { throw '验收宿主编译失败。' }
 $worker = Join-Path $run 'worker'
 & dotnet publish (Join-Path $root 'src/Sidetto.Updater') -c Release -r win-x64 --self-contained true `
@@ -68,25 +94,27 @@ begin
 end;
 '@
 [IO.File]::WriteAllText($recipe, $source, [Text.UTF8Encoding]::new($true))
-foreach ($v in '1.0.0','1.1.0') {
-    [IO.File]::WriteAllText("$payload/fixture-only.txt", $v)
-    $prefix = if ($v -eq '1.0.0') { $previousPrefix } else { $product }
-    if ($prefix -eq 'SideStage') { Rename-Item -LiteralPath "$payload/Sidetto.exe" -NewName 'SideStage.exe' }
-    & $compiler /Q "/DFilePrefix=$prefix" "/DAppVersion=$v" "/DFileVersion=$v.0" "/DPublishDir=$payload" "/DOutputDirPath=$run" `
+foreach ($v in $previousVersion,$nextVersion) {
+    $files = if ($BridgeUpdater -and $v -eq $previousVersion) { $bridgePayload } else { $payload }
+    [IO.File]::WriteAllText("$files/fixture-only.txt", $v)
+    $prefix = if ($v -eq $previousVersion) { $previousPrefix } else { $product }
+    $renameHost = $prefix -eq 'SideStage' -and !$BridgeUpdater
+    if ($renameHost) { Rename-Item -LiteralPath "$payload/Sidetto.exe" -NewName 'SideStage.exe' }
+    & $compiler /Q "/DFilePrefix=$prefix" "/DAppVersion=$v" "/DFileVersion=$v.0" "/DPublishDir=$files" "/DOutputDirPath=$run" `
         "/DChineseMessages=$root/artifacts/tooling/ChineseSimplified-6.5.4.isl" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" $recipe
     if ($LASTEXITCODE) { throw '验收安装包编译失败。' }
-    if ($prefix -eq 'SideStage') { Rename-Item -LiteralPath "$payload/SideStage.exe" -NewName 'Sidetto.exe' }
+    if ($renameHost) { Rename-Item -LiteralPath "$payload/SideStage.exe" -NewName 'Sidetto.exe' }
 }
 try {
     $null = New-Item -Path $preferenceKey -Force
     $ask = $RequestAdministratorOnRestart -or $VerifyRestartConsent
     $null = New-ItemProperty -LiteralPath $preferenceKey -Name 'RequestAdministratorOnStartup' -PropertyType DWord -Value ([int]$ask)
-    $first = Start-Process -FilePath "$run/$previousPrefix-1.0.0-Setup-x64.exe" -ArgumentList "/VERYSILENT /NORESTART /SP- /DIR=`"$dir`"" -Wait -PassThru -WindowStyle Hidden
+    $first = Start-Process -FilePath "$run/$previousPrefix-$previousVersion-Setup-x64.exe" -ArgumentList "/VERYSILENT /NORESTART /SP- /DIR=`"$dir`"" -Wait -PassThru -WindowStyle Hidden
     if ($first.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '隔离安装未成功。' }
     $download = [IO.Directory]::CreateDirectory((Join-Path $run 'download')).FullName
-    $next = "$download/$product-1.1.0-Setup-x64.exe"
-    & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/$product-1.1.0-Setup-x64.exe" -Destination $next `
-        -Version '1.1.0' -FileVersion '1.1.0.0'
+    $next = "$download/$product-$nextVersion-Setup-x64.exe"
+    & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/$product-$nextVersion-Setup-x64.exe" -Destination $next `
+        -Version $nextVersion -FileVersion "$nextVersion.0"
     $hash = (Get-FileHash -LiteralPath $next).Hash.ToLowerInvariant()
     foreach ($action in 'busy','cancel','install') {
         $mode = @{}
@@ -97,7 +125,10 @@ try {
         }
         $hostRun = Start-Process -FilePath "$dir/$previousPrefix.exe" -ArgumentList $arguments @mode -Wait -PassThru -WindowStyle Hidden
         if ($hostRun.ExitCode -ne 0) { throw "交接失败：$action" }
-        $expected = if ($action -eq 'install') { '1.1.0' } else { '1.0.0' }
+        if ($BridgeUpdater -and (Get-FileHash -LiteralPath "$download/SideStage.Updater.exe").Hash -ne $bridgeHash) {
+            throw '交接目录中的更新器与 v0.3.0 正式版不符。'
+        }
+        $expected = if ($action -eq 'install') { $nextVersion } else { $previousVersion }
         # 通过 UAC 启动宿主时，父测试进程只能直接等待宿主，安装完成由新版的实际启动标记确认。
         if ($action -eq 'install') {
             $deadline = [DateTime]::UtcNow.AddSeconds($(if ($ask) { 180 } else { 60 }))
@@ -112,6 +143,8 @@ try {
             throw '实际写入期间没有观察到带正确标题和配色的可见安装进度。'
         }
         if ($action -eq 'install') {
+            if ($previousPrefix -eq 'SideStage' -and ((Test-Path -LiteralPath "$dir/SideStage.exe") -or
+                (Test-Path -LiteralPath "$dir/SideStage.Updater.exe"))) { throw '升级后仍有过渡版程序留在安装目录。' }
             $wanted = if ($ask) { 'administrator' } else { 'standard' }
             $actual = Get-Content -Raw -LiteralPath "$dir/restarted.txt"
             if ($VerifyRestartConsent -and $actual -eq 'standard' -and (Test-Path -LiteralPath "$dir/authorization.txt")) {
