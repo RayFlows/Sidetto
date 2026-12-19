@@ -19,7 +19,7 @@ if ($package.Name -cnotmatch '\A(?:SideStage|Sidetto)-(\d+\.\d+\.\d+(?:-(?:alpha
 }
 $version = $Matches[1]
 $root = (Get-Item -LiteralPath $Directory).FullName
-$null = & "$PSScriptRoot/Test-PublishLayout.ps1" -Directory $root
+$null = & "$PSScriptRoot/Test-PublishLayout.ps1" -Directory $root -FilePrefix ($package.Name.Split('-')[0])
 $files = @(foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force | Sort-Object FullName) {
     $relative = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\','/')
     [ordered]@{

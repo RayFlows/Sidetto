@@ -9,8 +9,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- 旧更新器按安装包前缀查找重启入口。显示名称由 Product 和 AssemblyTitle 提供。 -->
-    <AssemblyName>SideStage</AssemblyName>
+    <!-- v0.3.0 更新器按安装包前缀选择重启入口。 -->
+    <AssemblyName>Sidetto</AssemblyName>
     <RootNamespace>Sidetto.App</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

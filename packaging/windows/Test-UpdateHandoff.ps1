@@ -11,7 +11,7 @@
 .PARAMETER VerifyRestartConsent
     交互验收 Windows 授权结果。点「是」须取得管理员权限，点「否」须记录用户取消并打开普通窗口。
 .PARAMETER RenameToSidetto
-    模拟从 SideStage 更名到 Sidetto，前后两版均使用 SideStage.exe。
+    模拟从过渡版的 SideStage.exe 升级并重启到 Sidetto.exe。
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Iscc, [switch] $ElevatedHost, [switch] $RequestAdministratorOnRestart,
@@ -22,8 +22,8 @@ $id = [guid]::NewGuid().ToString()
 $run = Join-Path $root "artifacts/checks/handoff/$id"
 $payload = Join-Path $run 'payload'
 $dir = Join-Path $run 'installed'
-$previousProduct = if ($RenameToSidetto) { 'SideStage' } else { 'Sidetto' }
-$product = 'SideStage'
+$previousPrefix = if ($RenameToSidetto) { 'SideStage' } else { 'Sidetto' }
+$product = 'Sidetto'
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$id}_is1"
 $preferenceKey = "HKCU:\Software\Sidetto.Tests\$id"
 $compiler = (Get-Command $Iscc -CommandType Application).Source
@@ -35,7 +35,7 @@ $worker = Join-Path $run 'worker'
 & dotnet publish (Join-Path $root 'src/Sidetto.Updater') -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:PublishTrimmed=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $worker
 if ($LASTEXITCODE) { throw '更新器编译失败。' }
-Copy-Item -LiteralPath "$worker/SideStage.Updater.exe" -Destination $payload
+Copy-Item -LiteralPath "$worker/Sidetto.Updater.exe" -Destination $payload
 $icon = Join-Path $root 'assets/branding/Sidetto.ico'
 $recipe = Join-Path $run 'fixture.iss'
 $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Sidetto.iss')).Replace('28C18EA6-CBC7-4C56-AFC2-A5307EAD9573', $id).
@@ -70,16 +70,18 @@ end;
 [IO.File]::WriteAllText($recipe, $source, [Text.UTF8Encoding]::new($true))
 foreach ($v in '1.0.0','1.1.0') {
     [IO.File]::WriteAllText("$payload/fixture-only.txt", $v)
-    $name = if ($v -eq '1.0.0') { $previousProduct } else { 'Sidetto' }
-    & $compiler /Q "/DProductName=$name" "/DAppVersion=$v" "/DFileVersion=$v.0" "/DPublishDir=$payload" "/DOutputDirPath=$run" `
+    $prefix = if ($v -eq '1.0.0') { $previousPrefix } else { $product }
+    if ($prefix -eq 'SideStage') { Rename-Item -LiteralPath "$payload/Sidetto.exe" -NewName 'SideStage.exe' }
+    & $compiler /Q "/DFilePrefix=$prefix" "/DAppVersion=$v" "/DFileVersion=$v.0" "/DPublishDir=$payload" "/DOutputDirPath=$run" `
         "/DChineseMessages=$root/artifacts/tooling/ChineseSimplified-6.5.4.isl" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" $recipe
     if ($LASTEXITCODE) { throw '验收安装包编译失败。' }
+    if ($prefix -eq 'SideStage') { Rename-Item -LiteralPath "$payload/SideStage.exe" -NewName 'Sidetto.exe' }
 }
 try {
     $null = New-Item -Path $preferenceKey -Force
     $ask = $RequestAdministratorOnRestart -or $VerifyRestartConsent
     $null = New-ItemProperty -LiteralPath $preferenceKey -Name 'RequestAdministratorOnStartup' -PropertyType DWord -Value ([int]$ask)
-    $first = Start-Process -FilePath "$run/$product-1.0.0-Setup-x64.exe" -ArgumentList "/VERYSILENT /NORESTART /SP- /DIR=`"$dir`"" -Wait -PassThru -WindowStyle Hidden
+    $first = Start-Process -FilePath "$run/$previousPrefix-1.0.0-Setup-x64.exe" -ArgumentList "/VERYSILENT /NORESTART /SP- /DIR=`"$dir`"" -Wait -PassThru -WindowStyle Hidden
     if ($first.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '隔离安装未成功。' }
     $download = [IO.Directory]::CreateDirectory((Join-Path $run 'download')).FullName
     $next = "$download/$product-1.1.0-Setup-x64.exe"
@@ -93,7 +95,7 @@ try {
             $mode.Verb = 'RunAs'
             $arguments += ' --expect-elevated'
         }
-        $hostRun = Start-Process -FilePath "$dir/$product.exe" -ArgumentList $arguments @mode -Wait -PassThru -WindowStyle Hidden
+        $hostRun = Start-Process -FilePath "$dir/$previousPrefix.exe" -ArgumentList $arguments @mode -Wait -PassThru -WindowStyle Hidden
         if ($hostRun.ExitCode -ne 0) { throw "交接失败：$action" }
         $expected = if ($action -eq 'install') { '1.1.0' } else { '1.0.0' }
         # 通过 UAC 启动宿主时，父测试进程只能直接等待宿主，安装完成由新版的实际启动标记确认。

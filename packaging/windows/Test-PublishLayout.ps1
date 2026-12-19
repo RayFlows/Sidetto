@@ -11,14 +11,15 @@
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Directory,
-    [ValidateSet('App', 'Installed', 'UpdateTrial')][string] $Layout = 'App')
+    [ValidateSet('App', 'Installed', 'UpdateTrial')][string] $Layout = 'App',
+    [ValidateSet('Sidetto', 'SideStage')][string] $FilePrefix = 'Sidetto')
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $Directory -ErrorAction Stop).FullName
 $expected = @('Artwork/', 'Artwork/Fonts/', 'Licenses/',
     'Artwork/Fonts/HarmonyOS_Sans_SC_Regular.ttf', 'Artwork/Fonts/HarmonyOS_Sans_SC_Bold.ttf',
     'Artwork/Fonts/LICENSE_Fonts.txt', 'Licenses/SideStage-LICENSE.txt', 'Licenses/UpdateSources.txt')
 $expected += if ($Layout -eq 'UpdateTrial') { 'Sidetto.App.FrameCheck.exe' }
-    else { 'SideStage.exe', 'SideStage.SessionAgent.exe', 'SideStage.Updater.exe' }
+    else { "$FilePrefix.exe", "$FilePrefix.SessionAgent.exe", "$FilePrefix.Updater.exe" }
 $actual = @(foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force) {
     $path = [IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
     if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "发布目录含链接：$path" }

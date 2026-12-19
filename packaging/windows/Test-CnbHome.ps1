@@ -68,6 +68,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $origin 'README.en.md'), $links)
     git -C $origin add released.txt README.md README.en.md
     git -C $origin commit -qm 'new'
+    git -C $origin tag v0.3.0
     git -C $origin tag -a v1.0.0-beta.10 -m 'annotated'
     git -C $origin tag v1.0.0
     git -C $origin tag v1.1.0-beta.1
@@ -138,7 +139,7 @@ try {
     catch { if ($_.Exception.Message -notlike '*不是发布镜像维护的分支*') { throw } }
     if ((Get-TestMain) -ne $manual) { throw '手工分支被修改。' }
 
-    # 用同一个发布标签分别更新两个独立镜像，后续发布测试版时旧首页仍保留迁移说明。
+    # 旧首页只保留到过渡版，后续发行都在新仓库。
     git config --add "url.$from.insteadOf" 'https://github.com/RayFlows/Sidetto.git'
     foreach ($name in 'SideStage','Sidetto') {
         $target = Join-Path $root "$name.git"
@@ -146,15 +147,22 @@ try {
         $localUrl = [UriBuilder]::new('file','',-1,$target.Replace('\','/')).Uri.AbsoluteUri
         git config "url.$localUrl.insteadOf" "https://cnb.cool/fouramstage/$name.git"
         $options = @{ GitHubRepository='RayFlows/Sidetto'; CnbRepository="fouramstage/$name" }
-        & $script @options -Tag v1.0.0
-        & $script @options -Tag v1.1.0-beta.1
-        $readme = (git -C $target show main:README.md) -join "`n"
         if ($name -ceq 'SideStage') {
-            if (!$readme.Contains('SideStage 已更名为 Sidetto') -or !$readme.Contains('检查更新') -or
+            & $script @options -Tag v0.3.0
+            $tip = git -C $target rev-parse main
+            try { & $script @options -Tag v1.1.0-beta.1; throw '旧仓库接受了新版。' }
+            catch { if ($_.Exception.Message -notlike 'SideStage 只保留到 v0.3.0*') { throw } }
+            if ((git -C $target rev-parse main) -ne $tip) { throw '旧仓库首页发生了变化。' }
+            $readme = (git -C $target show main:README.md) -join "`n"
+            if (!$readme.Contains('SideStage 已更名为 Sidetto') -or !$readme.Contains('立即检查更新') -or
+                !$readme.Contains('v0.3.0') -or !$readme.Contains('跳过此版本') -or
                 !$readme.Contains('https://cnb.cool/fouramstage/Sidetto)') -or $readme -match '原发行说明|/download/') {
                 throw '旧镜像首页缺少迁移说明或出现了重复下载入口。'
             }
         } else {
+            & $script @options -Tag v1.0.0
+            & $script @options -Tag v1.1.0-beta.1
+            $readme = (git -C $target show main:README.md) -join "`n"
             $english = (git -C $target show main:README.en.md) -join "`n"
             foreach ($page in $readme,$english) {
                 if ($page -match '(RayFlows|fouramstage)/SideStage' -or !$page.Contains('https://cnb.cool/fouramstage/Sidetto)') -or

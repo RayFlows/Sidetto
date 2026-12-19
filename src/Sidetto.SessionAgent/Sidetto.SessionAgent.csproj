@@ -13,7 +13,6 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>SideStage.SessionAgent</AssemblyName>
     <Product>Sidetto</Product>
     <AssemblyTitle>Sidetto Session Agent</AssemblyTitle>
     <RootNamespace>Sidetto.SessionAgent</RootNamespace>
