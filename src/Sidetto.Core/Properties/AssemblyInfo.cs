@@ -11,5 +11,5 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Sidetto.Windows")]
-[assembly: InternalsVisibleTo("SideStage.SessionAgent")]
+[assembly: InternalsVisibleTo("Sidetto.SessionAgent")]
 [assembly: InternalsVisibleTo("Sidetto.Core.Tests")]

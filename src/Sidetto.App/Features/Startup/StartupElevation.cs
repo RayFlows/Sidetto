@@ -17,7 +17,7 @@ internal static class StartupElevation
 {
     internal const string SettingsKey = @"Software\Sidetto";
     internal const string LegacySettingsKey = @"Software\SideStage";
-    internal const string ExecutableName = "SideStage.exe";
+    internal const string ExecutableName = "Sidetto.exe";
     private const string Preference = "RequestAdministratorOnStartup";
     private const string AuthorizedArgument = "--authorized-window";
     internal const int DifferentAccountExitCode = 21842;

@@ -82,19 +82,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Sidetto 发布失败。' }
 $agentProject = Join-Path $root 'src/Sidetto.SessionAgent/Sidetto.SessionAgent.csproj'
 & dotnet publish $agentProject @publishArgs -o $agentPublish
 if ($LASTEXITCODE -ne 0) { throw '会话代理发布失败。' }
-Copy-Item -LiteralPath (Join-Path $agentPublish 'SideStage.SessionAgent.exe') -Destination $publish
+Copy-Item -LiteralPath (Join-Path $agentPublish 'Sidetto.SessionAgent.exe') -Destination $publish
 # 更新器需要在主程序退出后独立存活，不可借用即将被覆盖的安装目录中的运行库。
 & dotnet publish (Join-Path $root 'src/Sidetto.Updater/Sidetto.Updater.csproj') @publishArgs `
     '-p:PublishTrimmed=true' -o $workerPublish
 if ($LASTEXITCODE -ne 0) { throw '独立更新器发布失败。' }
-Copy-Item -LiteralPath (Join-Path $workerPublish 'SideStage.Updater.exe') -Destination $publish
+Copy-Item -LiteralPath (Join-Path $workerPublish 'Sidetto.Updater.exe') -Destination $publish
 & (Join-Path $PSScriptRoot 'Test-PublishLayout.ps1') -Directory $publish
 
 & $compiler '/Q' "/DAppVersion=$Version" "/DFileVersion=$numericVersion" "/DPublishDir=$publish" `
     "/DOutputDirPath=$stage" "/DChineseMessages=$language" (Join-Path $PSScriptRoot 'Sidetto.iss')
 if ($LASTEXITCODE -ne 0) { throw '生成安装包失败。' }
-# 旧版按附件前缀查找安装包和重启入口。显示名称在安装向导和程序集里单独设置。
-$installerName = "SideStage-$Version-Setup-x64.exe"
+# 过渡版按附件前缀选择重启入口，须与主程序文件名一致。
+$installerName = "Sidetto-$Version-Setup-x64.exe"
 & "$PSScriptRoot/New-SetupEntry.ps1" -Payload (Join-Path $stage $installerName) -Destination (Join-Path $release $installerName) `
     -Version $Version -FileVersion $numericVersion
 $installer = Get-Item -LiteralPath (Join-Path $release $installerName)

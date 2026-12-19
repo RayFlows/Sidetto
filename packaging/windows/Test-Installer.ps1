@@ -45,7 +45,7 @@ foreach ($existing in @($userKey, "HKLM:\$key", $shortcut, $desktop, $defaultDir
     if (Test-Path -LiteralPath $existing) { throw "已存在正式安装或快捷方式，跳过验收，不会覆盖：$existing" }
 }
 
-$exe = Join-Path $dir 'SideStage.exe'
+$exe = Join-Path $dir 'Sidetto.exe'
 $idleTitle = "Sidetto $([char]0x2014) 本窗口未连接"
 $null = New-Item -ItemType Directory -Path $run
 
@@ -72,7 +72,8 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
     & $Unpacker -x -q -b "-d$sourceDir" $Package '{app}\*' | Out-Null
     if ($LASTEXITCODE) { throw "无法解出 $Name 安装负载。" }
     $payload = Join-Path $sourceDir '{app}'
-    $info = (Get-Item -LiteralPath (Join-Path $payload 'SideStage.exe')).VersionInfo
+    $prefix = if ($Name -eq 'previous' -and (Test-Path -LiteralPath "$payload/SideStage.exe")) { 'SideStage' } else { 'Sidetto' }
+    $info = (Get-Item -LiteralPath (Join-Path $payload "$prefix.exe")).VersionInfo
     $product = if ($Name -eq 'previous' -and $info.ProductName -ne 'Sidetto') { 'SideStage' } else { 'Sidetto' }
     if ($Name -eq 'current' -and $info.ProductName -cne 'Sidetto') { throw '新版主程序产品名与安装向导不一致。' }
     $version = ($info.ProductVersion -split '\+')[0]
@@ -91,10 +92,10 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
     }
     [IO.File]::WriteAllText($recipe, $definition, [Text.UTF8Encoding]::new($true))
     $language = Join-Path $root 'artifacts/tooling/ChineseSimplified-6.5.4.isl'
-    & $Iscc /Q "/DProductName=$product" "/DAppVersion=$version" "/DFileVersion=$(($version -split '-')[0]).0" "/DPublishDir=$payload" `
+    & $Iscc /Q "/DProductName=$product" "/DFilePrefix=$prefix" "/DAppVersion=$version" "/DFileVersion=$(($version -split '-')[0]).0" "/DPublishDir=$payload" `
         "/DOutputDirPath=$sourceDir" "/DChineseMessages=$language" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" $recipe | Out-Host
     if ($LASTEXITCODE) { throw '隔离安装包编译失败。' }
-    return (Get-Item -LiteralPath (Join-Path $sourceDir "SideStage-$version-Setup-x64.exe")).FullName
+    return (Get-Item -LiteralPath (Join-Path $sourceDir "$prefix-$version-Setup-x64.exe")).FullName
 }
 
 <#
@@ -108,7 +109,7 @@ function Test-AgentHandshake {
     $agent = $null
     $timeout = [Threading.CancellationTokenSource]::new(15000)
     try {
-        $agent = Start-Process -FilePath (Join-Path $dir 'SideStage.SessionAgent.exe') -WorkingDirectory $dir `
+        $agent = Start-Process -FilePath (Join-Path $dir 'Sidetto.SessionAgent.exe') -WorkingDirectory $dir `
             -ArgumentList "--pipe-name SideStage.Trial.$nonce --authentication-token $nonce" -WindowStyle Hidden -PassThru
         $pipe.WaitForConnectionAsync($timeout.Token).GetAwaiter().GetResult()
         $expected = [Text.Encoding]::UTF8.GetBytes("`"$nonce`"")
@@ -165,11 +166,10 @@ function Get-OwnedUninstaller {
 .OUTPUTS
     返回快捷方式解析出的主程序绝对路径，只用此路径启动验收窗口。
 #>
-function Get-InstalledEntry([string] $Product = 'Sidetto', [switch] $DesktopIcon) {
+function Get-InstalledEntry([string] $Product = 'Sidetto', [string] $Target = $exe, [switch] $DesktopIcon) {
     $null = Get-OwnedUninstaller
     $startLink = Join-Path (Split-Path $shortcut) "$Product.lnk"
     $desktopLink = Join-Path (Split-Path $desktop) "$Product.lnk"
-    $target = $exe
     $entry = Get-ItemProperty -LiteralPath $userKey
     if (!$entry.DisplayName.StartsWith($Product) -or $entry.DisplayIcon -ne $target) { throw '卸载项名称或图标不匹配。' }
     $shell = New-Object -ComObject WScript.Shell
@@ -238,8 +238,9 @@ try {
         Invoke-Setup (Get-OwnedUninstaller) "$quiet /LOG=`"$run/before-upgrade.log`""
         if ((Test-Path -LiteralPath $userKey) -or (Test-Path -LiteralPath $exe)) { throw '未回到干净的试装状态。' }
         Invoke-Setup $oldSetup "$installArgs /TASKS=desktopicon /LOG=`"$run/previous.log`""
-        $oldProduct = if ((Get-Item -LiteralPath $exe).VersionInfo.ProductName -eq 'Sidetto') { 'Sidetto' } else { 'SideStage' }
-        $null = Get-InstalledEntry -Product $oldProduct -DesktopIcon
+        $oldExe = Join-Path $dir ((Split-Path $oldSetup -Leaf).Split('-')[0] + '.exe')
+        $oldProduct = if ((Get-Item -LiteralPath $oldExe).VersionInfo.ProductName -eq 'Sidetto') { 'Sidetto' } else { 'SideStage' }
+        $null = Get-InstalledEntry -Product $oldProduct -Target $oldExe -DesktopIcon
         $legacyCount = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.dll').Count
         Invoke-Setup $setup "$quiet /LOG=`"$run/upgrade.log`""
         if (!(Select-String -LiteralPath "$run/upgrade.log" -SimpleMatch 'SideStage mode: update' -Quiet)) { throw '未进入覆盖升级分支。' }
@@ -247,6 +248,7 @@ try {
         if ((Test-Path -LiteralPath "$run/links/start/SideStage.lnk") -or
             (Test-Path -LiteralPath "$run/links/desktop/SideStage.lnk")) { throw '升级后残留了旧快捷方式。' }
         & (Join-Path $PSScriptRoot 'Test-PublishLayout.ps1') -Directory $dir -Layout Installed
+        Test-AgentHandshake
         Write-Output "真实旧负载升级通过。升级前顶层 DLL 数量为 $legacyCount，新安装布局已校验。"
         & $fixtureRunner --startup-uninstall-fixture prepare $id
         if ($LASTEXITCODE) { throw '未能建立隔离启动项。' }

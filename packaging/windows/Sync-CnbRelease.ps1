@@ -20,6 +20,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $version = $Tag -creplace '^v', ''
+if (!$CheckOnly -and $CnbRepository -eq 'fouramstage/SideStage' -and [semver]$version -gt [semver]'0.3.0') {
+    throw 'SideStage 只保留到 v0.3.0，后续版本请发布到 fouramstage/Sidetto。'
+}
 $files = @()
 $headers = @{ Accept = 'application/json'; 'User-Agent' = 'SideStage-ReleaseMirror' }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("sidestage-cnb-" + [guid]::NewGuid().ToString('N'))

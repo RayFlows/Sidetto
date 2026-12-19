@@ -46,8 +46,9 @@ try {
     & $Unpacker -x -q -b "-d$($scratch.FullName)" $wizard '{app}\*' | Out-Null
     if ($LASTEXITCODE) { throw '无法解出安装文件。' }
     $app = Join-Path $scratch.FullName '{app}'
-    & "$PSScriptRoot/Test-PublishLayout.ps1" -Directory $app
-    $version = (Get-Item -LiteralPath "$app/SideStage.exe").VersionInfo.ProductVersion.Split('+')[0]
+    $prefix = $package.Name.Split('-')[0]
+    & "$PSScriptRoot/Test-PublishLayout.ps1" -Directory $app -FilePrefix $prefix
+    $version = (Get-Item -LiteralPath "$app/$prefix.exe").VersionInfo.ProductVersion.Split('+')[0]
     $files = @(Get-ChildItem -LiteralPath $app -File -Recurse -Force)
     if ($manifest.version -cne $version -or $manifest.files.Count -ne $files.Count) { throw '版本或文件总数不匹配。' }
     foreach ($file in $files) {

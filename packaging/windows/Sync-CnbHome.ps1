@@ -16,6 +16,9 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 if (!$env:CNB_TOKEN) { throw '更新镜像首页需要 CNB_TOKEN。' }
 $version = $Tag -creplace '^v', ''
+if ($CnbRepository -eq 'fouramstage/SideStage' -and [semver]$version -gt [semver]'0.3.0') {
+    throw 'SideStage 只保留到 v0.3.0，后续版本请发布到 fouramstage/Sidetto。'
+}
 $cnb = "https://cnb.cool/$CnbRepository"
 $github = "https://github.com/$GitHubRepository"
 $marker = 'SideStage-Release: '
@@ -34,9 +37,15 @@ function Get-HomeReadme([string] $Commit, [string] $MainTag, [string] $StableTag
         return @"
 # SideStage 已更名为 Sidetto
 
-项目已迁移至 [Sidetto](https://cnb.cool/fouramstage/Sidetto)，您可以前往新仓库下载最新版本。
+项目已迁移至 [Sidetto](https://cnb.cool/fouramstage/Sidetto)。您可以到[国内下载站](https://cnb.cool/fouramstage/Sidetto/-/releases)下载最新版本。遇到问题欢迎到 [GitHub](https://github.com/RayFlows/Sidetto/issues) 反馈。
 
-如果您已经安装了 SideStage，直接在应用内点击「立即检查更新」即可。我们会继续在这里同步发行版，供旧版用户更新。
+## 之前装了 SideStage，怎么更新？
+
+在应用里点击「立即检查更新」即可。假如您之前点过「跳过此版本」，也可以在这里重新检查。
+
+这个仓库保留了截至 v0.3.0 的发行版，供旧版用户更新。升级到 v0.3.0 后，重新打开应用，再检查一次更新就可以收到 Sidetto 的后续版本了。
+
+（PS：v0.3.0 的安装包还叫 SideStage-0.3.0-Setup-x64.exe。直接覆盖安装就好，原来的设置会保留。）
 "@
     }
     $buttons = @(

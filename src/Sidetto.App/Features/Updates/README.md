@@ -1,6 +1,6 @@
 # 检查更新
 
-您在 Sidetto 里能看到的更新窗口、更新内容、下载源、进度条都在这个文件夹里。点了「安装并重启」之后，还有一个单独的 [SideStage.Updater.exe](../../../Sidetto.Updater/Program.cs) 负责等主程序退出，再运行安装包。
+您在 Sidetto 里能看到的更新窗口、更新内容、下载源、进度条都在这个文件夹里。点了「安装并重启」之后，还有一个单独的 [Sidetto.Updater.exe](../../../Sidetto.Updater/Program.cs) 负责等主程序退出，再运行安装包。
 
 ## 项目公告和更新有什么关系？
 

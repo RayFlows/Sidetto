@@ -124,6 +124,10 @@ $readToken = $env:SIDESTAGE_GITHUB_READ_TOKEN
 try {
     $env:CNB_TOKEN = 'offline-test'
     $env:SIDESTAGE_GITHUB_READ_TOKEN = $null
+    foreach ($tag in 'v0.3.1-beta.1','v0.3.1') {
+        try { & $sync -Tag $tag -CnbRepository fouramstage/SideStage; throw '旧仓库接受了新版。' }
+        catch { if ($_.Exception.Message -notlike 'SideStage 只保留到 v0.3.0*') { throw } }
+    }
     foreach ($scenario in 'timeout','confirm','unavailable','forbidden','notes','same','mismatch','latest','preview') {
         $published = $scenario -in 'notes','same','mismatch','latest','preview'
         $state = @{ Wait = 0; Tickets = 0; Puts = 0; Patches = 0; Reads = 0; Promoted = 0
@@ -167,7 +171,7 @@ try {
         }
         if (!$ok) { throw "只读检查验收失败（$scenario），原因 $failure" }
     }
-    Write-Output "$Product 的 CNB 同步和只读检查离线验收通过，14 个场景。"
+    Write-Output "$Product 的 CNB 同步和只读检查离线验收通过，16 个场景。"
 } finally {
     $env:CNB_TOKEN = $previous
     $env:SIDESTAGE_GITHUB_READ_TOKEN = $readToken

@@ -2,7 +2,17 @@
 
 这份记录留给后续维护安装包和更新器的人。准备改仓库名或安装包名时，可以先看下面的旧版测试结果。`v0.3.0` 正式版开始支持[在线兼容规则](../packaging/feed/README.md#有些用户需要先升一个过渡版本怎么办)，之前发布的版本仍按各自原来的方式检查更新。
 
-## 已经叫 Sidetto 了，为什么下载的安装包还叫 SideStage？
+## 为什么两个旧仓库都留到 v0.3.0？
+
+2026 年 12 月 19 日，我们在 GitHub 重新建了 [RayFlows/SideStage](https://github.com/RayFlows/SideStage)，保留原来的 23 个标签、22 个发行版和 65 个附件。[旧 CNB](https://cnb.cool/fouramstage/SideStage) 上还有一版 `v0.2.0-beta.4`，共 23 个发行版、68 个附件。两个仓库的最后一个正式版都是 `v0.3.0`。
+
+假如您用的是 `v0.3.0-beta.5`，旧 CNB 查到了 `v0.3.0`，GitHub 原地址却跳到了已经发布 `v0.3.1` 的 Sidetto，两个来源的最新版对不上，应用就会显示「未发现可用的新版本」。两个旧仓库都保留到 `v0.3.0` 后，这个版本就能正常显示了。假如之前点了「跳过此版本」，可以手动点击「立即检查更新」。
+
+装好 `v0.3.0` 再检查更新时，应用会先看签名清单。假如清单暂时打不开，旧仓库里也没有更新的版本，应用就会继续查 [GitHub](https://github.com/RayFlows/Sidetto) 和 [CNB](https://cnb.cool/fouramstage/Sidetto) 上的 Sidetto。我们用 23 个标签里的更新代码做了 160 组离线检查，模拟两个旧仓库都保留到 `v0.3.0` 时，过渡版从两个新地址找到了 `Sidetto-0.3.1-Setup-x64.exe`。
+
+重建仓库后又跑了下面的 18 次线上检查。用 `v0.2.1` 的下载代码分别从两个旧仓库下载了 `SideStage-0.3.0-Setup-x64.exe`，两份安装包都通过了签名和 SHA-256 校验。原来的 Issue 和 PR 可以到 Sidetto 查看。以前克隆过 SideStage 的用户可以运行 `git remote set-url origin https://github.com/RayFlows/Sidetto.git` 更新仓库地址。
+
+## 已经叫 Sidetto 了，为什么 v0.3.0 的安装包还叫 SideStage？
 
 假如您装了 `v0.3.0-beta.2`，又关掉了「接受测试版更新推送」，现在能检查到哪个版本？
 
@@ -12,7 +22,7 @@
 
 ## GitHub 改名之后，旧版还能更新吗？
 
-2026 年 12 月 19 日，GitHub 仓库从 `RayFlows/SideStage` 改成了 [RayFlows/Sidetto](https://github.com/RayFlows/Sidetto)。以前克隆的仓库可以在项目根目录运行 `git remote set-url origin https://github.com/RayFlows/Sidetto.git`，本地文件夹可以继续叫 SideStage。
+2026 年 12 月 19 日，GitHub 仓库从 `RayFlows/SideStage` 改成了 [RayFlows/Sidetto](https://github.com/RayFlows/Sidetto)。下面两项测试是在重新创建旧仓库之前做的。
 
 1. 改名后，GitHub 原来的发行列表接口返回 HTTP 301。我们用 `v0.2.0`、`v0.2.1`、`v0.2.2` 和 `v0.3.0-beta.1` 到 `v0.3.0-beta.6` 的更新代码分别查了一次线上发行版。打开和关闭「接受测试版更新推送」各测了一遍，18 次都找到了 `v0.3.0`。
 2. 用 `v0.2.1` 的下载代码，从原来的 GitHub 和 CNB 地址分别下载了 `SideStage-0.3.0-Setup-x64.exe`。两次都通过了签名和 SHA-256 校验。再用[双源检查脚本](../packaging/windows/Sync-CnbRelease.ps1)核对 GitHub 新地址和 CNB 原地址，安装包、校验清单和签名都一致。
@@ -21,7 +31,7 @@
 
 ## 国内下载地址改到哪里了？
 
-同一天，我们在 CNB 单独建了 [fouramstage/Sidetto](https://cnb.cool/fouramstage/Sidetto)。[fouramstage/SideStage](https://cnb.cool/fouramstage/SideStage) 保留了旧版检查更新和下载用的地址。两个仓库的 ID 分别是 `2134271933743484928` 和 `2125118443866820608`。后续发布时，[同一份安装包会同步到两边](../packaging/windows/README.md#为什么在-cnb-有两个仓库)。
+同一天，我们在 CNB 单独建了 [fouramstage/Sidetto](https://cnb.cool/fouramstage/Sidetto)。[fouramstage/SideStage](https://cnb.cool/fouramstage/SideStage) 保留了旧版检查更新和下载用的地址。两个仓库的 ID 分别是 `2134271933743484928` 和 `2125118443866820608`。后续发布时，[安装包只同步到 Sidetto](../packaging/windows/README.md#为什么在-cnb-有两个仓库)。
 
 迁移时有一版比较特殊。`v0.2.0-beta.4` 在 GitHub 上保留了标签，发行附件只在旧 CNB 上。我们比对了两个仓库的标签提交，又用本机留存的安装包、校验清单和签名核对了这三个附件。这个版本按原样保留在 CNB。
 
@@ -67,8 +77,6 @@
 
 `beta.6` 这一行测的是[签名清单](../packaging/feed/README.md)没有可用新版时的情况。有符合订阅条件的新版时，两个下载地址分别取自签名清单。
 
-**只在旧 CNB 留一份 `0.3.0` 就够了吗？** 假如 GitHub 已经改名，最新正式版是 `0.3.1`，新 CNB 也有 `0.3.1`，旧 CNB 只留了 `0.3.0`。还在用 `beta.5` 的用户从旧 CNB 查到了比自己新的 `0.3.0`，就停在这里了。它从 GitHub 查到的是 `0.3.1`，两边版本不同，最后一个更新都看不到。所以迁移期间，旧 CNB 也要跟着发新版。
-
 另一个例子见 [CNB 反馈 #4661](https://cnb.cool/cnb/feedback/-/issues/4661)。那次改动的是上级组织路径，新旧路径也返回了同一个仓库 ID。两边的发行列表都返回 HTTP 200，列表里没有附件可供验证。
 
 ## 更名后哪些地方还保留了 SideStage？
@@ -76,7 +84,7 @@
 1. **应用内更新。** [主程序](../src/Sidetto.App/Features/Updates/DesktopRestart.cs)会核对安装路径和文件名，[更新器](../src/Sidetto.Updater/Program.cs)兼容 `SideStage.exe` 和 `Sidetto.exe`。启动新版时使用安装包对应的程序名。
 2. **覆盖安装。** 保留 [Inno Setup 的 AppId](../packaging/windows/Sidetto.iss)、用户原来的安装目录和更新签名公钥。用实际的新旧安装包检查开始菜单、桌面快捷方式、程序列表和卸载入口，确认没有启动残留的旧程序。
 3. **原来的设置。** 新版会检查 SideStage 原来的设置和启动项。假如您从 `v0.2.2` 直接升级，之前关掉了「启动时请求管理员权限」，第一次打开 Sidetto 时就会沿用这个选择。
-4. **两个下载源。** [打包](../packaging/windows/Build-Installer.ps1)生成 `SideStage-` 开头的安装包。安装目录下的三个入口是 `SideStage.exe`、`SideStage.SessionAgent.exe` 和 `SideStage.Updater.exe`。[镜像附件](../packaging/windows/Sync-CnbRelease.ps1)和[国内首页](../packaging/windows/Sync-CnbHome.ps1)根据各自标签下实际发布的文件生成下载地址。
+4. **两个下载源。** `v0.3.0` 沿用了 `SideStage-` 开头的安装包。后续[打包](../packaging/windows/Build-Installer.ps1)使用 `Sidetto-`，安装目录下的三个入口是 `Sidetto.exe`、`Sidetto.SessionAgent.exe` 和 `Sidetto.Updater.exe`。[镜像附件](../packaging/windows/Sync-CnbRelease.ps1)和[国内首页](../packaging/windows/Sync-CnbHome.ps1)根据各自标签下实际发布的文件生成下载地址。
 5. **老版本的入口。** 用仍只认原仓库地址的客户端确认可以拿到过渡版，再验证过渡版能从两个源找到更名后的安装包。一个标签留一份安装包、一份对应的校验清单和签名。
 
 ## 第一次打开 Sidetto 时，之前的设置去哪儿了？
@@ -96,6 +104,10 @@
 假如更新器还在运行，这次更新用到的安装包和日志会留在原来的位置，下次启动再处理。自己放进去的文件和无法确认用途的备份会留在原处。旧版目录里还有东西时，建议先看一下具体是什么，尤其是 `StartupGate` 里的启动项备份。
 
 ## 已经试过哪些升级？
+
+2026 年 12 月 19 日，用 `v0.2.2` 和 `v0.3.0` 两个发行包里的程序，分别升级到 `v0.3.1` 的离线试装包。两个版本的安装目录、快捷方式、代理握手、同版重装和卸载时恢复启动项都通过了检查。更新交接测试分别从 `SideStage.exe` 和 `Sidetto.exe` 开始，安装后都打开了 `Sidetto.exe`。
+
+下面是发布 `v0.3.0` 之前做的测试。
 
 1. [隔离安装测试](../packaging/windows/Test-Installer.ps1)用实际发行包里的程序测了 `v0.3.0-beta.4` 升到 `v0.3.0-beta.5`。另外从 `v0.2.2` 和 `v0.3.0-beta.5` 分别升到 `v0.3.0` 的离线试装包，安装器都识别为更新。三次测试都通过了首次安装、重装、覆盖升级和卸载时恢复测试启动项的检查。
 2. 早期方案也试过让安装包和主程序一起改名。从 `SideStage v0.2.2` 发行包和 `SideStage v0.3.0` 离线试装包分别升级到 `Sidetto v0.3.1` 离线试装包，都能打开 `Sidetto.exe`。上表里有几版用户查不到这种文件名的更新，所以这次保留了原来的文件名。

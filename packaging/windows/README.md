@@ -21,7 +21,7 @@
 ## 怎么测安装和更新？
 
 1. [Test-UpgradeModes.ps1](./Test-UpgradeModes.ps1) 会用单独的安装标识和目录，测试全新安装、升级、重装、文件占用和降级。
-2. [Test-UpdateHandoff.ps1](./Test-UpdateHandoff.ps1) 会用一个[测试程序](../../tests/UpdaterFixture/) 代替正在使用的 Sidetto，测试取消更新、安装和重新打开应用。加上 `-RenameToSidetto` 可以模拟从 SideStage 升到 Sidetto。两个版本的主程序都叫 `SideStage.exe`。
+2. [Test-UpdateHandoff.ps1](./Test-UpdateHandoff.ps1) 会用一个[测试程序](../../tests/UpdaterFixture/) 代替正在使用的 Sidetto，测试取消更新、安装和重新打开应用。加上 `-RenameToSidetto` 可以模拟从 `SideStage.exe` 升级到 `Sidetto.exe`。
 3. [Test-Installer.ps1](./Test-Installer.ps1) 可以拿两个实际的安装包测升级。`-Installer` 指定新包，`-PreviousInstaller` 指定旧包，另外还需要 `-Iscc` 和 `-Unpacker`（`innounp.exe`）。这种方式会单独生成安装标识、安装目录和快捷方式。首页由同一份源码编译的[验收程序](../../tests/Sidetto.App.FrameCheck/StartupUninstallFixture.cs)打开，使用临时设置和凭据目标名。只传一个安装包时会启动实际安装的主程序，迁移当前账户的旧数据，这种方式留给干净的测试机。
 
 （PS：上面举例的本地试装包没有配更新源。带更新源的版本还要校验发布清单的签名，具体参数见 [Build-Installer.ps1](./Build-Installer.ps1) 开头的说明。）
@@ -34,7 +34,7 @@
 
 ```powershell
 ./packaging/windows/Test-InstallManifest.ps1 `
-    -Installer ./artifacts/trials/installers/0.0.1-alpha.1/SideStage-0.0.1-alpha.1-Setup-x64.exe `
+    -Installer ./artifacts/trials/installers/0.0.1-alpha.1/Sidetto-0.0.1-alpha.1-Setup-x64.exe `
     -Unpacker 'C:\Tools\innounp.exe'
 ```
 
@@ -51,18 +51,18 @@
 如果想知道旧版还能不能从原来的 CNB 地址下载，可以在仓库根目录运行下面这条命令。`-CheckOnly` 会从 GitHub 和 CNB 分别下载一次安装包、校验清单和签名，逐个文件比对，不需要 CNB 令牌，也不会上传文件。
 
 ```powershell
-./packaging/windows/Sync-CnbRelease.ps1 -CheckOnly -Tag v0.3.0 -GitHubRepository RayFlows/Sidetto -CnbRepository fouramstage/SideStage
+./packaging/windows/Sync-CnbRelease.ps1 -CheckOnly -Tag v0.3.0 -GitHubRepository RayFlows/SideStage -CnbRepository fouramstage/SideStage
 ```
 
 检查时请把 `-GitHubRepository` 换成现在的 GitHub 仓库名，`-CnbRepository` 填您想验证的国内源。旧版检查更新时不会自动跟随仓库跳转，所以这条命令会先按旧版的方式读 CNB 发行列表。下载附件时可以跟随 CDN 跳转。
 
 ## 为什么在 CNB 有两个仓库？
 
-[Sidetto](https://cnb.cool/fouramstage/Sidetto) 是现在的国内下载站。[SideStage](https://cnb.cool/fouramstage/SideStage) 的首页放了迁移说明，旧版还会从这里检查更新。假如两边的版本号对不上，部分用户会看到「未发现可用的新版本」，详见[旧版升级测试](../../docs/sidetto-upgrade.md#假如-cnb-的旧地址失效了呢)。
+[Sidetto](https://cnb.cool/fouramstage/Sidetto) 是现在的国内下载站。[SideStage](https://cnb.cool/fouramstage/SideStage) 和 [GitHub 上的同名仓库](https://github.com/RayFlows/SideStage) 都保留到 `v0.3.0`。旧版用户更新到这一版以后，重新打开应用再检查一次更新，就能从 Sidetto 获取后续版本。具体原因见[旧版升级测试](../../docs/sidetto-upgrade.md#为什么两个旧仓库都留到-v030)。
 
 1. 打包时指定 `-UpdateRepository RayFlows/Sidetto`，国内源默认用 `fouramstage/Sidetto`。生成[签名清单](../feed/README.md)时可以省略 `-Github` 和 `-Cnb`。
-2. GitHub Actions 的仓库变量 `CNB_DUAL_PUBLISH=true` 时，官方仓库的每次发布都会分别同步到两个国内源。同步令牌需要有两个仓库的写入权限。只同步一边时，关闭这个变量，用 `CNB_REPOSITORY` 指定仓库，默认是 `fouramstage/Sidetto`。
-3. 补发以前的版本时，工作流会核对 GitHub 当前的最新正式版。假如最新的是 `v0.3.0`，这时补发 `v0.2.2`，下载首页仍然推荐 `v0.3.0`。手动同步一次 `v0.3.0` 也可以更新两边的最新正式版标记。
-4. 发布后看一下两个同步任务的结果。如果其中一个失败了，重新运行失败的任务即可。两边都能免登录下载并通过校验后，再发布签名清单。
+2. GitHub Actions 的 `CNB_REPOSITORY` 默认用 `fouramstage/Sidetto`。同步脚本会在上传前检查旧仓库的版本上限，测试版也一样。
+3. 补发以前的版本时，工作流会核对 GitHub 当前的最新正式版。假如最新的是 `v0.3.0`，这时补发 `v0.2.2`，下载首页仍然推荐 `v0.3.0`。
+4. 发布后看一下同步任务的结果。GitHub 和 CNB 都能免登录下载并通过校验后，再发布签名清单。
 
 [返回源码目录](../../src/README.md) · [各版本更新日志](../../docs/releases/)

@@ -40,12 +40,12 @@ public sealed class ArchitectureTests
         Assert.AreEqual(expected, DesktopRestart.IsInstalledApp(@"D:\Tools\SideStage\", app));
     }
 
-    /// <summary>老版本更新后仍会打开 SideStage.exe，用户在界面和文件属性里看到 Sidetto。</summary>
+    /// <summary>过渡版根据新包的文件名前缀打开 Sidetto.exe。</summary>
     [TestMethod]
     public void InstalledNameRemainsCompatibleAfterRebranding()
     {
         var assembly = typeof(ParchmentPreviewForm).Assembly;
-        Assert.AreEqual("SideStage.exe", StartupElevation.ExecutableName);
+        Assert.AreEqual("Sidetto.exe", StartupElevation.ExecutableName);
         Assert.AreEqual(StartupElevation.ExecutableName, assembly.GetName().Name + ".exe");
         Assert.AreEqual("Sidetto", Program.DisplayName);
         Assert.AreEqual(Program.DisplayName, assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);

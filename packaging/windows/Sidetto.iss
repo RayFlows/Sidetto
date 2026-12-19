@@ -8,8 +8,10 @@
 #ifndef ProductName
   #define ProductName "Sidetto"
 #endif
-; 旧更新器根据安装包前缀选择重启入口。显示名称改变后这两个文件名仍须成对保留。
-#define FilePrefix "SideStage"
+; 过渡版按安装包前缀选择重启入口。隔离升级测试会用旧文件名封装上一版。
+#ifndef FilePrefix
+  #define FilePrefix "Sidetto"
+#endif
 
 [Setup]
 ; 发布名称可以调整，但安装标识不可更换，否则 Windows 将把升级识别为第二份安装。
@@ -113,7 +115,7 @@ const
   PackageVersion = '{#AppVersion}';
 var
   InstalledVersion, InstalledDir: String;
-  IsRepair, ReplacingSideStage: Boolean;
+  IsRepair, ReplacingSideStage, LegacyShortcutName: Boolean;
 
 { 用户确认卸载后、移除文件前逐项恢复。静默卸载遇错直接停止；交互卸载可以重试。 }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -174,11 +176,12 @@ begin
     exit;
   end;
   if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', InstalledVersion) then InstalledVersion := '?';
-  { 新旧版本共用主程序名。只在首次从 SideStage 迁移时更新旧快捷方式。 }
-  if RegQueryStringValue(HKCU, UninstallKey, 'DisplayName', PreviousName) and
-     (CompareText(PreviousName, 'SideStage ' + InstalledVersion) = 0) and
-     RegQueryStringValue(HKCU, UninstallKey, 'DisplayIcon', PreviousIcon) then
+  { v0.3.0 显示为 Sidetto，卸载记录的图标仍指向 SideStage.exe。 }
+  if RegQueryStringValue(HKCU, UninstallKey, 'DisplayIcon', PreviousIcon) then
     ReplacingSideStage := CompareText(PreviousIcon, AddBackslash(InstalledDir) + 'SideStage.exe') = 0;
+  if RegQueryStringValue(HKCU, UninstallKey, 'DisplayName', PreviousName) and
+     (CompareText(PreviousName, 'SideStage ' + InstalledVersion) = 0) then
+    LegacyShortcutName := True;
   Reason := '';
   if ReadVersion(InstalledVersion, OldCore, OldChannel, OldSerial) and
      ReadVersion(PackageVersion, NewCore, NewChannel, NewSerial) then begin
@@ -284,9 +287,14 @@ begin
   if CompareText(RemoveBackslashUnlessRoot(InstalledDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
     Result := FmtMessage(CustomMessage('OtherDirectory'), [InstalledDir])
   else begin
-    Result := CheckReplaceable('SideStage.exe');
-    if Result = '' then Result := CheckReplaceable('SideStage.SessionAgent.exe');
-    if Result = '' then Result := CheckReplaceable('SideStage.Updater.exe');
+    Result := CheckReplaceable('Sidetto.exe');
+    if Result = '' then Result := CheckReplaceable('Sidetto.SessionAgent.exe');
+    if Result = '' then Result := CheckReplaceable('Sidetto.Updater.exe');
+    if ReplacingSideStage then begin
+      if Result = '' then Result := CheckReplaceable('SideStage.exe');
+      if Result = '' then Result := CheckReplaceable('SideStage.SessionAgent.exe');
+      if Result = '' then Result := CheckReplaceable('SideStage.Updater.exe');
+    end;
     if (Result = '') and (InstalledVersion = '0.1.0-beta.1') then Result := CheckReplaceable('WinChildDesk.SessionAgent.exe');
   end;
 end;
@@ -311,17 +319,36 @@ begin
   end;
 end;
 
-{ 从旧品牌升级时只处理标准快捷方式，三个 SideStage 文件仍由新版使用。 }
-procedure RetireOldShortcuts(const Root: String);
+{ 文件版本只含数字，例如 0.3.0-beta.6 对应 0.3.0.0。 }
+function MatchesPreviousBuild(const Path: String): Boolean;
 var
-  App: String;
+  Version, Expected: String;
+  P: Integer;
 begin
-  if not ReplacingSideStage or ('{#ProductName}' <> 'Sidetto') then exit;
+  Result := False;
+  if not FileExists(Path) or ((GetFileAttributesW(Path) and $400) <> 0) then exit;
+  Expected := InstalledVersion;
+  P := Pos('-', Expected);
+  if P > 0 then Delete(Expected, P, Length(Expected));
+  if GetVersionNumbersString(Path, Version) then Result := Version = Expected + '.0';
+end;
+
+procedure RetireSideStage(const Root: String);
+var
+  App, Agent, Updater: String;
+begin
+  if not ReplacingSideStage or ('{#FilePrefix}' <> 'Sidetto') then exit;
   App := AddBackslash(Root) + 'SideStage.exe';
-  if FileExists(ExpandConstant('{userprograms}\Sidetto.lnk')) then
+  if not MatchesPreviousBuild(App) then exit;
+  if LegacyShortcutName and FileExists(ExpandConstant('{userprograms}\Sidetto.lnk')) then
     RetireShortcut(ExpandConstant('{userprograms}\SideStage.lnk'), App);
-  if FileExists(ExpandConstant('{userdesktop}\Sidetto.lnk')) then
+  if LegacyShortcutName and FileExists(ExpandConstant('{userdesktop}\Sidetto.lnk')) then
     RetireShortcut(ExpandConstant('{userdesktop}\SideStage.lnk'), App);
+  Agent := AddBackslash(Root) + 'SideStage.SessionAgent.exe';
+  Updater := AddBackslash(Root) + 'SideStage.Updater.exe';
+  if MatchesPreviousBuild(Agent) and not DeleteFile(Agent) then Log('保留无法删除的旧代理：' + Agent);
+  if MatchesPreviousBuild(Updater) and not DeleteFile(Updater) then Log('保留无法删除的旧更新器：' + Updater);
+  if not DeleteFile(App) then Log('保留无法删除的旧入口：' + App);
 end;
 
 { 清单只含旧安装包顶层文件或一层语言目录的文件。先核对父目录、文件属性和摘要；
@@ -370,7 +397,7 @@ begin
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if (CompareText(RemoveBackslashUnlessRoot(InstalledDir), Root) <> 0) or
      ((GetFileAttributesW(Root) and $400) <> 0) then exit;
-  RetireOldShortcuts(Root);
+  RetireSideStage(Root);
   if Pos('|' + InstalledVersion + '|',
     '|0.1.0-beta.1|0.1.0-beta.2|0.1.0-beta.3|0.1.0-beta.4|0.1.0-beta.5|0.1.0-beta.6|') = 0 then exit;
   ExtractTemporaryFile('LegacyFlatFiles.sha256');
