@@ -59,7 +59,7 @@ $fixtureVersion = if ($BridgeUpdater) { $nextVersion } else { $previousVersion }
 if ($LASTEXITCODE) { throw '验收宿主编译失败。' }
 $worker = Join-Path $run 'worker'
 & dotnet publish (Join-Path $root 'src/Sidetto.Updater') -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:PublishTrimmed=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $worker
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $worker
 if ($LASTEXITCODE) { throw '更新器编译失败。' }
 Copy-Item -LiteralPath "$worker/Sidetto.Updater.exe" -Destination $payload
 $icon = Join-Path $root 'assets/branding/Sidetto.ico'

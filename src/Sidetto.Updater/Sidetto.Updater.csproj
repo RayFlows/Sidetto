@@ -1,9 +1,23 @@
-<!-- 文件职责：构建独立的当前用户更新进程；正式打包为自包含单文件，不引用桌面、RDP 或凭据库。 -->
+<!-- 文件职责：独立更新和修复入口。直接编译共享的校验、下载和纸面控件，主程序或字体损坏时仍可运行。 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <Product>Sidetto</Product>
     <AssemblyTitle>Sidetto Updater</AssemblyTitle>
     <ApplicationIcon>../../assets/branding/Sidetto.ico</ApplicationIcon>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant</SatelliteResourceLanguages>
+    <DesktopSource>../Sidetto.App</DesktopSource>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Sidetto.UpdateRepository" Value="$(SidettoUpdateRepository)" />
+    <AssemblyMetadata Include="Sidetto.CnbRepository" Value="$(SidettoCnbRepository)" />
+    <AssemblyMetadata Include="Sidetto.UpdatePublicKey" Value="$(SidettoUpdatePublicKey)" />
+    <Compile Include="$(DesktopSource)/Features/Updates/*.cs" Exclude="$(DesktopSource)/Features/Updates/ReleaseUpdateWindow.cs;$(DesktopSource)/Features/Updates/UpdateDisconnect.cs" Link="Updates/%(Filename)%(Extension)" />
+    <Compile Include="$(DesktopSource)/Features/Startup/StartupElevation.cs;$(DesktopSource)/Features/Startup/StartupUserAccess.cs;$(DesktopSource)/Features/Logging/ActivityLogStore.cs;$(DesktopSource)/Settings/UpdatePreferences.cs;$(DesktopSource)/Settings/UserDataMigration.cs" Link="Settings/%(Filename)%(Extension)" />
+    <Compile Include="$(DesktopSource)/UI/Controls/PaperColors.cs;$(DesktopSource)/UI/Controls/PaperCommandButton.cs;$(DesktopSource)/UI/Controls/DrawerMetrics.cs;$(DesktopSource)/UI/Controls/PaperScrollPage.cs" Link="Controls/%(Filename)%(Extension)" />
+    <PackageReference Include="Svg" Version="3.4.8" />
+    <EmbeddedResource Include="$(DesktopSource)/Artwork/UpdateSources/*.svg" LogicalName="Sidetto.App.UpdateSources.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

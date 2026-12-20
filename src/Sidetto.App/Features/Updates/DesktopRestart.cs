@@ -18,10 +18,15 @@ internal static class DesktopRestart
     private const string PendingValue = "SidettoPendingDesktopRestart";
     private const string LegacyPendingValue = "SideStagePendingDesktopRestart";
 
+    /// <summary>独立修复工具也要从当前用户登记的目录启动，主程序文件此时可能已经缺失。</summary>
+    internal static bool IsInstalledDirectory(string? location, string? directory) =>
+        !string.IsNullOrWhiteSpace(location) && Path.IsPathFullyQualified(location) && !string.IsNullOrWhiteSpace(directory) &&
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)),
+            Path.TrimEndingDirectorySeparator(directory), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>只接受登记目录内的两代主程序。交接更新与安装后重启使用同一判断。</summary>
     internal static bool IsInstalledApp(string? location, string? app) =>
-        !string.IsNullOrWhiteSpace(location) && Path.IsPathFullyQualified(location) && !string.IsNullOrWhiteSpace(app) &&
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)), Path.GetDirectoryName(app), StringComparison.OrdinalIgnoreCase) &&
+        IsInstalledDirectory(location, Path.GetDirectoryName(app)) &&
         (string.Equals(Path.GetFileName(app), "SideStage.exe", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(Path.GetFileName(app), "Sidetto.exe", StringComparison.OrdinalIgnoreCase));
 

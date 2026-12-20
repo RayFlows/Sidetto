@@ -24,6 +24,8 @@
 2. [Test-UpdateHandoff.ps1](./Test-UpdateHandoff.ps1) 会用一个[测试程序](../../tests/UpdaterFixture/) 代替正在使用的 Sidetto，测试取消更新、安装和重新打开应用。加上 `-RenameToSidetto` 可以模拟从 `SideStage.exe` 升级到 `Sidetto.exe`。想用 `v0.3.0` 的更新器实际跑一遍，可以用 `-BridgeUpdater` 指定从该版安装包解出的 `SideStage.Updater.exe`。脚本会核对文件摘要，从本地 Git 历史读取对应版本的测试程序。
 3. [Test-Installer.ps1](./Test-Installer.ps1) 可以拿两个实际的安装包测升级。`-Installer` 指定新包，`-PreviousInstaller` 指定旧包，另外还需要 `-Iscc` 和 `-Unpacker`（`innounp.exe`）。这种方式会单独生成安装标识、安装目录和快捷方式。首页由同一份源码编译的[验收程序](../../tests/Sidetto.App.FrameCheck/StartupUninstallFixture.cs)打开，使用临时设置和凭据目标名。只传一个安装包时会启动实际安装的主程序，迁移当前账户的旧数据，这种方式留给干净的测试机。
 
+4. [Test-Repair.ps1](./Test-Repair.ps1) 会在隔离目录里分别损坏主程序和更新器，再删掉一份字体，看看从另一个入口能不能修好。它还会检查开始菜单里的快捷方式、取消下载、自动换源、重启和额外文件的保留情况。运行时传入 `-Iscc` 即可。测试用的签名和下载源都在本机，窗口截图在 `artifacts/checks/repair/` 里。
+
 （PS：上面举例的本地试装包没有配更新源。带更新源的版本还要校验发布清单的签名，具体参数见 [Build-Installer.ps1](./Build-Installer.ps1) 开头的说明。）
 
 ## 打包后怎么核对安装文件？
@@ -39,6 +41,8 @@
 ```
 
 核对联网发行包时换成 `artifacts/releases/` 里的安装包，再加 `-PublicKey` 指定本地保存的发行公钥 `public.pem`。通过后将清单[单独存档到站点](../feed/README.md#安装文件清单怎么留)。GitHub 和 CNB 上的安装包、校验文件和签名仍按原来的方式同步。
+
+「检查并修复」会读取这份清单。发行包里增减文件或者改了文件名，记得一起改 [Test-PublishLayout.ps1](./Test-PublishLayout.ps1) 和 [InstallationRepair.cs](../../src/Sidetto.App/Features/Updates/InstallationRepair.cs) 里的文件列表。发版时把对应版本的清单传到站点，回读核对后再推送更新。
 
 ## 发了新版以后，CNB 怎么同步？
 

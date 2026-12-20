@@ -61,6 +61,9 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{userprograms}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"
+#ifdef EnableRepair
+Name: "{userprograms}\{#ProductName} {cm:RepairTool}"; Filename: "{app}\{#FilePrefix}.Updater.exe"; Parameters: "--repair"; WorkingDir: "{app}"
+#endif
 Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
@@ -68,6 +71,8 @@ Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; Worki
 Filename: "{win}\explorer.exe"; Parameters: """{app}\{#FilePrefix}.exe"""; Description: "{cm:LaunchProgram,{#ProductName}}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
+zhcn.RepairTool=修复工具
+en.RepairTool=Repair Tool
 zhcn.RestoreFailed=尚有启动项未能恢复。请查看 %1，处理后重试。取消将停止卸载并保留恢复所需的文件。
 en.RestoreFailed=Some startup entries could not be restored. Check %1 and retry. Cancel stops uninstallation and keeps the recovery files.
 zhcn.UpgradeTitle=更新 {#ProductName}
@@ -198,6 +203,12 @@ begin
     IsRepair := Order = 0;
     if Order > 0 then Reason := 'Downgrade';
   end else Reason := 'UnknownVersion';
+  { 交接期间若其他安装程序已经换了版本，修复请求就此停止。 }
+  if (ExpandConstant('{param:SIDETTOREPAIR|0}') = '1') and not IsRepair then begin
+    Log('Sidetto repair: installed version changed');
+    Result := False;
+    exit;
+  end;
   Result := Reason = '';
   if not Result then begin
     Log('Sidetto mode: blocked (' + Reason + ')');
@@ -252,10 +263,11 @@ begin
       WizardForm.NextButton.Caption := ModeMessage('UpgradeAction', 'RepairAction');
     end;
     wpInstalling: begin
-      if IsAppUpdate then
+      if IsAppUpdate and not IsRepair then
         WizardForm.PageNameLabel.Caption := CustomMessage('InstallingUpdate')
       else WizardForm.PageNameLabel.Caption := Title;
-      WizardForm.PageDescriptionLabel.Caption := FmtMessage('%1  →  %2', [InstalledVersion, PackageVersion]);
+      if IsRepair then WizardForm.PageDescriptionLabel.Caption := Detail
+      else WizardForm.PageDescriptionLabel.Caption := FmtMessage('%1  →  %2', [InstalledVersion, PackageVersion]);
     end;
     wpFinished: begin
       WizardForm.FinishedHeadingLabel.Caption := FmtMessage(ModeMessage('UpgradeDone', 'RepairDone'), [PackageVersion]);

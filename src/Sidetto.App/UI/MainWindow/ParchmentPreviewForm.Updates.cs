@@ -22,6 +22,7 @@ internal sealed partial class ParchmentPreviewForm
     private ProjectNotice? _pendingNotice;
     private bool _readingNotice, _showingNotice;
     private bool _checkingUpdates;
+    private bool _repairing;
     private bool _pendingUpdatePrompt, _preparingUpdate, _exitingForUpdate;
     private ReleaseUpdateWindow? _updateWindow;
 
@@ -48,11 +49,47 @@ internal sealed partial class ParchmentPreviewForm
         list.AddRow(_previewUpdates);
         _checkUpdates = new SettingsActionRow("立即检查更新", _bodyFont, OpenOrCheckUpdate) { Enabled = _updates.IsConfigured };
         list.AddRow(_checkUpdates);
+        list.AddRow(new SettingsActionRow("检查并修复", _bodyFont, OpenRepair) { Enabled = _updates.ProjectFeed != null });
         options.Controls.Add(list);
         _updateStatus = SettingsCaption.Footnote("", _labelFont);
         options.Controls.Add(_updateStatus);
         SetUpdateStatus(_updates.IsConfigured ? "" : "本地试装版未连接发布仓库。");
     }
+
+    /// <summary>只在用户确认修复时收回助手，检查和下载期间保持原来的连接。</summary>
+    private async void OpenRepair(object? sender, EventArgs e)
+    {
+        if (_preparingUpdate || _repairing) return;
+        if (_updateWindow?.Visible == true) _updateWindow.Hide();
+        _repairing = true;
+        bool confirmed = false;
+        try
+        {
+            using var repair = new RepairWindow(_updates, _updatePreferences, async owner =>
+            {
+                confirmed = UpdateConnectionActive();
+                if (confirmed && !ConfirmRepairDisconnect(owner)) return false;
+                _preparingUpdate = true;
+                if (_assistant != null) await _assistant.StopAsync();
+                return true;
+            });
+            if (repair.ShowDialog(this) != DialogResult.OK || repair.Handoff == null) return;
+            if (!confirmed && UpdateConnectionActive() && !ConfirmRepairDisconnect(this)) return;
+            Enabled = false;
+            if (await CloseForUpdateAsync(repair: true)) repair.Handoff.Commit();
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException || IsDisplayable(ex))
+        { PaperDialog.Tell(IsDisposed ? null : this, "修复未完成", ex.Message, error: true); }
+        finally
+        {
+            _repairing = _preparingUpdate = _exitingForUpdate = false;
+            if (!IsDisposed) Enabled = true;
+        }
+    }
+
+    /// <summary>确认后再停止助手、准备安装，取消时仍可以继续使用子会话。</summary>
+    private static bool ConfirmRepairDisconnect(Form owner) => PaperDialog.Confirm(owner, "断开连接并修复？",
+        "修复需要断开当前 RDP 连接。子会话及其中的程序会继续运行。", "断开并修复");
 
     /// <summary>保存接收测试版的选择，撤下上一渠道的候选提示。已经由用户开始的下载或安装可继续完成。</summary>
     private void ChangePreviewPreference(object? sender, EventArgs e)
@@ -117,7 +154,7 @@ internal sealed partial class ParchmentPreviewForm
             if (_homeSettings != null) _homeSettings.Text = "设置 · 有更新";
             SetUpdateStatus($"可更新至 {offer.Version.Text}。");
             AppendLog($"发现 {Program.DisplayName} {offer.Version.Text}。");
-            if (!startup) ShowUpdateOffer(offer);
+            if (!startup && !_repairing) ShowUpdateOffer(offer);
             else if (_startupUpdates?.Checked == true)
             {
                 _pendingUpdatePrompt = true;
@@ -158,7 +195,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         if ((_pendingNotice == null && !_pendingUpdatePrompt) || _readingNotice || _showingNotice ||
             UpdateActiveForm() != this || !Enabled || WindowState == FormWindowState.Minimized || _confirmingClose ||
-            _preparingUpdate || _exitingForUpdate || _updateWindow?.Visible == true || UpdateConnectionActive()) return;
+            _repairing || _preparingUpdate || _exitingForUpdate || _updateWindow?.Visible == true || UpdateConnectionActive()) return;
         if (_pendingNotice is { } notice)
         {
             _pendingNotice = null;
@@ -272,9 +309,9 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>取得明确同意后断开预览并保留子会话，窗口实际退出后才提交安装。</summary>
-    private async Task<bool> CloseForUpdateAsync()
+    private async Task<bool> CloseForUpdateAsync(bool repair = false)
     {
-        if (UpdateConnectionActive() && !PaperDialog.Confirm(_updateWindow, "断开连接并更新？",
+        if (!repair && UpdateConnectionActive() && !PaperDialog.Confirm(_updateWindow, "断开连接并更新？",
             "安装更新需要断开当前 RDP 连接。子会话及其中的程序会继续运行。", "断开并更新")) return false;
         _recovery.Cancel();
         CancelRemoteControl();

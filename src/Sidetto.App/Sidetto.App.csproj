@@ -28,6 +28,8 @@
   </Target>
   <ItemGroup>
     <Compile Include="../Shared/SettingsHotkey.cs" Link="Input/SettingsHotkey.cs" />
+    <!-- 更新器文件损坏时，已通过校验的主程序副本也可以完成同版重装。 -->
+    <Compile Include="../Sidetto.Updater/InstallWorker.cs" Link="Features/Updates/InstallWorker.cs" />
     <EmbeddedResource Include="$(IntermediateOutputPath)Sidetto.StartupGate.exe" LogicalName="Sidetto.StartupGate.exe" WithCulture="false" />
     <AssemblyMetadata Include="Sidetto.UpdateRepository" Value="$(SidettoUpdateRepository)" />
     <AssemblyMetadata Include="Sidetto.CnbRepository" Value="$(SidettoCnbRepository)" />

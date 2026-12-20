@@ -106,8 +106,8 @@ internal sealed partial class SignedProjectFeed(HttpClient client, string public
         }
     }
 
-    /// <summary>网络响应和本机缓存都先验签，再检查用途与时效。</summary>
-    private Document<T>? Verify<T>(byte[]? bytes, string path)
+    /// <summary>更新、公告和安装文件清单共用发行公钥。验签通过后才按各自的格式解析。</summary>
+    private T? OpenSigned<T>(byte[]? bytes) where T : class
     {
         try
         {
@@ -117,14 +117,20 @@ internal sealed partial class SignedProjectFeed(HttpClient client, string public
             key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
             if (key.KeySize < 2048 || !key.VerifyData(envelope.Payload, envelope.Signature,
                 HashAlgorithmName.SHA256, RSASignaturePadding.Pss)) return null;
-            var data = JsonSerializer.Deserialize<Document<T>>(envelope.Payload, Json);
-            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            return data != null && data.Kind == $"sidetto/{path}" && data.Issued > 0 && data.Issued <= now &&
-                data.Expires > now && data.Expires - data.Issued <= 90 * 86400 ? data : null;
+            return JsonSerializer.Deserialize<T>(envelope.Payload, Json);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or CryptographicException)
         {
             return null;
         }
+    }
+
+    /// <summary>公告和升级规则有有效期，安装文件清单则固定对应一次发行。</summary>
+    private Document<T>? Verify<T>(byte[]? bytes, string path)
+    {
+        var data = OpenSigned<Document<T>>(bytes);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return data != null && data.Kind == $"sidetto/{path}" && data.Issued > 0 && data.Issued <= now &&
+            data.Expires > now && data.Expires - data.Issued <= 90 * 86400 ? data : null;
     }
 }
