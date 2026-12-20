@@ -65,11 +65,16 @@ internal static class Program
             return expected == sid && StartupElevation.IsAdministrator() ? new StartupRegistrations().RestoreAll() : 1;
         // 桌面交接与授权各有独立的失败原因，同时发生时保留两条诊断。
         Action<string> recordNotice = message => startupNotice = startupNotice == null ? message : $"{startupNotice} {message}";
+        string instanceName = DesktopInstance.Name(sid, AppContext.BaseDirectory);
         var route = StartupElevation.Choose(args, elevated, sid,
             () => StartupElevation.IsEnabled(StartupElevation.SettingsKey, recordNotice),
-            (classicMode, user) => StartupElevation.Request(classicMode, user, recordNotice));
+            (classicMode, user) => DesktopInstance.RequestOnce(instanceName,
+                () => StartupElevation.Request(classicMode, user, recordNotice)));
         if (route == StartupRoute.Exit) return 0;
         if (route == StartupRoute.DifferentAccount) return StartupElevation.DifferentAccountExitCode;
+        using var instance = DesktopInstance.TryAcquire(instanceName);
+        StartupElevation.ConfirmLaunch(args);
+        if (instance == null) return 0;
         ApplicationConfiguration.Initialize();
         // 助手、维护命令和等待 UAC 的启动器都不会走到这里。
         UserDataMigration.Run(sid, recordNotice);
@@ -103,8 +108,28 @@ internal static class Program
             else if (window is ClassicPreviewForm classicHome) classicHome.AppendLog(startupNotice);
         }
         WindowSizeMemory.Attach(window, StartupElevation.SettingsKey, classic ? "ClassicWindowSize" : "WindowSize");
+        window.Shown += (_, _) => instance.Listen(() => RestoreWindow(window));
         Application.Run(window);
         return 0;
+    }
+
+    /// <summary>唤回消息由线程池收到，窗口状态只在 UI 线程修改。</summary>
+    private static void RestoreWindow(Form window)
+    {
+        try
+        {
+            window.BeginInvoke(() =>
+            {
+                if (window.Disposing || window.IsDisposed) return;
+                if (window is ParchmentPreviewForm home) home.RestoreFromLaunch();
+                else
+                {
+                    if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
+                    window.Activate();
+                }
+            });
+        }
+        catch (InvalidOperationException) { /* 关窗时可能已经释放句柄。 */ }
     }
 
     /// <summary>仅在已有受保护规则且普通恢复未能完成时，通过 Windows 正常授权重试。静默卸载返回失败供上层处理。</summary>

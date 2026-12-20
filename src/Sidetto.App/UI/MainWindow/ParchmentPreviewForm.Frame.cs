@@ -34,6 +34,17 @@ internal sealed partial class ParchmentPreviewForm
     private bool _keepPreviewRunning;
     private FormWindowState _lastExpandedState = FormWindowState.Normal;
 
+    /// <summary>再次启动时回到原预览或正在处理的对话框，保留连接和设置页的状态。</summary>
+    internal void RestoreFromLaunch()
+    {
+        if (_exitingForUpdate) return;
+        if (_backgroundWindow is { IsDisposed: false }) _backgroundWindow.ReturnToPreview();
+        if (WindowState == FormWindowState.Minimized) WindowState = _lastExpandedState;
+        if (_updateWindow is { Visible: true }) _updateWindow.Activate();
+        else if (!Enabled && OwnedForms.FirstOrDefault(form => form.Modal && form.Visible) is { } dialog) dialog.Activate();
+        else Activate();
+    }
+
     /// <summary>连接中的预览使用独立任务栏入口，以便子会话在后台继续出帧。首页沿用系统最小化。</summary>
     private void MinimizePreview()
     {

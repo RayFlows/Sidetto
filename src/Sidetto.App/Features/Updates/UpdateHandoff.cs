@@ -36,13 +36,7 @@ internal sealed class UpdateHandoff : IDisposable
     {
         if (location == null || !DesktopRestart.IsInstalledApp(location, Environment.ProcessPath))
             throw new InvalidOperationException("此窗口不在登记的安装目录中。请从开始菜单打开已安装的 Sidetto 后更新。");
-        // 授权启动器正在等待当前窗口退出，会随之释放程序文件。其他窗口自己的启动器仍是占用者。
-        var args = Environment.GetCommandLineArgs();
-        int waitingLauncher = 0;
-        const string prefix = "--waiting-launcher=";
-        if (args is [_, "--authorized-window", _, ..] && args[^1].StartsWith(prefix, StringComparison.Ordinal))
-            int.TryParse(args[^1].AsSpan(prefix.Length), out waitingLauncher);
-        await Task.Run(() => UpdateFileUse.EnsureAvailable(location, waitingLauncher), cancel);
+        await Task.Run(() => UpdateFileUse.EnsureAvailable(location), cancel);
         string directory = Path.GetDirectoryName(package.FilePath)!;
         string workerPath = Path.Combine(directory, "Sidetto.Updater.exe");
         await CopyWorkerAsync(workerPath, cancel);
