@@ -23,6 +23,8 @@ $realId = '28C18EA6-CBC7-4C56-AFC2-A5307EAD9573'
 if ((Test-Path -LiteralPath $run) -or (Test-Path -LiteralPath $key)) { throw '隔离测试位置已被占用。' }
 $null = New-Item -ItemType Directory -Path $payload
 $icon = Join-Path $root 'assets/branding/Sidetto.ico'
+$null = New-Item -ItemType Directory -Path "$payload/Licenses"
+Copy-Item -LiteralPath "$root/LICENSE" -Destination "$payload/Licenses/Sidetto-LICENSE.txt"
 # 独立的验收程序只认卸载命令；标记文件由本脚本控制，不访问实际启动登记。
 $fixtureSource = @'
 using System;
@@ -80,7 +82,7 @@ function Test-Mode([string] $Name, [string] $Version, [string] $Mode, [string] $
     $log = Join-Path $run "$Name.log"
     $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LANG=zhcn /DIR=`"$dir`" /LOG=`"$log`""
     $proc = Start-Process -FilePath (Join-Path $run "Fixture-$Version-Setup-x64.exe") -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
-    if ((($proc.ExitCode -eq 0) -ne $Success) -or -not (Select-String -LiteralPath $log -SimpleMatch "SideStage mode: $Mode" -Quiet)) {
+    if ((($proc.ExitCode -eq 0) -ne $Success) -or -not (Select-String -LiteralPath $log -SimpleMatch "Sidetto mode: $Mode" -Quiet)) {
         throw "向导分支或退出码不正确：$Name；日志 $log"
     }
     $entry = Get-ItemProperty -LiteralPath $key
@@ -90,7 +92,7 @@ function Test-Mode([string] $Name, [string] $Version, [string] $Mode, [string] $
 
 try {
     if ($VerifyInteractiveElevation) {
-        $entryPoint = Join-Path $run 'SideStage-ElevationCheck.exe'
+        $entryPoint = Join-Path $run 'Sidetto-ElevationCheck.exe'
         & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/Fixture-0.1.0-beta.2-Setup-x64.exe" -Destination $entryPoint `
             -Version '0.1.0-beta.2' -FileVersion '0.1.0.0'
         $probe = Start-Process -FilePath $entryPoint -PassThru -WindowStyle Hidden
@@ -102,6 +104,8 @@ try {
         Write-Output '无参数打开安装包后，隔离向导实际取得了管理员权限。'
     }
     Test-Mode '首次安装' '0.1.0-beta.2' 'install' '0.1.0-beta.2' $true
+    $oldLicense = Join-Path $dir 'Licenses/SideStage-LICENSE.txt'
+    Copy-Item -LiteralPath "$root/LICENSE" -Destination $oldLicense
     # 原样文件应清除；同名但已修改的文件、用户文件、空目录和指向目录外的联接必须保留。
     foreach ($name in 'cs','de','zh-Hans') {
         $null = New-Item -ItemType Directory -Path (Join-Path $dir $name)
@@ -116,14 +120,21 @@ try {
     $lock = [IO.File]::OpenRead((Join-Path $dir 'Sidetto.exe'))
     try { Test-Mode '文件占用' '0.1.0-beta.10' 'update' '0.1.0-beta.2' $false }
     finally { $lock.Dispose() }
-    if (!(Test-Path -LiteralPath "$dir/cs/System.Windows.Forms.resources.dll")) { throw '升级被阻止时不应提前清理旧版。' }
+    if (!(Test-Path -LiteralPath "$dir/cs/System.Windows.Forms.resources.dll") -or
+        !(Test-Path -LiteralPath $oldLicense)) { throw '升级被阻止时不应提前清理旧版。' }
     Test-Mode '向前升级' '0.1.0-beta.10' 'update' '0.1.0-beta.10' $true
+    if ((Test-Path -LiteralPath $oldLicense) -or
+        (Get-FileHash -LiteralPath "$dir/Licenses/Sidetto-LICENSE.txt").Hash -ne (Get-FileHash -LiteralPath "$root/LICENSE").Hash) {
+        throw '原版许可证迁移失败。'
+    }
     if ((Test-Path -LiteralPath "$dir/cs") -or (Test-Path -LiteralPath "$dir/de/System.Windows.Forms.resources.dll") -or
         !(Test-Path -LiteralPath "$dir/de/keep.txt") -or !(Test-Path -LiteralPath "$dir/zh-Hans/System.Windows.Forms.resources.dll") -or
         !(Test-Path -LiteralPath "$dir/es" -PathType Container) -or !(Test-Path -LiteralPath "$dir/fr/System.Windows.Forms.resources.dll")) {
         throw '覆盖升级未精确迁移旧语言目录。'
     }
+    [IO.File]::WriteAllText($oldLicense, 'modified by user')
     Test-Mode '同版重装' '0.1.0-beta.10' 'reinstall' '0.1.0-beta.10' $true
+    if ([IO.File]::ReadAllText($oldLicense) -cne 'modified by user') { throw '重装覆盖了用户修改的同名文件。' }
     Test-Mode '拒绝降级' '0.1.0-beta.2' 'blocked (Downgrade)' '0.1.0-beta.10' $false
 }
 finally {

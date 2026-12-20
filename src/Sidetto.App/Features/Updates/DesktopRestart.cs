@@ -15,7 +15,8 @@ namespace Sidetto.App;
 internal static class DesktopRestart
 {
     internal const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{28C18EA6-CBC7-4C56-AFC2-A5307EAD9573}_is1";
-    internal const string PendingValue = "SideStagePendingDesktopRestart";
+    private const string PendingValue = "SidettoPendingDesktopRestart";
+    private const string LegacyPendingValue = "SideStagePendingDesktopRestart";
 
     /// <summary>只接受登记目录内的两代主程序。交接更新与安装后重启使用同一判断。</summary>
     internal static bool IsInstalledApp(string? location, string? app) =>
@@ -30,17 +31,28 @@ internal static class DesktopRestart
     /// </summary>
     internal static bool TryOpenPending(string registration, string app, WindowsIdentity caller)
     {
+        if (!TryTakePending(registration, app)) return false;
+        Open(app, caller);
+        return true;
+    }
+
+    /// <summary>两代安装器的请求同时存在时，先清理旧标记，再由成功领取新版标记的窗口重启。</summary>
+    internal static bool TryTakePending(string registration, string app)
+    {
+        bool current, legacy;
         using (var read = Registry.CurrentUser.OpenSubKey(registration))
         {
-            if (read?.GetValue(PendingValue) is not 1 || read.GetValue("InstallLocation") is not string location ||
-                !IsInstalledApp(location, app))
+            if (read?.GetValue("InstallLocation") is not string location || !IsInstalledApp(location, app))
                 return false;
+            current = read.GetValue(PendingValue) is 1;
+            legacy = read.GetValue(LegacyPendingValue) is 1;
+            if (!current && !legacy) return false;
         }
         using var key = Registry.CurrentUser.OpenSubKey(registration, writable: true)
             ?? throw new IOException("无法读取更新后的安装记录。");
-        try { key.DeleteValue(PendingValue, throwOnMissingValue: true); }
+        if (current && legacy) key.DeleteValue(LegacyPendingValue, throwOnMissingValue: false);
+        try { key.DeleteValue(current ? PendingValue : LegacyPendingValue, throwOnMissingValue: true); }
         catch (ArgumentException) { return false; } // 同时打开的另一个窗口已经领取了请求。
-        Open(app, caller);
         return true;
     }
 

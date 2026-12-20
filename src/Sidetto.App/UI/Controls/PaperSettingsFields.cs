@@ -65,11 +65,12 @@ internal sealed class SettingsCaption : Label
         return caption;
     }
 
-    /// <summary>从控件的左缘绘字，外部布局统一承担缩进。保留 Label 的测量、换行与辅助功能。</summary>
+    /// <summary>沿指定的文字边缘绘制，外部布局统一承担缩进。保留 Label 的测量、换行与辅助功能。</summary>
     protected override void OnPaint(PaintEventArgs e)
     {
+        var align = TextAlign == ContentAlignment.MiddleRight ? TextFormatFlags.Right : TextFormatFlags.Left;
         TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, TextFormatFlags.NoPadding |
-            TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter);
+            TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | align);
     }
 }
 

@@ -72,8 +72,8 @@ internal sealed partial class ParchmentPreviewForm
     {
         _administrator = administrator;
         ApplyRecoveryPrivilege(administrator == true);
-        ApplyRemoteControlPrivilege(administrator == true);
-        ApplyToDeskPrivilege(administrator == true);
+        ApplyRemoteControlPrivilege();
+        ApplyToDeskPrivilege();
         RefreshAssistantSettings();
         if (_startupInventoryRow != null && _startupPrivilegeWarning != null)
         {

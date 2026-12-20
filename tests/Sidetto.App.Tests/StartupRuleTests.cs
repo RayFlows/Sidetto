@@ -565,7 +565,7 @@ public sealed class StartupRuleTests
                     string raw = $"\"{Path.Combine(Gate, "Sidetto.StartupGate.exe")}\" {Path.GetFileNameWithoutExtension(Directory.GetFiles(Gate, "*.task").Single())}";
                     using (var broker = new StartupSessionBroker(Gate, () => null)) Execute(raw);
                     Assert.IsTrue(File.Exists(Output));
-                    if (int.TryParse(Environment.GetEnvironmentVariable("SIDESTAGE_TEST_EXISTING_CHILD"), out int expected))
+                    if (int.TryParse(Environment.GetEnvironmentVariable("SIDETTO_TEST_EXISTING_CHILD"), out int expected))
                         CheckExistingChild(folder, name, expected);
                     var restore = Rules.RestoreAll();
                     Assert.AreEqual(0, restore, restore == 0 ? "" : File.ReadAllText(Path.Combine(Gate, "restore-errors.txt")));

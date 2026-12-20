@@ -15,7 +15,6 @@ internal sealed class AssistantWindow : Form
     private readonly Font _heading = TheatreTypography.Create(11, FontStyle.Bold);
     private readonly Font _body = TheatreTypography.Create(11);
     private readonly Font _note = TheatreTypography.Create(9);
-    private readonly Font _symbols = new("Segoe MDL2 Assets", 10F);
     private readonly SettingsCaption _connection, _uu, _toDesk, _notice, _activity;
     private readonly SettingsList _restoreUu, _restoreToDesk;
     private readonly SettingsList _pauseList = new();
@@ -83,8 +82,8 @@ internal sealed class AssistantWindow : Form
         content.SuspendLayout();
         _connection = SettingsCaption.Footnote("", _note);
         content.Controls.Add(_connection);
-        (_uu, _restoreUu) = AddRemote(content, "UU 远程", RemoteAppIcon.Uu(_symbols), AssistantAction.RestoreUu);
-        (_toDesk, _restoreToDesk) = AddRemote(content, "ToDesk", RemoteAppIcon.ToDesk(_symbols), AssistantAction.RestoreToDesk);
+        (_uu, _restoreUu) = AddRemote(content, "UU 远程", RemoteAppIcon.Uu(), AssistantAction.RestoreUu);
+        (_toDesk, _restoreToDesk) = AddRemote(content, "ToDesk", RemoteAppIcon.ToDesk(), AssistantAction.RestoreToDesk);
         _notice = SettingsCaption.Footnote("", _note);
         DrawerMetrics.Margin(_notice, 12, 12, 12, 8);
         content.Controls.Add(_notice);
@@ -352,7 +351,6 @@ internal sealed class AssistantWindow : Form
             _heading.Dispose();
             _body.Dispose();
             _note.Dispose();
-            _symbols.Dispose();
         }
     }
 }

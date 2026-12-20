@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $Directory -ErrorAction Stop).FullName
 $expected = @('Artwork/', 'Artwork/Fonts/', 'Licenses/',
     'Artwork/Fonts/HarmonyOS_Sans_SC_Regular.ttf', 'Artwork/Fonts/HarmonyOS_Sans_SC_Bold.ttf',
-    'Artwork/Fonts/LICENSE_Fonts.txt', 'Licenses/SideStage-LICENSE.txt', 'Licenses/UpdateSources.txt')
+    'Artwork/Fonts/LICENSE_Fonts.txt', "Licenses/$FilePrefix-LICENSE.txt", 'Licenses/UpdateSources.txt')
 $expected += if ($Layout -eq 'UpdateTrial') { 'Sidetto.App.FrameCheck.exe' }
     else { "$FilePrefix.exe", "$FilePrefix.SessionAgent.exe", "$FilePrefix.Updater.exe" }
 $actual = @(foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force) {
@@ -30,4 +30,16 @@ $actual = @(foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force)
 })
 $difference = @(Compare-Object -ReferenceObject $expected -DifferenceObject $actual)
 if ($difference.Count) { throw "发布布局不符（<= 缺少，=> 多出）：$($difference.ForEach({ "$($_.SideIndicator) $($_.InputObject)" }) -join '；')" }
+# 过渡版保留了 SideStage.exe。新版同时核对三个入口的文件名和 Windows 读取的版本资源。
+if ($Layout -ne 'UpdateTrial' -and $FilePrefix -eq 'Sidetto') {
+    $entries = @{ Sidetto = 'Sidetto'; 'Sidetto.SessionAgent' = 'Sidetto Session Agent'; 'Sidetto.Updater' = 'Sidetto Updater' }
+    foreach ($name in $entries.Keys) {
+        $app = Get-Item -LiteralPath (Join-Path $root "$name.exe")
+        $info = $app.VersionInfo
+        if ($app.Name -cne "$name.exe" -or $info.ProductName -cne 'Sidetto' -or
+            $info.FileDescription -cne $entries[$name] -or $info.OriginalFilename -cnotin @("$name.dll", "$name.exe")) {
+            throw "程序的文件名或版本信息不匹配：$($app.Name)，$($info.ProductName)，$($info.FileDescription)，$($info.OriginalFilename)"
+        }
+    }
+}
 Write-Output "发布布局通过（$Layout）：无散落 DLL，字体与许可证齐全。"

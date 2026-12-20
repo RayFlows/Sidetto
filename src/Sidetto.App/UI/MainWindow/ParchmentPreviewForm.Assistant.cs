@@ -159,14 +159,14 @@ internal sealed partial class ParchmentPreviewForm
     {
         var target = _observedRemoteTarget;
         bool connected = target?.Child == child && !_preparingUpdate && !_confirmingClose && CurrentProgress == null;
-        bool uu = (UuEnabled || AssistantAllowed) && connected && _remoteControl.UuStream?.Session == child;
-        bool desk = (ToDeskEnabled || AssistantAllowed) && connected && _remoteControl.ToDeskStream?.Session == child;
+        bool uu = _remoteApps.Uu && (UuEnabled || AssistantAllowed) && connected && _remoteControl.UuStream?.Session == child;
+        bool desk = _remoteApps.ToDesk && (ToDeskEnabled || AssistantAllowed) && connected && _remoteControl.ToDeskStream?.Session == child;
         string state = CurrentProgress?.Status ?? (_previewPanel.PreviewControl.VerifiedConnectionTarget == child &&
             _previewPanel.PreviewControl.LoginCompleted ? "已连接" : "等待重新连接");
         return new(state,
-            !UuEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" : uu ? "串流位于子会话" :
+            !_remoteApps.Uu ? "未安装" : !UuEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" : uu ? "串流位于子会话" :
                 _remoteControl.UuStream?.Session == target?.Parent ? "串流位于主桌面" : "暂未检测到串流",
-            !ToDeskEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" :
+            !_remoteApps.ToDesk ? "未安装" : !ToDeskEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" :
                 desk ? "已连入子会话" : _remoteControl.ToDeskStream?.Session == target?.Parent ? "已连入主桌面" : "暂未检测到远控",
             AssistantAllowed, uu, desk, AutomaticRemote && connected, _remoteControl.Pause.Describe(Environment.TickCount64),
             _assistantActivity, _remoteControl.Pause.Action);

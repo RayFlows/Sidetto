@@ -13,6 +13,20 @@ public sealed class StartupElevationTests
 {
     private const string User = "S-1-5-21-1000";
 
+    /// <summary>核对 Windows 确认框收到的文件名与实际生成的桌面宿主一致，不触发 UAC。</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ElevationUsesSidettoExecutable(bool classic)
+    {
+        var request = StartupElevation.CreateRequest(classic, User);
+        Assert.IsTrue(request.UseShellExecute);
+        Assert.AreEqual("runas", request.Verb);
+        Assert.AreEqual(Path.Combine(AppContext.BaseDirectory, "Sidetto.exe"), request.FileName);
+        Assert.AreEqual(typeof(StartupElevation).Assembly.GetName().Name + ".exe", Path.GetFileName(request.FileName));
+        Assert.AreEqual(classic, request.ArgumentList.Contains("--classic"));
+    }
+
     /// <summary>验证新用户默认请求管理员权限，关闭与重新开启可由另一次启动读取。</summary>
     [TestMethod]
     public void PreferenceSurvivesRestart()

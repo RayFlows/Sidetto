@@ -20,7 +20,7 @@ dotnet test Sidetto.slnx -c Release --no-build
 **A：** [ProcessTransportTests.cs](./Sidetto.Core.Tests/Processes/ProcessTransportTests.cs) 里有两项会在本机创建临时计划任务。您想一起测的话，在已解锁的 Windows 桌面上新开一个 PowerShell 窗口，编译完之后在仓库根目录运行：
 
 ```powershell
-$env:SIDESTAGE_TEST_TRANSPORT = '1'
+$env:SIDETTO_TEST_TRANSPORT = '1'
 dotnet test Sidetto.slnx -c Release --no-build
 ```
 

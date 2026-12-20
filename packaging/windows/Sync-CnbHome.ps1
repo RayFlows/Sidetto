@@ -21,7 +21,7 @@ if ($CnbRepository -eq 'fouramstage/SideStage' -and [semver]$version -gt [semver
 }
 $cnb = "https://cnb.cool/$CnbRepository"
 $github = "https://github.com/$GitHubRepository"
-$marker = 'SideStage-Release: '
+$marker = 'Sidetto-Release: '
 
 function Get-PublicInstaller([string] $ReleaseTag) {
     <# 正式版与测试版可能使用不同的名称。按公开下载页的实际附件分别生成链接。 #>
@@ -166,8 +166,11 @@ for ($try = 1; $try -le 3; $try++) {
         git fetch --no-tags "$cnb.git" refs/heads/main
         $previous = git rev-parse --verify 'FETCH_HEAD^{commit}'
         $subject = git show --no-patch --format=%s $previous
-        if (!$subject.StartsWith($marker, [StringComparison]::Ordinal)) { throw 'CNB main 不是发布镜像维护的分支，未覆盖。' }
-        $oldTag = $subject.Substring($marker.Length)
+        # v0.3.0 的镜像提交仍用旧名称，后续版本可以在原来的分支上继续同步。
+        if ($subject -cnotmatch '\A(?:Sidetto|SideStage)-Release: (v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)\z') {
+            throw 'CNB main 不是发布镜像维护的分支，未覆盖。'
+        }
+        $oldTag = $Matches[1]
         # 旧版镜像只记录主标签和源码，首次同步时也能保留原来的正式版按钮。
         $primarySource = git show -s '--format=%(trailers:key=Release-Commit,valueonly)' $previous | Select-Object -First 1
         if ($primarySource -cnotmatch '^[0-9a-f]{40,64}$') { throw '镜像首页缺少有效的发行提交。' }
@@ -204,14 +207,14 @@ for ($try = 1; $try -le 3; $try++) {
     if ($tip -and (git rev-parse "${previous}^{tree}") -ceq $tree -and
         ((git show -s --format=%b $previous) -join "`n").Trim() -ceq $body) { return }
     $next = git -c user.name=Sidetto -c user.email=mirror@users.noreply.github.com commit-tree $tree @parents -m "$marker$primaryTag" -m $body
-    $oldHeader = $env:SIDESTAGE_CNB_GIT_HEADER
-    $env:SIDESTAGE_CNB_GIT_HEADER = 'Authorization: Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("cnb:$env:CNB_TOKEN"))
+    $oldHeader = $env:SIDETTO_CNB_GIT_HEADER
+    $env:SIDETTO_CNB_GIT_HEADER = 'Authorization: Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("cnb:$env:CNB_TOKEN"))
     try {
-        git --config-env=http.https://cnb.cool/.extraHeader=SIDESTAGE_CNB_GIT_HEADER -c http.followRedirects=false push "$cnb.git" "${next}:refs/heads/main"
+        git --config-env=http.https://cnb.cool/.extraHeader=SIDETTO_CNB_GIT_HEADER -c http.followRedirects=false push "$cnb.git" "${next}:refs/heads/main"
         Write-Output "CNB main 已展示 $primaryTag 的源码，并更新国内下载入口。"
         return
     } catch {
         $now = git ls-remote --heads "$cnb.git" refs/heads/main
         if ($try -eq 3 -or $tip -ceq $now) { throw }
-    } finally { $env:SIDESTAGE_CNB_GIT_HEADER = $oldHeader }
+    } finally { $env:SIDETTO_CNB_GIT_HEADER = $oldHeader }
 }

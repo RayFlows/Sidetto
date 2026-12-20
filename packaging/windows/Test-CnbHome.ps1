@@ -91,10 +91,18 @@ try {
     if (git -C $mirror ls-tree --name-only main -- README.en.md) { throw '历史标签没有英文原文，不应生成空的英文页。' }
     Invoke-TestSync 'v1.0.0-beta.2'
     if ((Get-TestMain) -ne $first) { throw '重复运行产生多余提交。' }
+    # 模拟改名前已维护的镜像。相同标签保持原提交，下一次发行从它继续快进。
+    $body = (git -C $mirror show -s --format=%b main) -join "`n"
+    $legacy = git -C $mirror -c user.name=Test -c user.email=test@example.invalid commit-tree 'main^{tree}' -p main `
+        -m 'SideStage-Release: v1.0.0-beta.2' -m $body
+    git -C $mirror update-ref refs/heads/main $legacy $first
+    Invoke-TestSync 'v1.0.0-beta.2'
+    if ((Get-TestMain) -ne $legacy) { throw '重复同步旧标签改写了历史提交。' }
     Invoke-TestSync 'v1.0.0-beta.10'
     $latest = Get-TestMain
     $commit = git -C $origin rev-parse 'v1.0.0-beta.10^{commit}'
-    if ((git -C $mirror rev-parse 'main^1') -ne $first -or (git -C $mirror rev-parse 'main^2') -ne $commit) { throw '镜像或发行提交的父链不正确。' }
+    if ((git -C $mirror show -s --format=%s main) -cne 'Sidetto-Release: v1.0.0-beta.10' -or
+        (git -C $mirror rev-parse 'main^1') -ne $legacy -or (git -C $mirror rev-parse 'main^2') -ne $commit) { throw '镜像改名后的标题或提交父链不正确。' }
     if (((git -C $mirror diff --name-only $commit main) -join ',') -cne 'README.en.md,README.md') { throw '镜像应只修改中英文首页。' }
     $english = (git -C $mirror show 'main:README.en.md') -join "`n"
     if (!$english.Contains('[Try preview (v1.0.0-beta.10)](https://cnb.cool/example/mirror/-/releases/download/v1.0.0-beta.10/Sidetto-1.0.0-beta.10-Setup-x64.exe)') -or

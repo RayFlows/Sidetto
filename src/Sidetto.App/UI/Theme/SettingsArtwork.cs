@@ -18,7 +18,7 @@ internal sealed class SettingsArtwork : IDisposable
         ?? throw new InvalidDataException($"缺少设置页图片 {name}。");
 
     /// <summary>复制原图的透明像素，释放资源流后仍可按不同 DPI 采样。</summary>
-    private static Bitmap LoadImage(string name)
+    internal static Bitmap LoadImage(string name)
     {
         using var stream = Open(name);
         using Bitmap source = new(stream);

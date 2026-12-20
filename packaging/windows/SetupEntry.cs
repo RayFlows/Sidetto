@@ -17,13 +17,15 @@ using System.Windows.Forms;
 
 internal static class SetupEntry
 {
-    private const string OwnerArgument = "/SideStageSetupOwner=";
+    private const string OwnerArgument = "/SidettoSetupOwner=";
 
     /// <summary>双击先请求当前账户的管理员令牌。取消授权即退出，任何安装文件都还没有写入。</summary>
     [STAThread]
     private static int Main(string[] args)
     {
-        bool update = Array.Exists(args, a => string.Equals(a, "/SIDESTAGEUPDATE=1", StringComparison.OrdinalIgnoreCase))
+        // v0.3.0 的更新器仍会带上旧参数，升级时沿用已确认的安装流程。
+        bool update = Array.Exists(args, a => string.Equals(a, "/SIDETTOUPDATE=1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(a, "/SIDESTAGEUPDATE=1", StringComparison.OrdinalIgnoreCase))
             && Array.Exists(args, a => string.Equals(a, "/SILENT", StringComparison.OrdinalIgnoreCase));
         try
         {
@@ -70,7 +72,7 @@ internal static class SetupEntry
         Directory.CreateDirectory(stage);
         try
         {
-            using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("SideStage.InnoSetup"))
+            using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("Sidetto.InnoSetup"))
             using (var output = new FileStream(setup, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 payload.CopyTo(output);
             return RunAndWait(new ProcessStartInfo(setup, CommandLine(args))

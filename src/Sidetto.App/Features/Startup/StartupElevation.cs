@@ -78,8 +78,8 @@ internal static class StartupElevation
         return request(classic, sid) == DifferentAccountExitCode ? StartupRoute.Home : StartupRoute.Exit;
     }
 
-    /// <summary>通过 Windows 授权窗口启动同目录的固定宿主。取消或启动失败时原进程继续提供普通权限界面。</summary>
-    internal static int Request(bool classic, string sid, Action<string> report)
+    /// <summary>构造交给 Windows 的授权请求。升级后安装目录可能仍叫 SideStage，入口使用新版文件名。</summary>
+    internal static ProcessStartInfo CreateRequest(bool classic, string sid)
     {
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, ExecutableName))
         {
@@ -89,6 +89,13 @@ internal static class StartupElevation
         info.ArgumentList.Add(sid);
         if (classic) info.ArgumentList.Add("--classic");
         info.ArgumentList.Add($"--waiting-launcher={Environment.ProcessId}");
+        return info;
+    }
+
+    /// <summary>通过 Windows 授权窗口启动同目录的固定宿主。取消或启动失败时原进程继续提供普通权限界面。</summary>
+    internal static int Request(bool classic, string sid, Action<string> report)
+    {
+        var info = CreateRequest(classic, sid);
         Process? child;
         try { child = Process.Start(info); }
         catch (Win32Exception ex)

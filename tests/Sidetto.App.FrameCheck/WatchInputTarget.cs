@@ -38,7 +38,7 @@ internal sealed class WatchInputTarget : Form
     /// <summary>仅统计本轮验收会发送的按键和鼠标动作，其他输入不记录。</summary>
     private WatchInputTarget()
     {
-        Text = "SideStage 观看模式验收";
+        Text = "Sidetto 观看模式验收";
         BackColor = Color.FromArgb(39, 51, 58);
         DoubleBuffered = true;
         FormBorderStyle = FormBorderStyle.None;

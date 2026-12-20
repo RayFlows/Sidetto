@@ -19,7 +19,7 @@
 
 ## 怎么发一条公告？
 
-1. 在维护者电脑上打开 PowerShell 7.4 或更高版本，进入仓库根目录。`SIDESTAGE_UPDATE_SIGNER` 沿用打安装包时选的证书指纹。签名私钥始终留在 Windows 证书库里。
+1. 在维护者电脑上打开 PowerShell 7.4 或更高版本，进入仓库根目录。`SIDETTO_UPDATE_SIGNER` 沿用打安装包时选的证书指纹。如果之前配过 `SIDESTAGE_UPDATE_SIGNER`，也可以继续用。签名私钥始终留在 Windows 证书库里。
 2. 下面这条命令只在本机生成文件。省略起止版本就适用于所有接入公告的版本。每次生成都使用一个新目录，便于核对发布内容。
 
 ```powershell

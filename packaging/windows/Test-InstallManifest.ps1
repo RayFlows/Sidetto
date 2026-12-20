@@ -37,7 +37,8 @@ $scratch = [IO.Directory]::CreateTempSubdirectory('Sidetto-Manifest-')
 try {
     $wizard = Join-Path $scratch.FullName 'wizard.exe'
     $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($package.FullName))
-    $inner = $assembly.GetManifestResourceStream('SideStage.InnoSetup')
+    $prefix = $package.Name.Split('-')[0]
+    $inner = $assembly.GetManifestResourceStream("$prefix.InnoSetup")
     if (!$inner) { throw '安装包缺少 Inno 负载。' }
     try {
         $output = [IO.File]::Open($wizard, [IO.FileMode]::CreateNew)
@@ -46,7 +47,6 @@ try {
     & $Unpacker -x -q -b "-d$($scratch.FullName)" $wizard '{app}\*' | Out-Null
     if ($LASTEXITCODE) { throw '无法解出安装文件。' }
     $app = Join-Path $scratch.FullName '{app}'
-    $prefix = $package.Name.Split('-')[0]
     & "$PSScriptRoot/Test-PublishLayout.ps1" -Directory $app -FilePrefix $prefix
     $version = (Get-Item -LiteralPath "$app/$prefix.exe").VersionInfo.ProductVersion.Split('+')[0]
     $files = @(Get-ChildItem -LiteralPath $app -File -Recurse -Force)

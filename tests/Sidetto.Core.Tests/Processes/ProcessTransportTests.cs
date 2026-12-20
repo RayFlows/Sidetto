@@ -41,7 +41,7 @@ public sealed class ProcessTransportTests
     [TestMethod]
     public async Task Transport_ProbesInteractiveInput()
     {
-        if (Environment.GetEnvironmentVariable("SIDESTAGE_TEST_TRANSPORT") != "1")
+        if (Environment.GetEnvironmentVariable("SIDETTO_TEST_TRANSPORT") != "1")
             Assert.Inconclusive("需要显式启用本机临时计划任务验收。");
         var current = new Sidetto.Core.Platform.Windows.WindowsSessionInspector().GetCurrentSession();
         if (!current.IsDesktopReady) Assert.Inconclusive("输入探针验收需要已解锁的交互桌面。");
@@ -57,7 +57,7 @@ public sealed class ProcessTransportTests
     [DataRow(false)]
     public async Task Transport_TracksOwnedProcess(bool terminate)
     {
-        if (Environment.GetEnvironmentVariable("SIDESTAGE_TEST_TRANSPORT") != "1")
+        if (Environment.GetEnvironmentVariable("SIDETTO_TEST_TRANSPORT") != "1")
         {
             Assert.Inconclusive("需要显式启用本机临时计划任务验收。");
         }

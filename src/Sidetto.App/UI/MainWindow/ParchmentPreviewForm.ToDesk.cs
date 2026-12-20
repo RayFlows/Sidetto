@@ -19,32 +19,34 @@ internal sealed partial class ParchmentPreviewForm
     private PaperInfoButton? _toDeskWarning;
 
     /// <summary>关闭设置页后，仍按当前窗口的权限和用户选择检查 ToDesk。</summary>
-    internal bool ToDeskEnabled => _administrator == true && _toDeskRequested;
+    private bool ToDeskAvailable => _remoteApps.ToDesk && _administrator == true;
+    internal bool ToDeskEnabled => ToDeskAvailable && _toDeskRequested;
 
     /// <summary>远控每次新连都可能重新选择桌面。其他设备已在主桌面时保留现有连接。</summary>
     private void AddToDeskSettings(TableLayoutPanel options)
     {
-        _toDeskWarning = AddRemoteHeading(options, "ToDesk", RemoteAppIcon.ToDesk(_drawerArrowFont),
-            "ToDesk 权限提示", null);
+        _toDeskWarning = AddRemoteHeading(options, "ToDesk", RemoteAppIcon.ToDesk(),
+            "ToDesk 权限提示", null, _remoteApps.ToDesk);
         var list = new SettingsList();
         _autoRestoreToDesk = new SettingsSwitch("运行期间自动恢复（实验版）", _bodyFont,
             new PaperInfoButton(_drawerArrowFont, _labelFont, "ToDesk 运行期间自动恢复",
                 ToDeskNote));
         list.AddRow(_autoRestoreToDesk);
         options.Controls.Add(list);
-        options.Controls.Add(SettingsCaption.Footnote(ToDeskBrief, _labelFont));
-        ApplyToDeskPrivilege(_administrator == true);
+        AddRemoteNote(options, ToDeskBrief, _remoteApps.ToDesk);
+        ApplyToDeskPrivilege();
     }
 
     /// <summary>恢复保存的偏好时不弹确认窗，普通权限只限制本次运行。</summary>
-    private void ApplyToDeskPrivilege(bool allowed)
+    private void ApplyToDeskPrivilege()
     {
         if (_autoRestoreToDesk == null || _toDeskWarning == null) return;
         _autoRestoreToDesk.CheckedChanged -= ChangeToDeskPreference;
-        _autoRestoreToDesk.Checked = allowed && _toDeskRequested;
-        _autoRestoreToDesk.Enabled = allowed && !_remoteControl.Active;
-        _autoRestoreToDesk.AccessibleDescription = allowed ? ToDeskNote : AdministratorPrivilegeHint;
-        _toDeskWarning.Visible = !allowed;
+        _autoRestoreToDesk.Checked = ToDeskEnabled;
+        _autoRestoreToDesk.Enabled = ToDeskAvailable && !_remoteControl.Active;
+        _autoRestoreToDesk.AccessibleDescription = !_remoteApps.ToDesk ? "未安装 ToDesk，无法启用" :
+            ToDeskAvailable ? ToDeskNote : AdministratorPrivilegeHint;
+        _toDeskWarning.Visible = _remoteApps.ToDesk && _administrator != true;
         _autoRestoreToDesk.CheckedChanged += ChangeToDeskPreference;
     }
 
@@ -53,17 +55,17 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_autoRestoreToDesk == null) return;
         bool enable = _autoRestoreToDesk.Checked;
-        if (_administrator != true || _remoteControl.Active ||
+        if (!ToDeskAvailable || _remoteControl.Active ||
             (enable && !PaperDialog.Confirm(this, "开启 ToDesk 自动恢复？",
                 $"每次 ToDesk 连入子会话时，{Program.DisplayName} 会暂时断开 RDP，等 ToDesk 切回主桌面后再尝试连回原来的子会话。\r\n\r\n" +
                 "其他设备将能操作您的主桌面。子会话中的程序会保留，正在运行的脚本可能暂停。之后恢复时不会再次询问。", "开启")))
         {
-            ApplyToDeskPrivilege(_administrator == true);
+            ApplyToDeskPrivilege();
             return;
         }
-        if (_administrator != true || _remoteControl.Active || IsDisposed)
+        if (!ToDeskAvailable || _remoteControl.Active || IsDisposed)
         {
-            ApplyToDeskPrivilege(_administrator == true);
+            ApplyToDeskPrivilege();
             return;
         }
         _toDeskRequested = enable;
