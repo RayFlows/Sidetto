@@ -11,6 +11,10 @@ body:
         提交前可以先查看[使用方法](https://github.com/RayFlows/Sidetto#使用方法)和 [Q&A](https://github.com/RayFlows/Sidetto#qa)，或[搜索现有 Issue](https://github.com/RayFlows/Sidetto/issues?q=is%3Aissue)。
 
         You can check the [usage guide](https://github.com/RayFlows/Sidetto/blob/main/README.en.md#usage) and [Q&A](https://github.com/RayFlows/Sidetto/blob/main/README.en.md#qa), or [search existing issues](https://github.com/RayFlows/Sidetto/issues?q=is%3Aissue).
+
+        请勿发布恶意链接、文件或脚本，也请勿引导他人运行来源不明的命令。请勿发送或索取密码、验证码。
+
+        Please don't post malicious links, files or scripts, or ask anyone to run commands from unknown sources. Never share or request passwords or verification codes.
   - type: textarea
     id: goal
     attributes:
