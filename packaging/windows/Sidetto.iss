@@ -161,6 +161,13 @@ begin
   Result := StrToVersion(Value, Core);
 end;
 
+{ 过渡版和新版更新器都可以发起应用内更新。 }
+function IsAppUpdate: Boolean;
+begin
+  Result := (ExpandConstant('{param:SIDETTOUPDATE|0}') = '1') or
+            (ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1');
+end;
+
 { 在任何写入前读取当前用户的卸载记录，分别处理首次安装、同版本重装和升级。 }
 function InitializeSetup: Boolean;
 var
@@ -171,8 +178,8 @@ begin
   Result := True;
   if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', InstalledDir) or (InstalledDir = '') then begin
     { 应用内更新只允许覆盖现有安装，不能把已卸载的应用重新装回来。 }
-    if ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1' then begin Result := False; exit; end;
-    Log('SideStage mode: install');
+    if IsAppUpdate then begin Result := False; exit; end;
+    Log('Sidetto mode: install');
     exit;
   end;
   if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', InstalledVersion) then InstalledVersion := '?';
@@ -193,10 +200,10 @@ begin
   end else Reason := 'UnknownVersion';
   Result := Reason = '';
   if not Result then begin
-    Log('SideStage mode: blocked (' + Reason + ')');
+    Log('Sidetto mode: blocked (' + Reason + ')');
     SuppressibleMsgBox(FmtMessage(CustomMessage(Reason), [InstalledVersion, PackageVersion]), mbError, MB_OK, IDOK);
-  end else if IsRepair then Log('SideStage mode: reinstall')
-  else Log('SideStage mode: update');
+  end else if IsRepair then Log('Sidetto mode: reinstall')
+  else Log('Sidetto mode: update');
 end;
 
 { 同一处选择更新或重装文案，确保窗口标题、确认按钮和完成页用词一致。 }
@@ -245,7 +252,7 @@ begin
       WizardForm.NextButton.Caption := ModeMessage('UpgradeAction', 'RepairAction');
     end;
     wpInstalling: begin
-      if ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1' then
+      if IsAppUpdate then
         WizardForm.PageNameLabel.Caption := CustomMessage('InstallingUpdate')
       else WizardForm.PageNameLabel.Caption := Title;
       WizardForm.PageDescriptionLabel.Caption := FmtMessage('%1  →  %2', [InstalledVersion, PackageVersion]);
@@ -351,8 +358,7 @@ begin
   if not DeleteFile(App) then Log('保留无法删除的旧入口：' + App);
 end;
 
-{ 清单只含旧安装包顶层文件或一层语言目录的文件。先核对父目录、文件属性和摘要；
-  不遍历用户目录，不删除不匹配的同名文件，且只在确实删过文件后尝试移除空语言目录。 }
+{ 只处理安装目录及下一级目录，核对父目录、文件属性和摘要后才清理原版文件。 }
 procedure RemoveLegacyFile(const Root, Row: String);
 var
   Parts: TArrayOfString;
@@ -391,13 +397,16 @@ begin
   if (CurStep <> ssPostInstall) or (InstalledDir = '') then exit;
   { 只有应用内升级才需要脱离更新器的受限启动环境。新版主程序领取后立即删除标记。
     使用本安装的卸载项，不碰用户偏好；手动安装由完成页直接从正常桌面启动。 }
-  if ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1' then
-    if not RegWriteDWordValue(HKCU, UninstallKey, 'SideStagePendingDesktopRestart', 1) then
-      Log('SideStage: could not record pending desktop restart');
+  if IsAppUpdate then
+    if not RegWriteDWordValue(HKCU, UninstallKey, 'SidettoPendingDesktopRestart', 1) then
+      Log('Sidetto: could not record pending desktop restart');
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if (CompareText(RemoveBackslashUnlessRoot(InstalledDir), Root) <> 0) or
      ((GetFileAttributesW(Root) and $400) <> 0) then exit;
   RetireSideStage(Root);
+  { v0.3.0 及之前的原版许可证。早期 Sidetto 试装包也用过旧文件名。 }
+  if ('{#FilePrefix}' = 'Sidetto') and FileExists(AddBackslash(Root) + 'Licenses\Sidetto-LICENSE.txt') then
+    RemoveLegacyFile(Root, 'Licenses\SideStage-LICENSE.txt|84ea0f54f720885e4e0a6d2e45baca5a7d6e30aa26db12eabbeda4b3b48c3ea7');
   if Pos('|' + InstalledVersion + '|',
     '|0.1.0-beta.1|0.1.0-beta.2|0.1.0-beta.3|0.1.0-beta.4|0.1.0-beta.5|0.1.0-beta.6|') = 0 then exit;
   ExtractTemporaryFile('LegacyFlatFiles.sha256');

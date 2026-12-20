@@ -11,7 +11,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('notices','updates','compatibility')][string] $Kind,
     [Parameter(Mandatory)][string] $OutputDirectory,
-    [ValidatePattern('^[A-Fa-f0-9]{40}$')][string] $Thumbprint = $env:SIDESTAGE_UPDATE_SIGNER,
+    [ValidatePattern('^[A-Fa-f0-9]{40}$')][string] $Thumbprint = ($env:SIDETTO_UPDATE_SIGNER ?? $env:SIDESTAGE_UPDATE_SIGNER),
     [ValidateRange(1,90)][int] $Days = 30,
     [switch] $Empty,
     [string] $Title, [string] $Body, [string] $MinVersion, [string] $MaxVersion,

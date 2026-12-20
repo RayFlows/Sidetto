@@ -18,7 +18,7 @@
 
 我们把这些文件都放在 [MainWindow](./MainWindow/) 里面了。比如您在 Sidetto 栏目里点了「远程连接与主桌面」，[RemoteSettings.cs](./MainWindow/ParchmentPreviewForm.RemoteSettings.cs) 会按顺序放上 [Windows 远程桌面](./MainWindow/ParchmentPreviewForm.Recovery.cs)、[UU 远程](./MainWindow/ParchmentPreviewForm.RemoteControl.cs)和 [ToDesk](./MainWindow/ParchmentPreviewForm.ToDesk.cs) 的开关，再显示向日葵的连接说明。每一项的用法可以看[这里](../../../docs/remote-desktop.md)。
 
-分组标题左边的[图标](./Controls/RemoteAppIcon.cs)取自本机安装的应用。读不到时，Windows 远程桌面显示一台显示器，其他三款应用显示一部手机。启动窗口时就会读取两组开关的设置，您可以直接点连接。
+Windows 远程桌面的[图标](./Controls/RemoteAppIcon.cs)取自系统，UU 远程、ToDesk 和向日葵的图标放在 [RemoteApps](../Artwork/RemoteApps/) 里。标题右边的「已安装」和「未安装」由 [RemoteAppInstallations.cs](../Features/RemoteControl/RemoteAppInstallations.cs) 根据本机的安装记录和程序文件判断。启动 Sidetto 和打开这一页时都会检查一次。
 
 （PS：改排版的话建议把窗口缩到最小再看一下，尤其是开着侧栏、Windows 字号调大之后。之前就遇到过首页显示正常，右边的设置已经挤成省略号的情况。）
 

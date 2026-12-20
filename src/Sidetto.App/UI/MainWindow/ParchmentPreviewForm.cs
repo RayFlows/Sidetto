@@ -113,7 +113,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         Func<Task>? enableChildSessions = null, ReleaseUpdateFeed? updateFeed = null, string settingsKey = StartupElevation.SettingsKey,
         Action<WindowsChildSessionCredentials?>? requestPreviewConnection = null,
         StartupInventory? startupInventory = null, Func<(CredentialChoice Choice, bool Remember)>? askLoginMethod = null,
-        IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null)
+        IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null,
+        Func<RemoteAppInstallations>? readRemoteApps = null)
     {
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
         _settingsKey = settingsKey;
@@ -131,6 +132,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         ReadAssistantSettings();
         _recovery = new(WindowsParentSessionRecovery.RecoverAsync, AppendLog);
         _remoteControl = new(remoteProvider ?? new UuRemoteProvider(), this);
+        _readRemoteApps = readRemoteApps ?? RemoteAppInstallations.Read;
         ReadRemoteSettings();
         _sessionInspector = sessionInspector ?? new WindowsSessionInspector();
         _enableChildSessions = enableChildSessions ?? ChildSessionEnableCommand.EnableAsync;

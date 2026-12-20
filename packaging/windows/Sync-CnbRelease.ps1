@@ -24,8 +24,8 @@ if (!$CheckOnly -and $CnbRepository -eq 'fouramstage/SideStage' -and [semver]$ve
     throw 'SideStage 只保留到 v0.3.0，后续版本请发布到 fouramstage/Sidetto。'
 }
 $files = @()
-$headers = @{ Accept = 'application/json'; 'User-Agent' = 'SideStage-ReleaseMirror' }
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("sidestage-cnb-" + [guid]::NewGuid().ToString('N'))
+$headers = @{ Accept = 'application/json'; 'User-Agent' = 'Sidetto-ReleaseMirror' }
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("sidetto-cnb-" + [guid]::NewGuid().ToString('N'))
 
 function Invoke-ReleaseTransfer([string] $Label, [scriptblock] $Transfer) {
     <# 临时网络错误最多重试两次。只记录操作名和状态码，避免输出带签名的上传地址。 #>
@@ -140,9 +140,9 @@ $null = New-Item -ItemType Directory -Path $stage
 try {
     # GitHub 令牌仅用于固定 API 上的发行元数据，不能跟随重定向或传给附件 CDN、CNB。
     $metadata = @{ Headers = $headers; TimeoutSec = 30; OperationTimeoutSeconds = 30; MaximumRedirection = 0 }
-    if ($env:SIDESTAGE_GITHUB_READ_TOKEN) {
+    if ($env:SIDETTO_GITHUB_READ_TOKEN) {
         $metadata.Authentication = 'Bearer'
-        $metadata.Token = ConvertTo-SecureString $env:SIDESTAGE_GITHUB_READ_TOKEN -AsPlainText -Force
+        $metadata.Token = ConvertTo-SecureString $env:SIDETTO_GITHUB_READ_TOKEN -AsPlainText -Force
     }
     $gh = Invoke-ReleaseTransfer '读取 GitHub 发行记录' {
         Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepository/releases/tags/$Tag" @metadata
@@ -201,9 +201,10 @@ try {
     git fetch --no-tags "https://github.com/$GitHubRepository.git" "${ref}:${ref}"
     $commit = git rev-parse --verify "${ref}^{commit}"
     $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("cnb:$env:CNB_TOKEN"))
-    $env:SIDESTAGE_CNB_GIT_HEADER = "Authorization: Basic $basic"
-    try { git --config-env=http.https://cnb.cool/.extraHeader=SIDESTAGE_CNB_GIT_HEADER -c http.followRedirects=false push "https://cnb.cool/$CnbRepository.git" "${ref}:${ref}" }
-    finally { Remove-Item Env:SIDESTAGE_CNB_GIT_HEADER }
+    $oldHeader = $env:SIDETTO_CNB_GIT_HEADER
+    $env:SIDETTO_CNB_GIT_HEADER = "Authorization: Basic $basic"
+    try { git --config-env=http.https://cnb.cool/.extraHeader=SIDETTO_CNB_GIT_HEADER -c http.followRedirects=false push "https://cnb.cool/$CnbRepository.git" "${ref}:${ref}" }
+    finally { $env:SIDETTO_CNB_GIT_HEADER = $oldHeader }
 
     if (!$release) {
         $release = Invoke-CnbApi POST $api @{ tag_name = $Tag; target_commitish = $commit; name = $gh.name

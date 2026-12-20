@@ -16,7 +16,7 @@ public sealed class StartupInventoryTests
     [DataRow(false, true)]
     public void PreservesLegacyAutoScanPreference(bool onLaunch, bool full)
     {
-        var directory = Directory.CreateTempSubdirectory("SideStage-Preferences-");
+        var directory = Directory.CreateTempSubdirectory("Sidetto-Preferences-");
         string file = Path.Combine(directory.FullName, "preferences.json");
         try
         {

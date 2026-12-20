@@ -12,7 +12,7 @@
     测试旧版更新时可以指定 fouramstage/SideStage。离线试装包不联网。
 .PARAMETER UpdateSigningThumbprint
     联网发行包必填。使用当前用户证书库的 RSA 签名证书，私钥不进入输出目录；
-    可用 SIDESTAGE_UPDATE_SIGNER 环境变量复用同一指纹。离线试装不需要证书。
+    可用 SIDETTO_UPDATE_SIGNER 环境变量复用同一指纹。离线试装不需要证书。
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +24,7 @@ param(
     [ValidateLength(3, 255)]
     [ValidatePattern('\A(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)+[A-Za-z0-9][A-Za-z0-9_.-]*\z')]
     [string] $CnbRepository,
-    [string] $UpdateSigningThumbprint = $env:SIDESTAGE_UPDATE_SIGNER
+    [string] $UpdateSigningThumbprint = ($env:SIDETTO_UPDATE_SIGNER ?? $env:SIDESTAGE_UPDATE_SIGNER)
 )
 $ErrorActionPreference = 'Stop'
 # 只给官方 GitHub 发行包配对已确认的国内镜像，避免开发包或派生项目误查官方版本。

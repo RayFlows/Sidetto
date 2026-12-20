@@ -58,7 +58,7 @@ internal static class UpdateEntryTrial
             {
                 using var window = new ParchmentPreviewForm(vault, Path.Combine(Path.GetTempPath(), "Sidetto.UpdateEntryTrial", id),
                     pollSessions: false, sessionInspector: new Program.FirstUseSessions(),
-                    updateFeed: new ReleaseUpdateFeed(client, version, "fixture/SideStage"), settingsKey: key);
+                    updateFeed: new ReleaseUpdateFeed(client, version, "fixture/Sidetto"), settingsKey: key);
                 var toggle = UpdateWindowCheck.Enumerate(window).OfType<SettingsSwitch>().Single(s => s.Text == "接受测试版更新推送");
                 if (toggle.Checked != expected) throw new InvalidOperationException($"{version} 未正确沿用测试版订阅。");
                 if (version == "离线" && (toggle.Enabled || !UpdateWindowCheck.Enumerate(window).OfType<SettingsSwitch>()
@@ -79,7 +79,7 @@ internal static class UpdateEntryTrial
         var vault = new WindowsChildSessionCredentialStore($"Sidetto.UpdateEntryTrial.{id}");
         using var list = new ReleaseList();
         using var client = new HttpClient(list, disposeHandler: false);
-        var feed = new ReleaseUpdateFeed(client, Current, "fixture/SideStage", "fixture/SideStage");
+        var feed = new ReleaseUpdateFeed(client, Current, "fixture/Sidetto", "fixture/Sidetto");
         try
         {
             using (var settings = Registry.CurrentUser.CreateSubKey(key, true, RegistryOptions.Volatile))
@@ -277,8 +277,8 @@ internal static class UpdateEntryTrial
         /// <summary>返回与正式镜像相同的发行列表字段，保留异步等待，以覆盖真实的启动及切回窗口时序。</summary>
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
-            bool github = request.RequestUri is { Host: "api.github.com", AbsolutePath: "/repos/fixture/SideStage/releases" };
-            if (!github && request.RequestUri is not { Host: "cnb.cool", AbsolutePath: "/fixture/SideStage/-/releases" })
+            bool github = request.RequestUri is { Host: "api.github.com", AbsolutePath: "/repos/fixture/Sidetto/releases" };
+            if (!github && request.RequestUri is not { Host: "cnb.cool", AbsolutePath: "/fixture/Sidetto/-/releases" })
                 throw new InvalidOperationException("测试发行源只接受版本检查。");
             // 每轮检查各查一次。同步场景的第一轮只有 GitHub 已公开发行版。
             if (!github) Interlocked.Increment(ref _requests);

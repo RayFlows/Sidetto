@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  SideStage 黄铜回形针。窗框上沿位于 y=37，外圈夹在背面，内圈贴在标题栏正面。
+  Sidetto 黄铜回形针。窗框上沿位于 y=37，外圈夹在背面，内圈贴在标题栏正面。
   两段弯丝在右上角直接接到齿轮的齿根。齿轮中心位于 (60,19)，由按钮独立绘制。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 82 81" fill="none" stroke-linecap="round">

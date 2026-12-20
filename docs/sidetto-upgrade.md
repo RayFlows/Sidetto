@@ -86,6 +86,9 @@
 3. **原来的设置。** 新版会检查 SideStage 原来的设置和启动项。假如您从 `v0.2.2` 直接升级，之前关掉了「启动时请求管理员权限」，第一次打开 Sidetto 时就会沿用这个选择。
 4. **两个下载源。** `v0.3.0` 沿用了 `SideStage-` 开头的安装包。后续[打包](../packaging/windows/Build-Installer.ps1)使用 `Sidetto-`，安装目录下的三个入口是 `Sidetto.exe`、`Sidetto.SessionAgent.exe` 和 `Sidetto.Updater.exe`。[镜像附件](../packaging/windows/Sync-CnbRelease.ps1)和[国内首页](../packaging/windows/Sync-CnbHome.ps1)根据各自标签下实际发布的文件生成下载地址。
 5. **老版本的入口。** 用仍只认原仓库地址的客户端确认可以拿到过渡版，再验证过渡版能从两个源找到更名后的安装包。一个标签留一份安装包、一份对应的校验清单和签名。
+6. **更新后重新打开应用。** `v0.3.0` 的更新器会传入 `/SIDESTAGEUPDATE=1`，新版使用 `/SIDETTOUPDATE=1`。[安装入口](../packaging/windows/SetupEntry.cs)和安装向导都认识这两个参数。新版只写 `SidettoPendingDesktopRestart`。假如旧标记也在，主程序会一起清理，只重新打开一次。
+7. **登录时启动。** 有些用户已经在 SideStage 里设置过子会话启动项，Windows 登录时还会运行原来的入口。新旧入口共用的管道和互斥量保留原名。具体迁移过程见[子会话启动项](../src/Sidetto.App/Features/Startup/README.md#之前在-sidestage-里关掉的启动项呢)。
+8. **打包和同步。** 打包和生成签名清单时优先读取 `SIDETTO_UPDATE_SIGNER`。之前配过 `SIDESTAGE_UPDATE_SIGNER` 的电脑可以继续用。同步 CNB 首页时，脚本能识别 `SideStage-Release` 开头的历史提交。下次更新首页时，新提交会用 `Sidetto-Release`。
 
 ## 第一次打开 Sidetto 时，之前的设置去哪儿了？
 
@@ -104,6 +107,10 @@
 假如更新器还在运行，这次更新用到的安装包和日志会留在原来的位置，下次启动再处理。自己放进去的文件和无法确认用途的备份会留在原处。旧版目录里还有东西时，建议先看一下具体是什么，尤其是 `StartupGate` 里的启动项备份。
 
 ## 已经试过哪些升级？
+
+2026 年 12 月 20 日，用 `v0.2.2` 和 `v0.3.0` 两个发行包里的程序，分别在独立目录升级到 `v0.3.1-alpha.39` 离线试装包。两次都检查了开始菜单、桌面快捷方式、代理握手、重装和卸载时恢复启动项。原版 `Licenses/SideStage-LICENSE.txt` 通过 SHA-256 核对后清理，新文件叫 `Licenses/Sidetto-LICENSE.txt`，保留了原来的版权声明。单独试过文件被占用和用户修改同名文件的情况，原文件都保留了。
+
+这次还用了 `v0.3.0` 正式版里的 `SideStage.Updater.exe` 和对应版本的[测试程序](../tests/UpdaterFixture/)跑了一遍应用内更新。另两次用新版更新器，分别从 `SideStage.exe` 和 `Sidetto.exe` 开始。三次都测了文件占用、取消后重试和安装进度，完成后都按测试设置以普通权限打开了 `Sidetto.exe`。管理员授权这一步核对了请求路径和程序的 Windows 文件信息，实际授权弹窗还要单独验收。
 
 2026 年 12 月 19 日，用 `v0.2.2` 和 `v0.3.0` 两个发行包里的程序，分别升级到 `v0.3.1` 的离线试装包。两个版本的安装目录、快捷方式、代理握手、同版重装和卸载时恢复启动项都通过了检查。更新交接测试分别从 `SideStage.exe` 和 `Sidetto.exe` 开始，安装后都打开了 `Sidetto.exe`。
 

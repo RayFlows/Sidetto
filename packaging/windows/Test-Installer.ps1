@@ -3,7 +3,7 @@
     在当前 Windows x64 交互式桌面验收本地 Sidetto 安装包。
 .DESCRIPTION
     使用一次性目录，验证首次安装、快捷方式、首页启动、代理握手、重复安装和卸载。
-    单包模式仅适用于没有 SideStage 的机器；跨版模式重新封装真实负载并隔离安装标识与
+    单包模式仅适用于全新安装。跨版模式重新封装真实负载并隔离安装标识与
     快捷方式，首页由同一份源码编译的验收宿主加载，避免试装迁移开发机上的配置和凭据。
     不发送点击或按键，不连接子会话。
 .PARAMETER Installer
@@ -61,7 +61,8 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
     try { $entryAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Package)) }
     catch [BadImageFormatException] { $entryAssembly = $null }
     if ($entryAssembly) {
-        $inner = $entryAssembly.GetManifestResourceStream('SideStage.InnoSetup')
+        $inner = $entryAssembly.GetManifestResourceStream('Sidetto.InnoSetup')
+        if (!$inner -and $Name -eq 'previous') { $inner = $entryAssembly.GetManifestResourceStream('SideStage.InnoSetup') }
         if (!$inner) { throw '安装入口中缺少 Inno 负载。' }
         $Package = Join-Path $sourceDir 'wizard.exe'
         try {
@@ -104,13 +105,13 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
 #>
 function Test-AgentHandshake {
     $nonce = [guid]::NewGuid().ToString('N')
-    $pipe = [IO.Pipes.NamedPipeServerStream]::new("SideStage.Trial.$nonce", [IO.Pipes.PipeDirection]::InOut, 1,
+    $pipe = [IO.Pipes.NamedPipeServerStream]::new("Sidetto.Trial.$nonce", [IO.Pipes.PipeDirection]::InOut, 1,
         [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous -bor [IO.Pipes.PipeOptions]::CurrentUserOnly)
     $agent = $null
     $timeout = [Threading.CancellationTokenSource]::new(15000)
     try {
         $agent = Start-Process -FilePath (Join-Path $dir 'Sidetto.SessionAgent.exe') -WorkingDirectory $dir `
-            -ArgumentList "--pipe-name SideStage.Trial.$nonce --authentication-token $nonce" -WindowStyle Hidden -PassThru
+            -ArgumentList "--pipe-name Sidetto.Trial.$nonce --authentication-token $nonce" -WindowStyle Hidden -PassThru
         $pipe.WaitForConnectionAsync($timeout.Token).GetAwaiter().GetResult()
         $expected = [Text.Encoding]::UTF8.GetBytes("`"$nonce`"")
         $frame = [byte[]]::new(4 + $expected.Length)
@@ -243,7 +244,7 @@ try {
         $null = Get-InstalledEntry -Product $oldProduct -Target $oldExe -DesktopIcon
         $legacyCount = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.dll').Count
         Invoke-Setup $setup "$quiet /LOG=`"$run/upgrade.log`""
-        if (!(Select-String -LiteralPath "$run/upgrade.log" -SimpleMatch 'SideStage mode: update' -Quiet)) { throw '未进入覆盖升级分支。' }
+        if (!(Select-String -LiteralPath "$run/upgrade.log" -SimpleMatch 'Sidetto mode: update' -Quiet)) { throw '未进入覆盖升级分支。' }
         $null = Get-InstalledEntry -DesktopIcon
         if ((Test-Path -LiteralPath "$run/links/start/SideStage.lnk") -or
             (Test-Path -LiteralPath "$run/links/desktop/SideStage.lnk")) { throw '升级后残留了旧快捷方式。' }

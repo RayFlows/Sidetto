@@ -59,6 +59,23 @@ try {
     $null = [IO.Directory]::CreateDirectory("$repository/packaging/feed")
     $null = [IO.Directory]::CreateDirectory("$repository/docs/releases")
     Copy-Item -LiteralPath "$PSScriptRoot/New-ProjectFeed.ps1" -Destination $generator
+    # 用一次性证书检查旧配置回退和两个名称同时存在时的优先级。
+    $oldSigner = $env:SIDESTAGE_UPDATE_SIGNER
+    $newSigner = $env:SIDETTO_UPDATE_SIGNER
+    try {
+        $env:SIDETTO_UPDATE_SIGNER = $null
+        $env:SIDESTAGE_UPDATE_SIGNER = $temporaryCert.Thumbprint
+        $null = & $generator -Kind notices -Empty -OutputDirectory "$repository/legacy-signer"
+        $env:SIDETTO_UPDATE_SIGNER = $temporaryCert.Thumbprint
+        $env:SIDESTAGE_UPDATE_SIGNER = '0' * 40
+        $null = & $generator -Kind notices -Empty -OutputDirectory "$repository/current-signer"
+        foreach ($folder in 'legacy-signer','current-signer') {
+            $null = Read-VerifiedDocument "$repository/$folder/notices.json"
+        }
+    } finally {
+        $env:SIDESTAGE_UPDATE_SIGNER = $oldSigner
+        $env:SIDETTO_UPDATE_SIGNER = $newSigner
+    }
     $options = @{ Thumbprint = $temporaryCert.Thumbprint; OutputDirectory = "$repository/result" }
     $null = & $generator @options -Kind notices -Title '本地测试' -Body "第一行`n第二行" `
         -MinVersion 0.3.0-beta.5 -MaxVersion 0.3.0 -Days 7

@@ -39,7 +39,7 @@ internal static class Program
         if (args is not [var action, var path, var hash]) return 2;
         if (action == "busy") return await RunWaitingLauncherAsync(path, hash);
         // 只在旧宿主的进程树设置标记。桌面正常启动的新版应取得桌面自己的环境。
-        Environment.SetEnvironmentVariable("SIDESTAGE_FIXTURE_OLD_HOST", "1");
+        Environment.SetEnvironmentVariable("SIDETTO_FIXTURE_OLD_HOST", "1");
         // 在取消后重试的用例中主动保留短暂的只读锁，稳定复现上一个更新器尚未退出的情形。
         using var pending = action == "install" ? File.OpenRead(Path.Combine(Path.GetDirectoryName(path)!, "Sidetto.Updater.exe")) : null;
         var preparation = UpdateHandoff.PrepareAtPathAsync(new(path, hash), dir, CancellationToken.None);
@@ -96,7 +96,9 @@ internal static class Program
         using var identity = WindowsIdentity.GetCurrent();
         if (args.Length == 0 && !StartupElevation.IsAdministrator() &&
             DesktopRestart.TryOpenPending(registration, Environment.ProcessPath!, identity)) return 0;
-        if (Environment.GetEnvironmentVariable("SIDESTAGE_FIXTURE_OLD_HOST") == "1")
+        // 用 v0.3.0 实际更新器验收时，旧宿主设置的是原来的变量名。
+        if (Environment.GetEnvironmentVariable("SIDETTO_FIXTURE_OLD_HOST") == "1" ||
+            Environment.GetEnvironmentVariable("SIDESTAGE_FIXTURE_OLD_HOST") == "1")
         {
             File.WriteAllText(Path.Combine(dir, "restarted.txt"), "inherited-updater-context");
             return 3;

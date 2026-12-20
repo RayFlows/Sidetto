@@ -38,12 +38,13 @@
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.11" />
     <EmbeddedResource Include="Artwork/GiltInnerFrame.svg" LogicalName="Sidetto.App.GiltInnerFrame.svg" />
     <EmbeddedResource Include="Features/Startup/StartupInventory.ps1" LogicalName="Sidetto.StartupInventory.ps1" />
-    <Content Include="../../LICENSE" Link="Licenses/SideStage-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../LICENSE" Link="Licenses/Sidetto-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- GDI 和 GDI+ 通过安装目录中的真实路径加载字体，不能让单文件打包器把 TTF 当作待解压的二进制。 -->
     <Content Include="Artwork/Fonts/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Sidetto.App.Sidetto.ico" />
     <EmbeddedResource Include="Artwork/SettingsGear.png" LogicalName="Sidetto.App.SettingsGear.png" />
     <EmbeddedResource Include="Artwork/Paperclip.svg" LogicalName="Sidetto.App.Paperclip.svg" />
+    <EmbeddedResource Include="Artwork/RemoteApps/*.png" LogicalName="Sidetto.App.RemoteApps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Artwork/UpdateSources/*.svg" LogicalName="Sidetto.App.UpdateSources.%(Filename)%(Extension)" />
     <Content Include="Artwork/UpdateSources/NOTICE.txt" Link="Licenses/UpdateSources.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Sidetto.App.FrameCheck" />

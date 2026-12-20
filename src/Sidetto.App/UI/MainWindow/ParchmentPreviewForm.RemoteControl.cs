@@ -26,7 +26,6 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private SettingsSwitch? _keepUuMain, _autoRestoreUu;
     private PaperInfoButton? _uuPrivilegeWarning;
     private SettingsActionRow? _restoreUu;
-    private SettingsCaption? _uuAutoNote;
     private bool _checkUuAfterLogin;
     private bool _useSavedForConnection;
     private RemoteTarget? _observedRemoteTarget;
@@ -36,7 +35,8 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private SettingsActionRow? _enableUuReminder;
 
     /// <summary>连接前即可判断本次是否允许恢复 UU，独立于设置页的创建与销毁。</summary>
-    internal bool UuEnabled => _administrator == true && _remotePreferences.Enabled;
+    private bool UuAvailable => _remoteApps.Uu && _administrator == true;
+    internal bool UuEnabled => UuAvailable && _remotePreferences.Enabled;
 
     /// <summary>按连接使用的远端像素尺寸判断主屏是否变成了子会话的分辨率。</summary>
     Size IRemoteControlHost.ChildResolution => _previewPanel.Settings.Resolution.ToSize();
@@ -44,8 +44,8 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>分别说明连接时的检查和运行中的询问。主开关关闭时也能看到自动恢复的用途。</summary>
     private void AddRemoteControlSettings(TableLayoutPanel options)
     {
-        _uuPrivilegeWarning = AddRemoteHeading(options, "UU 远程", RemoteAppIcon.Uu(_drawerArrowFont),
-            "UU 远程权限提示", null);
+        _uuPrivilegeWarning = AddRemoteHeading(options, "UU 远程", RemoteAppIcon.Uu(),
+            "UU 远程权限提示", null, _remoteApps.Uu);
         SettingsList main = new();
         _keepUuMain = new SettingsSwitch("保持 UU 远程连接主桌面", _bodyFont,
             new PaperInfoButton(_drawerArrowFont, _labelFont, "保持 UU 远程连接主桌面",
@@ -56,7 +56,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         _enableUuReminder = new SettingsActionRow("恢复 UU 远程提醒", _bodyFont, (_, _) => HideUuReminder(false));
         main.AddRow(_enableUuReminder);
         options.Controls.Add(main);
-        options.Controls.Add(SettingsCaption.Footnote(UuMainBrief, _labelFont));
+        AddRemoteNote(options, UuMainBrief, _remoteApps.Uu);
 
         SettingsList automatic = new(topGap: 12);
         _autoRestoreUu = new SettingsSwitch("运行期间自动恢复", _bodyFont,
@@ -64,41 +64,40 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
                 UuAutoNote));
         automatic.AddRow(_autoRestoreUu);
         options.Controls.Add(automatic);
-        _uuAutoNote = SettingsCaption.Footnote(UuAutoBrief, _labelFont);
-        options.Controls.Add(_uuAutoNote);
-        ApplyRemoteControlPrivilege(_administrator == true);
+        AddRemoteNote(options, UuAutoBrief, _remoteApps.Uu);
+        ApplyRemoteControlPrivilege();
     }
 
-    /// <summary>普通权限只限制当前窗口，读取偏好时禁止触发开关的保存回调。</summary>
-    private void ApplyRemoteControlPrivilege(bool allowed)
+    /// <summary>未安装和权限不足都保留已保存的选择。仅权限不足时显示三角提示。</summary>
+    private void ApplyRemoteControlPrivilege()
     {
-        if (!allowed) CancelRemoteControl();
-        if (_keepUuMain == null || _autoRestoreUu == null || _uuPrivilegeWarning == null || _uuAutoNote == null) return;
+        if (_administrator != true) CancelRemoteControl();
+        if (_keepUuMain == null || _autoRestoreUu == null || _uuPrivilegeWarning == null) return;
         _keepUuMain.CheckedChanged -= ChangeRemoteControl;
         _autoRestoreUu.CheckedChanged -= ChangeRemoteControl;
-        _keepUuMain.Checked = allowed && _remotePreferences.Enabled;
+        _keepUuMain.Checked = UuEnabled;
         _autoRestoreUu.Checked = _keepUuMain.Checked && _remotePreferences.Automatic;
-        _keepUuMain.AccessibleDescription = allowed ? UuMainNote : AdministratorPrivilegeHint;
-        _uuPrivilegeWarning.Visible = !allowed;
+        string reason = _remoteApps.Uu ? AdministratorPrivilegeHint : "未安装 UU 远程，无法启用";
+        _keepUuMain.AccessibleDescription = UuAvailable ? UuMainNote : reason;
+        _autoRestoreUu.AccessibleDescription = UuAvailable ? UuAutoNote : reason;
+        _uuPrivilegeWarning.Visible = _remoteApps.Uu && _administrator != true;
         _keepUuMain.CheckedChanged += ChangeRemoteControl;
         _autoRestoreUu.CheckedChanged += ChangeRemoteControl;
-        _uuAutoNote.Text = UuAutoBrief;
-        _autoRestoreUu.AccessibleDescription = allowed ? UuAutoNote : AdministratorPrivilegeHint;
         RefreshRemoteRows();
     }
 
     /// <summary>开关变动立即生效。关闭主开关同时清除自动断开的授权，避免下次开启时意外断线。</summary>
     private void ChangeRemoteControl(object? sender, EventArgs e)
     {
-        if (_administrator != true || _remoteControl.Active)
+        if (!UuAvailable || _remoteControl.Active)
         {
-            ApplyRemoteControlPrivilege(_administrator == true);
+            ApplyRemoteControlPrivilege();
             return;
         }
         CancelRemoteControl();
         bool enabled = _keepUuMain!.Checked;
         _remotePreferences = new(enabled, enabled && _autoRestoreUu!.Checked);
-        ApplyRemoteControlPrivilege(true);
+        ApplyRemoteControlPrivilege();
         try { _remotePreferences.Write(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
@@ -113,10 +112,10 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private void RefreshRemoteRows()
     {
         RefreshAssistantSettings();
-        if (_enableUuReminder != null) _enableUuReminder.Visible = _hideUuReminder;
-        if (_autoRestoreToDesk != null) _autoRestoreToDesk.Enabled = _administrator == true && !_remoteControl.Active;
+        if (_enableUuReminder != null) _enableUuReminder.Visible = _remoteApps.Uu && _hideUuReminder;
+        if (_autoRestoreToDesk != null) _autoRestoreToDesk.Enabled = ToDeskAvailable && !_remoteControl.Active;
         if (_keepUuMain == null || _autoRestoreUu == null || _restoreUu == null) return;
-        _keepUuMain.Enabled = _administrator == true && !_remoteControl.Active;
+        _keepUuMain.Enabled = UuAvailable && !_remoteControl.Active;
         _autoRestoreUu.Enabled = UuEnabled && !_remoteControl.Active;
         _restoreUu.Visible = UuEnabled && _observedRemoteTarget is { } target && _remoteControl.Pending(target) && !_remoteControl.Active;
     }
@@ -156,8 +155,10 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
                 _checkUuAfterLogin = false;
                 _ = _remoteControl.RunAsync(RemoteCheck.FirstLogin, target);
             }
-            else if (UuEnabled || assistant) _remoteControl.Observe(target, _remotePreferences.Automatic, observeOnly: !UuEnabled);
-            if (ToDeskEnabled || assistant) _remoteControl.ObserveToDesk(target, observeOnly: !ToDeskEnabled);
+            else if (UuEnabled || (assistant && _remoteApps.Uu))
+                _remoteControl.Observe(target, _remotePreferences.Automatic, observeOnly: !UuEnabled);
+            if (ToDeskEnabled || (assistant && _remoteApps.ToDesk))
+                _remoteControl.ObserveToDesk(target, observeOnly: !ToDeskEnabled);
         }
         _observedRemoteTarget = connected;
         if (_uuReminder != null && (connected == null || _remoteControl.Active || _remoteControl.Pause.Paused ||
@@ -268,7 +269,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         _hideUuReminder = hidden;
         if (!hidden) _remindedStream = null;
-        if (_enableUuReminder != null) _enableUuReminder.Visible = hidden;
+        if (_enableUuReminder != null) _enableUuReminder.Visible = _remoteApps.Uu && hidden;
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_settingsKey);

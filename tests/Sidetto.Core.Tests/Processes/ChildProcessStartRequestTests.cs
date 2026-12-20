@@ -54,7 +54,7 @@ public sealed class ChildProcessStartRequestTests
     {
         string missingPath = Path.Combine(
             Path.GetTempPath(),
-            $"SideStage-missing-{Guid.NewGuid():N}.exe");
+            $"Sidetto-missing-{Guid.NewGuid():N}.exe");
 
         Assert.ThrowsExactly<ArgumentException>(
             () => new ChildProcessStartRequest(missingPath));

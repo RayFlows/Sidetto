@@ -25,7 +25,7 @@ internal static class Program
         try
         {
             if (args is not [var pid, var pipeName] || !int.TryParse(pid, CultureInfo.InvariantCulture, out int id) ||
-                !Regex.IsMatch(pipeName, @"\ASideStage\.Update\.[0-9a-f]{32}\z")) return 2;
+                !Regex.IsMatch(pipeName, @"\A(?:Sidetto|SideStage)\.Update\.[0-9a-f]{32}\z")) return 2;
             using var identity = WindowsIdentity.GetCurrent();
             if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return 2;
             using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
@@ -59,16 +59,18 @@ internal static class Program
             if (WaitForSingleObject(parent, 30000) != 0) throw new IOException("原窗口没有退出，未开始安装。");
             string log = Path.Combine(directory, "install.log");
             var start = new ProcessStartInfo(installer) { UseShellExecute = false, WorkingDirectory = directory };
+            bool sidetto = name.StartsWith("Sidetto-", StringComparison.Ordinal);
+            string updateArgument = sidetto ? "/SIDETTOUPDATE=1" : "/SIDESTAGEUPDATE=1";
             // 已在主窗口确认安装：跳过向导选择页，只显示真实的文件安装进度，不再弹出第二次确认。
             foreach (string arg in new[] { "/SILENT", "/NOCANCEL", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
-                "/SP-", "/SIDESTAGEUPDATE=1", $"/DIR={Path.GetDirectoryName(app)}", $"/LOG={log}" }) start.ArgumentList.Add(arg);
+                "/SP-", updateArgument, $"/DIR={Path.GetDirectoryName(app)}", $"/LOG={log}" }) start.ArgumentList.Add(arg);
             using var setup = Process.Start(start) ?? throw new IOException("无法启动安装器。");
             setup.WaitForExit();
             if (setup.ExitCode != 0) throw new IOException($"安装未完成（退出码 {setup.ExitCode}）。请查看：\n{log}");
             installed = true;
             // 安装包名已经过签名清单和摘要复核。按对应的固定入口重启，避免打开目录中残留的旧版。
             string appDirectory = Path.GetDirectoryName(app)!;
-            string target = Path.Combine(appDirectory, name.StartsWith("Sidetto-", StringComparison.Ordinal) ? "Sidetto.exe" : "SideStage.exe");
+            string target = Path.Combine(appDirectory, sidetto ? "Sidetto.exe" : "SideStage.exe");
             using var restarted = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = appDirectory })
                 ?? throw new IOException("Windows 没有接受启动请求。");
             return 0;

@@ -46,7 +46,7 @@ internal sealed class UpdateHandoff : IDisposable
         string directory = Path.GetDirectoryName(package.FilePath)!;
         string workerPath = Path.Combine(directory, "Sidetto.Updater.exe");
         await CopyWorkerAsync(workerPath, cancel);
-        string name = $"SideStage.Update.{Guid.NewGuid():N}";
+        string name = $"Sidetto.Update.{Guid.NewGuid():N}";
         using var worker = PersonalUpdateProcess.Start(workerPath, name);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(40));

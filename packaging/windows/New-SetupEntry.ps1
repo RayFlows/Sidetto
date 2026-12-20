@@ -21,8 +21,11 @@ $metadata = Join-Path ([IO.Path]::GetDirectoryName($inputFile)) ('Version-' + [g
 try {
     [IO.File]::WriteAllText($metadata, "[assembly:System.Reflection.AssemblyFileVersion(`"$FileVersion`")]`n[assembly:System.Reflection.AssemblyInformationalVersion(`"$Version`")]")
     & $compiler /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" `
-        "/resource:$inputFile,SideStage.InnoSetup" "/out:$Destination" $entrySource $metadata
+        "/resource:$inputFile,Sidetto.InnoSetup" "/out:$Destination" $entrySource $metadata
     if ($LASTEXITCODE) { throw '无法生成安装入口。' }
+    $entry = Get-Item -LiteralPath $Destination
+    if ($entry.VersionInfo.ProductName -cne 'Sidetto' -or $entry.VersionInfo.FileDescription -cne 'Sidetto Setup' -or
+        $entry.VersionInfo.OriginalFilename -cne $entry.Name) { throw '安装入口的名称与 Windows 文件信息不一致。' }
 } finally {
     if (Test-Path -LiteralPath $metadata) { Remove-Item -LiteralPath $metadata }
 }

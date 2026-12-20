@@ -3,6 +3,7 @@
  * 验证边界：不加载 ActiveX、不执行资源中的程序或脚本，不依赖源码目录与当前工作路径。
  */
 using System.Reflection;
+using Microsoft.Win32;
 using Sidetto.Core.Sessions;
 using Sidetto.Windows.RemoteDesktop;
 
@@ -38,6 +39,29 @@ public sealed class ArchitectureTests
     public void UpdateRequiresRegisteredMainExecutable(string app, bool expected)
     {
         Assert.AreEqual(expected, DesktopRestart.IsInstalledApp(@"D:\Tools\SideStage\", app));
+    }
+
+    /// <summary>隔离安装记录中的重启请求只能由登记目录领取一次，旧版遗留请求也一起处理。</summary>
+    [TestMethod]
+    [DataRow(1, 0, true)]
+    [DataRow(0, 1, true)]
+    [DataRow(1, 1, true)]
+    [DataRow(2, 0, false)]
+    public void RestartRequestIsConsumedOnce(int current, int legacy, bool expected)
+    {
+        string registration = $@"Software\Sidetto.Tests\{Guid.NewGuid():N}";
+        const string app = @"D:\Tools\SideStage\Sidetto.exe";
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(registration);
+            key.SetValue("InstallLocation", Path.GetDirectoryName(app)!);
+            if (current != 0) key.SetValue("SidettoPendingDesktopRestart", current);
+            if (legacy != 0) key.SetValue("SideStagePendingDesktopRestart", legacy);
+            Assert.IsFalse(DesktopRestart.TryTakePending(registration, @"D:\Other\Sidetto.exe"));
+            Assert.AreEqual(expected, DesktopRestart.TryTakePending(registration, app));
+            Assert.IsFalse(DesktopRestart.TryTakePending(registration, app));
+        }
+        finally { Registry.CurrentUser.DeleteSubKey(registration, throwOnMissingSubKey: false); }
     }
 
     /// <summary>过渡版根据新包的文件名前缀打开 Sidetto.exe。</summary>

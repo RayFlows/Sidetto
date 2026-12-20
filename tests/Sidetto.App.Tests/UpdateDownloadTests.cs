@@ -69,7 +69,7 @@ public sealed class UpdateDownloadTests
             }
             return Blob(mode == "tamper" ? [1, 2, 3] : bytes);
         }));
-        var root = Directory.CreateTempSubdirectory("SideStage.DownloadTest-");
+        var root = Directory.CreateTempSubdirectory("Sidetto.DownloadTest-");
         try
         {
             var download = new UpdateDownload(http, root.FullName);

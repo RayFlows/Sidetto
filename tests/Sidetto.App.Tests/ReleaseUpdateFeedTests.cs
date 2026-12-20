@@ -168,8 +168,8 @@ public sealed class ReleaseUpdateFeedTests
         var entries = new[] { Entry("v2.0.0-beta.3"), Entry("v1.5.0", prerelease: true), Entry("1.6.0", draft: true),
             Entry("1.8.0", asset: "Source.zip"), Entry("1.9.0", state: "open"), Entry("v1.1.0"), Entry("v../../invalid") };
         using HttpClient http = new(new Handler(_ => Json(entries)));
-        var offer = await new ReleaseUpdateFeed(http, "1.0.0", "example/SideStage").CheckAsync(default);
-        Assert.AreEqual("https://github.com/example/SideStage/releases/tag/v1.1.0", offer?.Page.AbsoluteUri);
+        var offer = await new ReleaseUpdateFeed(http, "1.0.0", "example/Sidetto").CheckAsync(default);
+        Assert.AreEqual("https://github.com/example/Sidetto/releases/tag/v1.1.0", offer?.Page.AbsoluteUri);
     }
 
     /// <summary>两个发布源按显式订阅筛选。正式版可以试用测试包，取消订阅的测试版只向更高正式版升级。</summary>
@@ -197,12 +197,12 @@ public sealed class ReleaseUpdateFeedTests
         using HttpClient http = new(new Handler(request =>
         {
             requests++;
-            Assert.AreEqual($"https://api.github.com/repos/example/SideStage/releases?per_page=50&page={requests}", request.RequestUri!.AbsoluteUri);
+            Assert.AreEqual($"https://api.github.com/repos/example/Sidetto/releases?per_page=50&page={requests}", request.RequestUri!.AbsoluteUri);
             return requests == 1 ? Json(Enumerable.Repeat(Entry("0.1.0-beta.10", prerelease: true), 50))
                                   : Json(new[] { Entry("v0.1.0"), Entry("0.1.0-rc.1") });
         }));
         Assert.IsGreaterThan(0, ReleaseVersion.Parse("0.1.0-beta.10")!.CompareTo(ReleaseVersion.Parse("0.1.0-beta.2")));
-        var offer = await new ReleaseUpdateFeed(http, "0.1.0-beta.2", "example/SideStage").CheckAsync(default);
+        var offer = await new ReleaseUpdateFeed(http, "0.1.0-beta.2", "example/Sidetto").CheckAsync(default);
         Assert.AreEqual(2, requests);
         Assert.AreEqual("0.1.0", offer?.Version.Text);
     }
@@ -212,7 +212,7 @@ public sealed class ReleaseUpdateFeedTests
     public async Task EqualOrOlderHasNoOffer()
     {
         using HttpClient http = new(new Handler(_ => Json(new[] { Entry("v1.0.0"), Entry("v1.0.0-beta.9") })));
-        Assert.IsNull(await new ReleaseUpdateFeed(http, "1.0.0", "example/SideStage").CheckAsync(default));
+        Assert.IsNull(await new ReleaseUpdateFeed(http, "1.0.0", "example/Sidetto").CheckAsync(default));
     }
 
     /// <summary>缺少仓库、外部网址及不受支持的本地版本都不会向网络发送请求。</summary>
@@ -220,7 +220,7 @@ public sealed class ReleaseUpdateFeedTests
     [DataRow("1.0.0", null)]
     [DataRow("1.0.0", "https://example.org/download")]
     [DataRow("1.0.0", "example/..")]
-    [DataRow("development", "example/SideStage")]
+    [DataRow("development", "example/Sidetto")]
     public async Task UnconfiguredNeverSends(string version, string? repo)
     {
         using HttpClient http = new(new Handler(_ => throw new AssertFailedException("不应发起请求。")));
@@ -234,7 +234,7 @@ public sealed class ReleaseUpdateFeedTests
     public async Task FailureAndCancellationDoNotBecomeUpToDate()
     {
         using HttpClient http = new(new Handler(_ => new(HttpStatusCode.TooManyRequests)));
-        var feed = new ReleaseUpdateFeed(http, "1.0.0", "example/SideStage");
+        var feed = new ReleaseUpdateFeed(http, "1.0.0", "example/Sidetto");
         await Assert.ThrowsAsync<HttpRequestException>(() => feed.CheckAsync(default));
         await Assert.ThrowsAsync<OperationCanceledException>(() => feed.CheckAsync(new CancellationToken(true)));
     }
@@ -246,12 +246,12 @@ public sealed class ReleaseUpdateFeedTests
         using HttpClient http = new(new Handler(request =>
         {
             if (request.RequestUri!.Host == "api.github.com") return new(HttpStatusCode.TooManyRequests);
-            Assert.AreEqual("https://cnb.cool/example/sub/SideStage/-/releases?page_size=50&page=1", request.RequestUri.AbsoluteUri);
+            Assert.AreEqual("https://cnb.cool/example/sub/Sidetto/-/releases?page_size=50&page=1", request.RequestUri.AbsoluteUri);
             Assert.AreEqual("application/json", request.Headers.Accept.Single().MediaType);
             Assert.IsNull(request.Headers.Authorization);
             return Json(new[] { MirrorEntry("1.1.0") });
         }));
-        var feed = new ReleaseUpdateFeed(http, "1.0.0", "example/SideStage", "example/sub/SideStage");
+        var feed = new ReleaseUpdateFeed(http, "1.0.0", "example/Sidetto", "example/sub/Sidetto");
         await Assert.ThrowsAsync<HttpRequestException>(() => feed.CheckAsync(default));
     }
 
@@ -265,7 +265,7 @@ public sealed class ReleaseUpdateFeedTests
     {
         bool synced = false;
         object old = Signed(previous, $"SideStage-{previous}-Setup-x64.exe");
-        object next = Signed(latest, $"SideStage-{latest}-Setup-x64.exe");
+        object next = Signed(latest, $"Sidetto-{latest}-Setup-x64.exe");
         using HttpClient http = new(new Handler(request =>
             synced || (request.RequestUri!.Host == "cnb.cool") == mirrorAhead
                 ? Json(new[] { old, next }) : Json(new[] { old })));
@@ -282,10 +282,10 @@ public sealed class ReleaseUpdateFeedTests
     [TestMethod]
     public async Task UnsyncedBetaOnlyHoldsBackSubscribers()
     {
-        object stable = Signed("1.1.0", "SideStage-1.1.0-Setup-x64.exe");
+        object stable = Signed("1.1.0", "Sidetto-1.1.0-Setup-x64.exe");
         using HttpClient http = new(new Handler(request => request.RequestUri!.Host == "cnb.cool"
             ? Json(new[] { stable, MirrorEntry("1.2.0-beta.1", draft: true, prerelease: true) })
-            : Json(new[] { Signed("1.2.0-beta.1", "SideStage-1.2.0-beta.1-Setup-x64.exe"), stable })));
+            : Json(new[] { Signed("1.2.0-beta.1", "Sidetto-1.2.0-beta.1-Setup-x64.exe"), stable })));
         var feed = new ReleaseUpdateFeed(http, "1.0.0", "a/b", "c/d", "pinned");
         Assert.IsNull(await feed.CheckAsync(default, true));
         Assert.AreEqual("1.1.0", (await feed.CheckAsync(default, false))?.Version.Text);
@@ -305,7 +305,7 @@ public sealed class ReleaseUpdateFeedTests
         using HttpClient http = new(new Handler(request =>
         {
             bool mirror = request.RequestUri!.Host == "cnb.cool";
-            string brand = mirror && mode == "brand" ? "Sidetto" : "SideStage";
+            string brand = mirror && mode == "brand" ? "SideStage" : "Sidetto";
             return Json(new[] { new { tag_name = mirror ? "1.1.0" : "v1.1.0", draft = false, prerelease = mirror && mode == "channel",
                 body = mirror ? "旧说明" : "新说明",
                 assets = new[] { $"{brand}-1.1.0-Setup-x64.exe", "SHA256SUMS.txt", "SHA256SUMS.sig" }
@@ -355,7 +355,7 @@ public sealed class ReleaseUpdateFeedTests
                 _ => Json(new[] { MirrorEntry("1.2.0", checksum: false) }),
             };
         }));
-        var feed = new ReleaseUpdateFeed(http, "1.0.0", "origin/SideStage", "mirror/SideStage");
+        var feed = new ReleaseUpdateFeed(http, "1.0.0", "origin/Sidetto", "mirror/Sidetto");
         switch (failure)
         {
             case "rate": await Assert.ThrowsAsync<HttpRequestException>(() => feed.CheckAsync(default)); break;
@@ -377,7 +377,7 @@ public sealed class ReleaseUpdateFeedTests
             return page == 1 ? Json(Enumerable.Repeat(MirrorEntry("2.0.0", prerelease: true), 50))
                 : Json(new[] { MirrorEntry("3.0.0-beta.4"), MirrorEntry("1.1.0") });
         }));
-        var offer = await new ReleaseUpdateFeed(http, "1.0.0", null, "mirror/SideStage").CheckAsync(default);
+        var offer = await new ReleaseUpdateFeed(http, "1.0.0", null, "mirror/Sidetto").CheckAsync(default);
         Assert.AreEqual("1.1.0", offer?.Version.Text);
         Assert.AreEqual(2, page);
     }
@@ -421,10 +421,10 @@ public sealed class ReleaseUpdateFeedTests
     [DataRow(true, true)]
     public async Task MissingSignaturePreventsFallbackToOlderRelease(bool missingMirror, bool missingOrigin)
     {
-        var previous = Signed("1.1.0", "SideStage-1.1.0-Setup-x64.exe");
-        var latest = Signed("1.2.0", "SideStage-1.2.0-Setup-x64.exe");
+        var previous = Signed("1.1.0", "Sidetto-1.1.0-Setup-x64.exe");
+        var latest = Signed("1.2.0", "Sidetto-1.2.0-Setup-x64.exe");
         var incomplete = new { tag_name = "v1.2.0", draft = false, prerelease = false,
-            assets = new[] { "SideStage-1.2.0-Setup-x64.exe", "SHA256SUMS.txt" }
+            assets = new[] { "Sidetto-1.2.0-Setup-x64.exe", "SHA256SUMS.txt" }
                 .Select(name => new { name, state = "uploaded", size = 42L }).ToArray() };
         using HttpClient http = new(new Handler(request => request.RequestUri!.Host == "cnb.cool"
             ? Json(new[] { previous, missingMirror ? incomplete : latest })
@@ -436,13 +436,13 @@ public sealed class ReleaseUpdateFeedTests
     /// <summary>构造 CNB 已关联的附件列表；允许模拟空文件、漏传摘要、草稿和预发布。</summary>
     private static object MirrorEntry(string version, long size = 42, bool checksum = true, bool draft = false, bool prerelease = false) =>
         new { tag_name = $"v{version}", draft, prerelease, assets = new[] {
-            new { name = $"SideStage-{version}-Setup-x64.exe", size },
+            new { name = $"Sidetto-{version}-Setup-x64.exe", size },
             new { name = checksum ? "SHA256SUMS.txt" : "other.txt", size = 96L } } };
 
     /// <summary>生成一个类似发布 API 的条目，并故意附带不可信的外部链接以验证程序不会打开它。</summary>
     private static object Entry(string tag, bool draft = false, bool prerelease = false, string? asset = null, string state = "uploaded") =>
         new { tag_name = tag, draft, prerelease, html_url = "https://example.invalid/not-the-release",
-            assets = new[] { new { state, name = asset ?? $"SideStage-{tag.TrimStart('v')}-Setup-x64.exe" } } };
+            assets = new[] { new { state, name = asset ?? $"Sidetto-{tag.TrimStart('v')}-Setup-x64.exe" } } };
 
     /// <summary>使用结构化序列化构造 HTTP 响应。</summary>
     private static HttpResponseMessage Json(object data) => new(HttpStatusCode.OK) { Content = JsonContent.Create(data) };

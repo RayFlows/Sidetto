@@ -17,15 +17,16 @@ internal static class SettingsInteractionCheck
     /// <summary>以独立的用户配置验收远程设置和连接说明。窗口内模拟不同权限，不操作真实远控。</summary>
     internal static int CheckUuSettings(string image)
     {
-        var root = Directory.CreateTempSubdirectory("SideStage.UuCheck-");
+        var root = Directory.CreateTempSubdirectory("Sidetto.UuCheck-");
         string key = $@"Software\Sidetto.FrameCheck\{root.Name}";
         try
         {
             using var client = new System.Net.Http.HttpClient();
             bool outside = false;
+            var installed = new RemoteAppInstallations(true, true, true);
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
-                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null))
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed)
             {
                 ShowInTaskbar = false, StartPosition = FormStartPosition.CenterScreen,
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, 900, 100) : Program.RightEdge(bounds)
@@ -188,6 +189,17 @@ internal static class SettingsInteractionCheck
                 "返回后释放开关，两项功能继续遵循各自的选择");
             window.DisplayPrivilegeCheck(false);
             Require(!window.UuEnabled && !window.ToDeskEnabled && !window.ParentRecoveryEnabled, "子页关闭期间也会响应权限变化");
+            foreach (var apps in new RemoteAppInstallations[] { new(true, false, false), new(false, true, true), default })
+            {
+                installed = apps;
+                entry.PerformClick();
+                Wait(80);
+                CheckInstallationState(window, apps, key);
+                SaveUuView(drawer, Path.ChangeExtension(image, apps.Uu ? "mixed.png" : apps.ToDesk ? "desk-only.png" : "missing.png"));
+                back.PerformClick();
+                window.DisplayPrivilegeCheck(false);
+            }
+            installed = new(true, true, true);
             window.DisplayPrivilegeCheck(true);
             entry.PerformClick();
             var rows = Descendants(window).OfType<SettingsSwitch>().Where(s => s.Visible).ToArray();
@@ -198,10 +210,15 @@ internal static class SettingsInteractionCheck
             window.Dispose();
             using var reopened = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
-                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null));
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed);
             reopened.DisplayPrivilegeCheck(true);
             Require(reopened.AssistantEnabled && reopened.AssistantAllowed, "重启后自动读取助手偏好");
             Require(reopened.UuEnabled && reopened.ToDeskEnabled && !reopened.ParentRecoveryEnabled, "重启后无需打开设置即可沿用三项偏好");
+            using var missing = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
+                pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => default);
+            missing.DisplayPrivilegeCheck(true);
+            Require(!missing.UuEnabled && !missing.ToDeskEnabled, "卸载后重启，旧偏好不触发自动恢复");
             return 0;
         }
         finally
@@ -209,6 +226,35 @@ internal static class SettingsInteractionCheck
             Registry.CurrentUser.DeleteSubKeyTree(key, false);
             root.Delete(true);
         }
+    }
+
+    /// <summary>每次返回后重新读取安装状态。模拟卸载时保留原来的偏好，重装后可继续使用。</summary>
+    private static void CheckInstallationState(ParchmentPreviewForm window, RemoteAppInstallations apps, string key)
+    {
+        var controls = Descendants(window).ToArray();
+        CheckRemoteHeadings(controls, window.DeviceDpi);
+        var statuses = controls.OfType<RemoteAppIcon>().OrderBy(c => c.Parent!.Top).Skip(1)
+            .Select(c => c.Parent!.Controls.OfType<SettingsCaption>().Single(label => label.AutoSize).Text);
+        Require(statuses.SequenceEqual(new[] { apps.Uu, apps.ToDesk, apps.Sunlogin }.Select(s => s ? "已安装" : "未安装")),
+            "各应用的安装状态独立更新");
+        window.DisplayPrivilegeCheck(true);
+        var rows = controls.OfType<SettingsSwitch>();
+        var keep = rows.Single(b => b.Text == "保持 UU 远程连接主桌面");
+        var auto = rows.Single(b => b.Text == "运行期间自动恢复");
+        var desk = rows.Single(b => b.Text == "运行期间自动恢复（实验版）");
+        Require(keep.Enabled == apps.Uu && keep.Checked == apps.Uu && auto.Enabled == apps.Uu && !auto.Checked &&
+            desk.Enabled == apps.ToDesk && desk.Checked == apps.ToDesk &&
+            window.UuEnabled == apps.Uu && window.ToDeskEnabled == apps.ToDesk &&
+            rows.Single(b => b.Text == "远程断开后接回主桌面").Enabled, "恢复权限只解锁已安装的应用，RDP 独立可用");
+        foreach (var row in new[] { keep, auto, desk }.Where(row => !row.Enabled))
+        {
+            Require(row.AccessibleDescription!.Contains("未安装") && RemoteNoteBelow(row.Parent!).ForeColor == SystemColors.GrayText,
+                $"「{row.Text}」未安装时置灰并说明原因");
+            row.Checked = true;
+            Require(!row.Checked, "禁用行不能通过触发事件改变设置");
+        }
+        Require(RemoteControlPreferences.Read(key) == new RemoteControlPreferences(true, false) && ToDeskPreferences.Read(key),
+            "卸载和权限变化均保留原来的设置");
     }
 
     /// <summary>按页面顺序核对说明的归属和行高，避免某个缩放比例下只显示前几行。</summary>
@@ -231,27 +277,41 @@ internal static class SettingsInteractionCheck
     {
         var icons = controls.OfType<RemoteAppIcon>().OrderBy(c => c.Parent!.Top).ToArray();
         string[] names = ["Windows 远程桌面（RDP）", "UU 远程", "ToDesk", "向日葵"];
-        Require(icons.All(c => c.Visible) && icons.Select(c => c.Parent!.Controls.OfType<SettingsCaption>().Single().Text)
+        Require(icons.All(c => c.Visible) && icons.Select(c => c.Parent!.Controls.OfType<SettingsCaption>().Single(l => !l.AutoSize).Text)
             .SequenceEqual(names), "四款远控应用分栏显示，顺序和图标正确");
         foreach (var icon in icons)
         {
             var heading = icon.Parent!;
-            var caption = heading.Controls.OfType<SettingsCaption>().Single();
-            var hints = heading.Controls.OfType<PaperInfoButton>().OrderBy(b => b.Left).ToArray();
+            var caption = heading.Controls.OfType<SettingsCaption>().Single(l => !l.AutoSize);
+            var status = heading.Controls.OfType<SettingsCaption>().SingleOrDefault(l => l.AutoSize);
+            var hints = heading.Controls.OfType<PaperInfoButton>().Where(b => b.Visible).OrderBy(b => b.Left).ToArray();
             bool guide = caption.Text == "向日葵";
-            int hintCount = guide ? 0 : caption.Text == names[0] ? 2 : 1;
+            bool installed = status?.Text != "未安装";
+            int hintCount = guide || !installed ? 0 : caption.Text == names[0] ? 2 : 1;
             Require(hints.Length == hintCount && hints.All(b => b.Visible && b.Enabled),
                 $"「{caption.Text}」连接说明可用，只有受限的功能显示权限提示");
             using var graphics = caption.CreateGraphics();
             int required = TextRenderer.MeasureText(graphics, caption.Text, caption.Font, Size.Empty,
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+            Require((caption.Text == names[0]) == (status == null) && icon.Enabled == installed &&
+                (caption.ForeColor == SystemColors.GrayText) == !installed, $"「{caption.Text}」图标和标题按安装状态显示");
+            if (status != null)
+            {
+                int width = TextRenderer.MeasureText(graphics, status.Text, status.Font, Size.Empty,
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                Require(status.Visible && status.Text is "已安装" or "未安装" && status.Width >= width &&
+                    status.Left >= (hints.LastOrDefault()?.Right ?? caption.Right) && status.Right <= heading.Width &&
+                    Math.Abs(status.Top + status.Bottom - caption.Top - caption.Bottom) <= 1,
+                    $"{dpi} DPI「{caption.Text}」安装状态与标题居中对齐，给权限提示留出空间");
+            }
             int side = (int)Math.Round(20 * dpi / 96d);
             Require(icon.Size == new Size(side, side) && caption.Width >= required &&
                 icon.Right < caption.Left && caption.Right <= (hints.FirstOrDefault()?.Left ?? heading.Width) &&
                 (hints.Length < 2 || hints[0].Right <= hints[1].Left) && hints.All(b => b.Right <= heading.Width) &&
                 Math.Abs(icon.Top + icon.Bottom - caption.Top - caption.Bottom) <= 1,
                 $"{dpi} DPI「{caption.Text}」图标 {icon.Size}、标题 {caption.Bounds}（文字宽 {required}）和提示互不遮挡");
-            if (guide) Require(RemoteNoteBelow(heading).Text.Contains("主桌面"), $"「{caption.Text}」说明连接到哪个桌面");
+            if (guide) Require(RemoteNoteBelow(heading).Text.Contains("主桌面") &&
+                (RemoteNoteBelow(heading).ForeColor == SystemColors.GrayText) == !installed, $"「{caption.Text}」说明随安装状态置灰");
         }
         var page = icons[0].Parent!.Parent!;
         var rows = Descendants(page).OfType<SettingsSwitch>().ToArray();
@@ -282,7 +342,7 @@ internal static class SettingsInteractionCheck
     /// <summary>在真实窗口中核对侧栏首次展开时的诊断、RDP 回调顺序和磁盘记录。仅模拟回调，不登录系统。</summary>
     internal static int CheckRdpActivityLog()
     {
-        var root = Directory.CreateTempSubdirectory("SideStage.ActivityCheck-");
+        var root = Directory.CreateTempSubdirectory("Sidetto.ActivityCheck-");
         string key = $@"Software\Sidetto.FrameCheck\{root.Name}";
         try
         {
@@ -380,7 +440,7 @@ internal static class SettingsInteractionCheck
             else if (action == "错误")
                 PaperDialog.Tell(owner, "无法连接子会话", string.Join("\n", Enumerable.Repeat("测试诊断", 30)) + "\n最后一行", error: true);
             else
-                Require(PaperDialog.Confirm(owner, "关闭 SideStage", "注销子会话 3 并关闭窗口？\r\n\r\n子会话中的程序将全部结束，未保存的工作会丢失。",
+                Require(PaperDialog.Confirm(owner, "关闭 Sidetto", "注销子会话 3 并关闭窗口？\r\n\r\n子会话中的程序将全部结束，未保存的工作会丢失。",
                     "注销并关闭") == (action == "注销并关闭"), $"关闭确认响应 {action}");
             if (failure != null) throw new InvalidOperationException("纸面弹窗验收失败。", failure);
         }
@@ -468,7 +528,7 @@ internal static class SettingsInteractionCheck
     /// <summary>在最小窗口中检查各子页、列表重建、内外换边和收起再展开。全部启动项均来自临时清单。</summary>
     internal static int CheckDrawerMemory()
     {
-        var root = Directory.CreateTempSubdirectory("SideStage.DrawerMemory-");
+        var root = Directory.CreateTempSubdirectory("Sidetto.DrawerMemory-");
         string key = $@"Software\Sidetto.FrameCheck\{root.Name}";
         try
         {
@@ -1968,24 +2028,24 @@ internal static class SettingsInteractionCheck
         controls.OfType<Button>().Single(b => b.Text == "登录凭据").PerformClick();
         var editor = Descendants(log.FindForm()!).OfType<InlineCredentialEditor>().Single();
         var name = Descendants(editor).OfType<TextBox>().Single(b => b.AccessibleName == "账户名");
-        name.Text = "SideStageTest";
+        name.Text = "SidettoTest";
         window.Left = work.Right - window.Width;
         Wait(150);
-        Require(tab.Visible && editor.FindForm() == window && name.Text == "SideStageTest", "靠右内展保留草稿");
+        Require(tab.Visible && editor.FindForm() == window && name.Text == "SidettoTest", "靠右内展保留草稿");
         window.WindowState = FormWindowState.Maximized;
         Wait(200);
         Require(standard.Visible && tab.Visible && !gear.Visible, "最大化沿用内侧抽屉");
         window.WindowState = FormWindowState.Normal;
         window.Bounds = original;
         Wait(160);
-        Require(gear.Visible && !standard.Visible && name.Text == "SideStageTest" && editor.FindForm() == (wing as Form ?? window),
+        Require(gear.Visible && !standard.Visible && name.Text == "SidettoTest" && editor.FindForm() == (wing as Form ?? window),
             "还原位置和样式后沿用同一页");
         window.WindowState = FormWindowState.Minimized;
         Wait(160);
         Require(!gear.Visible && wing?.Visible != true, "最小化收起所有附属窗口");
         window.WindowState = FormWindowState.Normal;
         Wait(160);
-        Require(gear.Visible && log.Visible && name.Text == "SideStageTest", "恢复后仍在原页");
+        Require(gear.Visible && log.Visible && name.Text == "SidettoTest", "恢复后仍在原页");
         Click(gear);
         Wait(350);
         Require(editor.IsDisposed && !log.Visible && wing?.Visible != true, "关闭设置后释放凭据草稿");

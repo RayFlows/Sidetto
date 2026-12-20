@@ -3,7 +3,7 @@
     以随机安装标识跑通「下载已验证 → 更新器就绪 → 取消或授权 → 覆盖安装 → 启动新版」。
 .DESCRIPTION
     使用无 RDP 能力的最小测试宿主和生产更新器、交接代码、Inno 配方。所有文件和卸载记录隔离，
-    不关闭其他应用、不更改真实 SideStage；仅在明确匹配本轮标识后卸载。
+    保留其他应用和本机原有安装。仅在确认本轮标识后卸载。
 .PARAMETER ElevatedHost
     用 Windows 的管理员授权启动一次隔离宿主，验证从已授权窗口直接交接至当前用户安装器。
 .PARAMETER RequestAdministratorOnRestart
@@ -90,7 +90,7 @@ begin
   if not HighContrastActive and ((SendMessage(Gauge, $040F, 0, 0) <> $003B5F7C) or
     (SendMessage(Gauge, $040E, 0, 0) <> $00C3DAE8)) then exit;
   ObservedProgress := True;
-  Log('SideStage fixture: visible install progress');
+  Log('Sidetto fixture: visible install progress');
 end;
 '@
 [IO.File]::WriteAllText($recipe, $source, [Text.UTF8Encoding]::new($true))
@@ -139,10 +139,14 @@ try {
         if ((Get-Content -Raw -LiteralPath "$dir/fixture-only.txt") -ne $expected -or
             (Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $expected -or
             ((Test-Path -LiteralPath "$dir/restarted.txt") -ne ($action -eq 'install'))) { throw "版本或重启状态错误：$action" }
-        if ($action -eq 'install' -and !(Select-String -LiteralPath "$download/install.log" -SimpleMatch -Quiet 'SideStage fixture: visible install progress')) {
+        if ($action -eq 'install' -and !(Select-String -LiteralPath "$download/install.log" -SimpleMatch -Quiet 'Sidetto fixture: visible install progress')) {
             throw '实际写入期间没有观察到带正确标题和配色的可见安装进度。'
         }
         if ($action -eq 'install') {
+            $record = Get-ItemProperty -LiteralPath $key
+            if ($record.SidettoPendingDesktopRestart -or $record.SideStagePendingDesktopRestart) {
+                throw '更新后仍有未领取的桌面重启请求。'
+            }
             if ($previousPrefix -eq 'SideStage' -and ((Test-Path -LiteralPath "$dir/SideStage.exe") -or
                 (Test-Path -LiteralPath "$dir/SideStage.Updater.exe"))) { throw '升级后仍有过渡版程序留在安装目录。' }
             $wanted = if ($ask) { 'administrator' } else { 'standard' }
