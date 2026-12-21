@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Sidetto.App/Sidetto.App.csproj" />
+    <Project Path="src/Sidetto.Assistant/Sidetto.Assistant.csproj" />
     <Project Path="src/Sidetto.Core/Sidetto.Core.csproj" />
     <Project Path="src/Sidetto.SessionAgent/Sidetto.SessionAgent.csproj" />
     <Project Path="src/Sidetto.Updater/Sidetto.Updater.csproj" />

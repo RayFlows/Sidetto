@@ -17,7 +17,7 @@ internal sealed partial class SignedProjectFeed
     // 与 Test-PublishLayout.ps1 的 Sidetto 正式负载一致。清单不能自行指定额外的本机路径。
     private static readonly string[] InstalledPaths =
     [
-        "Sidetto.exe", "Sidetto.SessionAgent.exe", "Sidetto.Updater.exe",
+        "Sidetto.exe", "Sidetto.Assistant.exe", "Sidetto.SessionAgent.exe", "Sidetto.Updater.exe",
         "Artwork/Fonts/HarmonyOS_Sans_SC_Regular.ttf", "Artwork/Fonts/HarmonyOS_Sans_SC_Bold.ttf",
         "Artwork/Fonts/LICENSE_Fonts.txt", "Licenses/Sidetto-LICENSE.txt", "Licenses/UpdateSources.txt"
     ];

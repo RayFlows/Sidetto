@@ -56,7 +56,7 @@ internal static class Program
             return UuRecoveryCheck.Run(new SessionId(childId), uuRun);
         if (args is ["--rdp-activity-log"]) return SettingsInteractionCheck.CheckRdpActivityLog();
         if (args is ["--home-session", var homeImage]) return SettingsInteractionCheck.CheckHomeSession(homeImage);
-        if (args is ["--reconnect", var reconnectImage]) return AudioReconnectCheck.CheckSurface(reconnectImage);
+        if (args is ["--reconnect", var reconnectImage]) return ReconnectCheck.CheckSurface(reconnectImage);
         if (args is ["--privilege-drawer", var drawerImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(drawerImage);
         if (args is ["--info-surface", var infoImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(infoImage, infoOnly: true);
         if (args is ["--credential-reminder", var reminderImage]) return SettingsInteractionCheck.CheckCredentialReminder(reminderImage);
@@ -67,6 +67,12 @@ internal static class Program
         if (args is ["--settings-hotkey"]) return HotkeyInteractionCheck.Run();
         if (args is ["--shortcut-feedback", var feedbackImage]) return ShortcutFeedbackCheck.Run(feedbackImage);
         if (args is ["--live-watch"]) return LiveInputSwitchCheck.RunWatch(null);
+        if (args is ["--live-sharing"]) return LiveInputSwitchCheck.RunSharing(null);
+        if (args is ["--live-sharing", var childNumber] && uint.TryParse(childNumber, out uint existing) && existing > 0)
+            return LiveInputSwitchCheck.RunSharing(new SessionId(existing));
+        if (args is ["--sharing-target", var number, var operation, var marker] &&
+            int.TryParse(number, out int actual) && Guid.TryParseExact(marker, "N", out var test))
+            return LiveInputSwitchCheck.SharingTarget(actual, operation, test);
         if (args is ["--live-watch", var session] && uint.TryParse(session, out uint expected) && expected is > 0 and < uint.MaxValue)
             return LiveInputSwitchCheck.RunWatch(new SessionId(expected));
         if (args is ["--watch-target", var target] && int.TryParse(target, out int sessionId))
@@ -108,8 +114,7 @@ internal static class Program
             StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(backing.Left, backing.Top, 160, 45) };
         bool liveAdaptive = args is ["--live-adaptive-size"];
         bool liveResize = liveAdaptive || args is ["--live-resize"] or ["--live-drawer-jump"];
-        bool liveAudio = args is ["--live-audio"];
-        var vault = liveResize || liveAudio ? new WindowsChildSessionCredentialStore() :
+        var vault = liveResize ? new WindowsChildSessionCredentialStore() :
             new WindowsChildSessionCredentialStore($"Sidetto.FrameCheck.{Guid.NewGuid():N}");
         string logDirectory = Path.Combine(Path.GetTempPath(), "Sidetto.FrameCheck", Guid.NewGuid().ToString("N"));
         string? openedFolder = null;
@@ -171,7 +176,6 @@ internal static class Program
             SettingsInteractionCheck.CheckFirstUse(window, firstUse!, screenshot);
             return 0;
         }
-        if (liveAudio) return AudioReconnectCheck.Run(window);
         if (liveResize || args is ["--connected-resize"] or ["--drawer-jump"])
         {
             back.Bounds = work;

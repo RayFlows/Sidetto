@@ -15,7 +15,7 @@
 ## 具体改哪里？
 
 1. **改安装向导、默认安装位置、覆盖升级和卸载。** 看 [Sidetto.iss](./Sidetto.iss)。双击安装包时请求管理员权限的地方在 [SetupEntry.cs](./SetupEntry.cs)。
-2. **改安装完之后文件夹里的东西。** [Build-Installer.ps1](./Build-Installer.ps1) 会分别打包主程序、子会话代理和更新器。[Test-PublishLayout.ps1](./Test-PublishLayout.ps1) 会检查打完之后的文件。字体和授权文件也会一起带上。
+2. **改安装完之后文件夹里的东西。** [Build-Installer.ps1](./Build-Installer.ps1) 会分别打包主程序、子会话助手、会话代理和更新器。[Test-PublishLayout.ps1](./Test-PublishLayout.ps1) 会检查打完之后的文件。字体和授权文件也会一起带上。
 3. **改应用里的下载源和更新窗口。** 看[检查更新](../../src/Sidetto.App/Features/Updates/README.md)。只想试一下新窗口的话，跑[窗口测试](../../tests/Sidetto.App.FrameCheck/README.md)就可以了。
 
 ## 怎么测安装和更新？
@@ -34,7 +34,7 @@
 
 安装包旁边会有一份[安装文件清单](./New-InstallManifest.ps1)。联网发行包用更新证书签名，文件叫 `install-manifest.json`。试装包用 `install-manifest.unsigned.json`，只在本地核对。两个版本都保留原来的 `SHA256SUMS.txt` 格式，旧版还要用它来检查安装包。
 
-下面这条命令会解开本机刚打好的试装包，核对主程序、子会话代理、更新器、字体和授权文件的相对路径、大小和 SHA-256，测试结束后清理临时目录。`-Unpacker` 填本机 `innounp.exe` 的位置。
+下面这条命令会解开本机刚打好的试装包，核对主程序、子会话助手、会话代理、更新器、字体和授权文件的相对路径、大小和 SHA-256，测试结束后清理临时目录。`-Unpacker` 填本机 `innounp.exe` 的位置。
 
 ```powershell
 ./packaging/windows/Test-InstallManifest.ps1 `

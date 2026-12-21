@@ -138,7 +138,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private void ObserveRemoteControl(SessionSnapshot parent, SessionId? verified)
     {
         var preview = _previewPanel.PreviewControl;
-        bool ready = verified.HasValue && preview.LoginCompleted && !preview.DisconnectPending && !_audioReconnect.Active;
+        bool ready = verified.HasValue && preview.LoginCompleted && !preview.DisconnectPending;
         bool assistant = AssistantAllowed && _assistant?.Ready == true && verified == _assistantChild;
         RemoteTarget? connected = null;
         _remoteControl.RefreshPause(Environment.TickCount64);
@@ -166,7 +166,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>用户稍后回到侧栏时重新检查 UU，仍在子会话内才继续询问。</summary>
     private void RestoreUuManually(object? sender, EventArgs e)
     {
-        if (!UuEnabled || _remoteControl.Active || _audioReconnect.Active ||
+        if (!UuEnabled || _remoteControl.Active ||
             _previewPanel.PreviewControl.VerifiedConnectionTarget is not { } child) return;
         RequestRemoteCheck(RemoteCheck.Manual, child);
     }
@@ -208,7 +208,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         bool allowed = _remoteControl.AssistantRequest ? AssistantAllowed && _assistantChild == target.Child :
             _remoteControl.CheckingToDesk ? ToDeskEnabled : UuEnabled;
-        if (!allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate || _audioReconnect.Active)
+        if (!allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate)
             return RemoteLink.Invalid;
         var parent = _sessionInspector.GetCurrentSession();
         var child = _sessionInspector.TryGetChildSession();
@@ -292,6 +292,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         // 用户选择直接连接时，不能在等待期间改用另一窗口刚保存的凭据。
         using var saved = _useSavedForConnection ? _credentialStore.Read() : null;
+        _sharing.Prepare();
         _previewPanel.PreviewControl.ReconnectPreview(target.Child, saved);
     }
 

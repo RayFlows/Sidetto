@@ -10,7 +10,7 @@
 
 ## 具体是哪一项？
 
-1. **画面、声音和操作习惯。** [PreviewPreferences.cs](./PreviewPreferences.cs) 记录分辨率、缩放、宽高比、静音、设置按钮样式、观看模式、游戏鼠标和两项「不再提示」。比如先填了 1728 × 972，后来又切到 1080p，下次打开还是 1080p，选回「自定义」就能看到上次填的 1728 × 972。
+1. **画面、声音和操作习惯。** [PreviewPreferences.cs](./PreviewPreferences.cs) 记录分辨率、缩放、宽高比、静音、共享剪贴板、设置按钮样式、观看模式、游戏鼠标和两项「不再提示」。比如先填了 1728 × 972，后来又切到 1080p，下次打开还是 1080p，选回「自定义」就能看到上次填的 1728 × 972。
 2. **窗口大小。** [WindowSizeMemory.cs](./WindowSizeMemory.cs) 负责记住窗口大小，默认窗口和旧版窗口用的值名分别是 `WindowSize` 和 `ClassicWindowSize`。
 3. **远程断开后接回主桌面。** [RecoveryPreferences.cs](./RecoveryPreferences.cs) 记录您上次选了什么。这次打开应用有没有管理员权限，由[主窗口](../UI/MainWindow/ParchmentPreviewForm.Recovery.cs)另外检查。
 4. **检查更新。** [UpdatePreferences.cs](./UpdatePreferences.cs) 分别记录启动时检查更新、接收测试版、跳过的版本和下载来源。比如您选了 GitHub，这次下载时网络中断，Sidetto 自动换到 CNB 继续下载。下次打开更新窗口，依然会选中 GitHub。

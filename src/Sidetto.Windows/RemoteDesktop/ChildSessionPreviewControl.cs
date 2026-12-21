@@ -83,6 +83,10 @@ public sealed class ChildSessionPreviewControl : AxHost
     /// </summary>
     public ChildSessionAudioMode AudioMode => _audioMode;
 
+    /// <summary>下一次连接是否允许双向共享剪贴板。已建立的连接继续使用原来的设置。</summary>
+    [System.ComponentModel.DefaultValue(true)]
+    public bool ShareClipboard { get; set; } = true;
+
     /// <summary>
     /// 获取本控件当前使用的远端分辨率和本地预览显示设置。
     /// </summary>
@@ -633,6 +637,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         try
         {
             ConfigureChildSessionTarget(GetActiveXOrThrow(), _audioMode, _settings);
+            ConfigureClipboard(GetActiveXOrThrow());
             _isPrepared = true;
         }
         catch (Exception ex) when (ex is TargetInvocationException
@@ -800,6 +805,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         {
             // 控件可能已准备过；每次连接前重写模式，确保运行时切换在重连后生效。
             ConfigureAudioMode(GetActiveXOrThrow(), _audioMode);
+            ConfigureClipboard(GetActiveXOrThrow());
             ConfigureDisplaySettings(GetActiveXOrThrow(), _settings);
             // ActiveX 会跨连接复用，先恢复登录页的快捷键归属和输入窗口。
             if (!TryApplyKeyboardHookMode(false, out var failure))
@@ -1100,6 +1106,15 @@ public sealed class ChildSessionPreviewControl : AxHost
         bool smartSizing = scalingMode == PreviewScalingMode.Adaptive;
         SetComProperty(advancedSettings, "SmartSizing", smartSizing);
         VerifyBooleanProperty(advancedSettings, "SmartSizing", smartSizing);
+    }
+
+    /// <summary>复用控件时重新协商剪贴板。核对失败时停止连接，避免沿用上一次的共享设置。</summary>
+    private void ConfigureClipboard(object activeX)
+    {
+        object settings = GetComProperty(activeX, "AdvancedSettings9")
+            ?? throw new InvalidOperationException(UiText.RdpAdvanced);
+        SetComProperty(settings, "RedirectClipboard", ShareClipboard);
+        VerifyBooleanProperty(settings, "RedirectClipboard", ShareClipboard);
     }
 
     /// <summary>

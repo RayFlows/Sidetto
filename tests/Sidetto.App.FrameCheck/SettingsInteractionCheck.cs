@@ -277,13 +277,13 @@ internal static class SettingsInteractionCheck
     {
         var icons = controls.OfType<RemoteAppIcon>().OrderBy(c => c.Parent!.Top).ToArray();
         string[] names = ["Windows 远程桌面（RDP）", "UU 远程", "ToDesk", "向日葵"];
-        Require(icons.All(c => c.Visible) && icons.Select(c => c.Parent!.Controls.OfType<SettingsCaption>().Single(l => !l.AutoSize).Text)
+        Require(icons.All(c => c.Visible) && icons.Select(c => ((TableLayoutPanel)c.Parent!).GetControlFromPosition(1, 0)?.Text)
             .SequenceEqual(names), "四款远控应用分栏显示，顺序和图标正确");
         foreach (var icon in icons)
         {
-            var heading = icon.Parent!;
-            var caption = heading.Controls.OfType<SettingsCaption>().Single(l => !l.AutoSize);
-            var status = heading.Controls.OfType<SettingsCaption>().SingleOrDefault(l => l.AutoSize);
+            var heading = (TableLayoutPanel)icon.Parent!;
+            var caption = (SettingsCaption)heading.GetControlFromPosition(1, 0)!;
+            var status = heading.GetControlFromPosition(3, 0) as SettingsCaption;
             var hints = heading.Controls.OfType<PaperInfoButton>().Where(b => b.Visible).OrderBy(b => b.Left).ToArray();
             bool guide = caption.Text == "向日葵";
             bool installed = status?.Text != "未安装";
@@ -504,6 +504,7 @@ internal static class SettingsInteractionCheck
         var bottom = scroll.AutoScrollPosition;
         var center = entry.PointToScreen(new Point(entry.Width / 2, entry.Height / 2));
         var viewport = scroll.RectangleToScreen(scroll.ClientRectangle);
+        bool fullRow = viewport.Contains(entry.RectangleToScreen(entry.ClientRectangle));
         Require(!host.ContainsFocus && bottom.Y < 0 && viewport.Contains(center) &&
             host.ActiveControl is { } previous && scroll.Contains(previous) &&
             !viewport.IntersectsWith(previous.RectangleToScreen(previous.ClientRectangle)),
@@ -519,10 +520,13 @@ internal static class SettingsInteractionCheck
         Require(back.Visible && !entry.Visible, "第一次点击进入远程设置");
         back.PerformClick();
         Wait(100);
-        Require(entry.Focused && scroll.AutoScrollPosition == bottom, "返回后仍在底部");
+        var returned = host.ActiveControl!;
+        Require(scroll.AutoScrollPosition == bottom && returned.Focused && scroll.Contains(returned) &&
+            (fullRow ? returned == entry : viewport.Contains(returned.RectangleToScreen(returned.ClientRectangle))),
+            "返回后仍在底部，焦点位于原入口或第一条完整可见行");
         (other ?? window).Activate();
         host.Activate();
-        Require(entry.Focused && scroll.AutoScrollPosition == bottom, "重新激活时保留原本可见的焦点和滚动位置");
+        Require(returned.Focused && scroll.AutoScrollPosition == bottom, "重新激活时保留原本可见的焦点和滚动位置");
     }
 
     /// <summary>在最小窗口中检查各子页、列表重建、内外换边和收起再展开。全部启动项均来自临时清单。</summary>
@@ -710,6 +714,10 @@ internal static class SettingsInteractionCheck
             });
             aspect.Checked = false;
             controls.OfType<CheckBox>().Single(c => c.Text == "静音子会话").Checked = false;
+            var sharing = controls.OfType<CheckBox>().Single(c => c.Text == "共享剪贴板");
+            Require(sharing.Checked && preview.PreviewControl.ShareClipboard, "首次使用默认共享剪贴板");
+            sharing.Checked = false;
+            Require(!preview.PreviewControl.ShareClipboard, "关闭共享后下次连接使用独立剪贴板");
             var mouse = controls.OfType<SettingsSwitch>().Single(c => c.Text.StartsWith("游戏鼠标模式"));
             Require(!mouse.Checked, "旧配置没有游戏鼠标记录时默认关闭");
             mouse.Checked = true;
@@ -731,6 +739,9 @@ internal static class SettingsInteractionCheck
                 }
                 var panel = Descendants(window).OfType<ChildSessionPreviewPanel>().Single();
                 Require(panel.PreviewControl.AudioMode == ChildSessionAudioMode.RedirectToThisComputer, "重开后仍向本机播放声音");
+                Require(!Descendants(window).OfType<CheckBox>().Single(c => c.Text == "静音子会话").Checked, "保留静音设置");
+                Require(!panel.PreviewControl.ShareClipboard &&
+                    !Descendants(window).OfType<CheckBox>().Single(c => c.Text == "共享剪贴板").Checked, "保留剪贴板设置");
                 Require(panel.Settings.ScalingMode == PreviewScalingMode.OneToOne && !panel.Settings.PreserveAspectRatio, "重开后保留缩放和比例选择");
                 Require(panel.Settings.Resolution == new RemoteDesktopResolution(1920, 1080), "恢复自定义的远端分辨率");
             }
@@ -746,7 +757,8 @@ internal static class SettingsInteractionCheck
             using var upgradedClassic = new ClassicPreviewForm(key);
             foreach (Form window in new Form[] { upgraded, upgradedClassic })
             {
-                var selector = Descendants(window).OfType<SettingsComboBox>().Single(c => c.Items.Count > 2);
+                var selector = Descendants(window).OfType<SettingsComboBox>().Single(c =>
+                    c.Items.Count > 0 && c.Items[^1]?.ToString() is "自定义…" or "自定义尺寸…");
                 var panel = Descendants(window).OfType<ChildSessionPreviewPanel>().Single();
                 Require(panel.Settings.Resolution.Width == 800, "升级后仍使用离开前的预设");
                 selector.SelectedIndex = selector.Items.Count - 1;

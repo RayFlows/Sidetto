@@ -177,9 +177,6 @@
   <data name="ApplySelected" xml:space="preserve">
     <value>Apply selected</value>
   </data>
-  <data name="ApplyingAudio" xml:space="preserve">
-    <value>2 / 2  Applying the new audio settings.</value>
-  </data>
   <data name="ArtworkMissing" xml:space="preserve">
     <value>Missing settings artwork for {0}.</value>
   </data>
@@ -228,59 +225,17 @@
   <data name="AssistantWarning" xml:space="preserve">
     <value>Switching lets the remote device control your main desktop.</value>
   </data>
-  <data name="AudioApplied" xml:space="preserve">
-    <value>Audio settings applied. Reconnected to the same child session.</value>
-  </data>
-  <data name="AudioCanceled" xml:space="preserve">
-    <value>Automatic audio reconnection canceled.</value>
-  </data>
-  <data name="AudioDisconnected" xml:space="preserve">
-    <value>Disconnected while changing audio (RDP code {0}).</value>
-  </data>
   <data name="AudioError" xml:space="preserve">
     <value>Couldn't change session audio</value>
   </data>
-  <data name="AudioForwarded" xml:space="preserve">
-    <value>Session audio will play on this PC</value>
-  </data>
   <data name="AudioLocal" xml:space="preserve">
-    <value>Session audio is playing on this PC.</value>
-  </data>
-  <data name="AudioMuted" xml:space="preserve">
-    <value>Session audio muted</value>
-  </data>
-  <data name="AudioNext" xml:space="preserve">
-    <value>{0}. This takes effect the next time you connect.</value>
+    <value>Sidetto is unmuted on your main desktop.</value>
   </data>
   <data name="AudioNotSaved" xml:space="preserve">
-    <value>Audio settings applied but couldn't be saved.</value>
-  </data>
-  <data name="AudioPending" xml:space="preserve">
-    <value>2 / 2  Audio settings haven't taken effect. Retrying shortly.</value>
-  </data>
-  <data name="AudioReconnect" xml:space="preserve">
-    <value>{0}. Reconnecting without signing out.</value>
-  </data>
-  <data name="AudioReconnectError" xml:space="preserve">
-    <value>Couldn't reconnect after changing audio: {0}</value>
-  </data>
-  <data name="AudioReconnecting" xml:space="preserve">
-    <value>Reconnecting to session {0} with the new audio settings (attempt {1}).</value>
-  </data>
-  <data name="AudioRetry" xml:space="preserve">
-    <value>2 / 2  Applying the audio settings again.</value>
-  </data>
-  <data name="AudioSessionChanged" xml:space="preserve">
-    <value>The original session ended or changed. Stopped reconnecting.</value>
-  </data>
-  <data name="AudioTimeout" xml:space="preserve">
-    <value>Audio change timed out. Check the sign-in screen or reconnect manually.</value>
+    <value>Couldn't save your audio setting.</value>
   </data>
   <data name="AudioUnsupported" xml:space="preserve">
     <value>Unsupported child session audio mode.</value>
-  </data>
-  <data name="AudioWaiting" xml:space="preserve">
-    <value>Changing audio settings. Waiting for the previous connection to close.</value>
   </data>
   <data name="AutoPaused" xml:space="preserve">
     <value>Automatic recovery paused.</value>
@@ -386,9 +341,6 @@ Unchanged: {1}</value>
   </data>
   <data name="ChangeShortcut" xml:space="preserve">
     <value>The shortcut for “{0}” is unavailable. Choose another key combination under Global shortcuts.</value>
-  </data>
-  <data name="ChangingAudio" xml:space="preserve">
-    <value>Changing session audio</value>
   </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>In Windows, go to Settings &gt; Accounts &gt; Your info to check your account type. Windows can't show your current password. If you've forgotten it, follow the steps below.</value>
@@ -715,9 +667,6 @@ Saving will replace any existing credentials. Windows may ask for your password 
   <data name="Disconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
-  <data name="DisconnectAudio" xml:space="preserve">
-    <value>1 / 2  Disconnecting briefly. Your apps will stay open.</value>
-  </data>
   <data name="DisconnectAudioMode" xml:space="preserve">
     <value>Disconnect before changing child session audio.</value>
   </data>
@@ -779,7 +728,7 @@ Saving will replace any existing credentials. Windows may ask for your password 
     <value>Couldn't change display settings</value>
   </data>
   <data name="DisplayHint" xml:space="preserve">
-    <value>You can change scaling, aspect ratio, and mouse input while connected. Changing the audio setting briefly reconnects the session. Disconnect first to change the resolution.</value>
+    <value>Reconnect to apply clipboard changes. Disconnect to change the resolution.</value>
   </data>
   <data name="DisplayNotSaved" xml:space="preserve">
     <value>Display settings applied but couldn't be saved.</value>
@@ -1455,7 +1404,25 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Mute session audio</value>
   </data>
   <data name="MuteTip" xml:space="preserve">
-    <value>Turn this off to play session audio on this PC. Changing the setting briefly reconnects Sidetto. Your apps stay open, but Windows may ask you to sign in again if you haven't saved your credentials.</value>
+    <value>Mute Sidetto on your main desktop. Apps in the child session can still play audio. You can mute or unmute at any time without reconnecting.</value>
+  </data>
+  <data name="AudioDeviceUnavailable" xml:space="preserve">
+    <value>Sidetto couldn't adjust playback. Audio may still be audible. Sidetto will try again shortly.</value>
+  </data>
+  <data name="ShareClipboard" xml:space="preserve">
+    <value>Share clipboard</value>
+  </data>
+  <data name="ClipboardTip" xml:space="preserve">
+    <value>Copy and paste between your main desktop and the child session. A script in the child session can replace what you just copied. Turn this off to keep the two clipboards separate. Changes take effect the next time you connect.</value>
+  </data>
+  <data name="ClipboardNotSaved" xml:space="preserve">
+    <value>Couldn't save your clipboard setting. Your previous choice is still in effect.</value>
+  </data>
+  <data name="ClipboardOn" xml:space="preserve">
+    <value>Clipboard sharing will be on the next time you connect.</value>
+  </data>
+  <data name="ClipboardOff" xml:space="preserve">
+    <value>Clipboard sharing will be off the next time you connect.</value>
   </data>
   <data name="NativeMouse" xml:space="preserve">
     <value>Configure native mouse mode before connecting. Use ChildMouseRelay while connected.</value>
@@ -2058,9 +2025,6 @@ You can also switch back later under Remote access.</value>
   <data name="RetryOnce" xml:space="preserve">
     <value>Will try again shortly.</value>
   </data>
-  <data name="Retrying" xml:space="preserve">
-    <value>Retrying connection</value>
-  </data>
   <data name="RunAsAdmin" xml:space="preserve">
     <value>Run as administrator on startup</value>
   </data>
@@ -2236,7 +2200,7 @@ You can also switch back later under Remote access.</value>
     <value>Process {0} isn't in session {1}.</value>
   </data>
   <data name="SessionMuted" xml:space="preserve">
-    <value>Session audio muted.</value>
+    <value>Sidetto is muted on your main desktop.</value>
   </data>
   <data name="SessionReadError" xml:space="preserve">
     <value>Couldn't read session status. {0}</value>
@@ -2970,9 +2934,6 @@ If you use UU Remote and you're unsure, leave this on.</value>
   </data>
   <data name="WaitingSignIn" xml:space="preserve">
     <value>Waiting for sign-in</value>
-  </data>
-  <data name="WaitingToRetry" xml:space="preserve">
-    <value>Waiting to retry</value>
   </data>
   <data name="WaitingUnlock" xml:space="preserve">
     <value>Waiting for unlock</value>

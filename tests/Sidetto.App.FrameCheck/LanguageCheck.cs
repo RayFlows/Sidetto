@@ -162,17 +162,19 @@ internal static class LanguageCheck
             repair.Show();
             Save(repair, "repair");
             Console.WriteLine($"{language} {window.DeviceDpi} DPI {window.MinimumSize}");
-            // 模拟已有子会话正在切换声音模式。重启应取消后续重连，且只出现一次确认。
-            var audio = (AudioPreviewReconnect)typeof(ParchmentPreviewForm)
-                .GetField("_audioReconnect", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            // 模拟远控恢复期间切换语言。重启应取消后续重连，且只出现一次确认。
+            var remote = (RemoteControlCoordinator)typeof(ParchmentPreviewForm)
+                .GetField("_remoteControl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(window)!;
-            audio.ChangeConnected(new(7), () => true);
+            typeof(RemoteControlCoordinator).GetProperty(nameof(remote.Progress),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(remote, PreviewProgress.RestoreToDesk);
             using (var instance = DesktopInstance.TryAcquire(InstanceName(id)) ?? throw new InvalidOperationException())
             {
                 instance.Listen(() => throw new InvalidOperationException("重启唤回了旧窗口。"));
                 window.BeginInvoke(() => ChooseLanguage(window, selector, target, true, Save));
                 Application.Run(window);
-                if (!window.IsDisposed || !window.LanguageRestartRequested || audio.Active || DisplayLanguage.Read(key) != next)
+                if (!window.IsDisposed || !window.LanguageRestartRequested || remote.Active || DisplayLanguage.Read(key) != next)
                     throw new InvalidOperationException("重启未按顺序取消重连、关闭窗口并保存新语言。");
             }
             CheckRelaunch(id);
@@ -276,7 +278,7 @@ internal static class LanguageCheck
         if (home.Visible || !window.Text.Contains(string.Format(UiText.ConnectedSession, 7)))
             throw new InvalidOperationException(window.Text);
         foreach (var (step, capture) in new[] { (PreviewProgress.RestoreUu, "reconnect-uu"),
-            (PreviewProgress.RestoreToDesk, "reconnect-todesk"), (PreviewProgress.SwitchAudio, "reconnect-audio") })
+            (PreviewProgress.RestoreToDesk, "reconnect-todesk") })
         {
             preview.SetPreviewState(RdpPreviewConnectionState.Disconnected, true, true, false);
             window.SwitchMainView(RdpPreviewConnectionState.Disconnected, step);

@@ -1,0 +1,22 @@
+<!-- 文件职责：为子会话助手生成独立的 Windows 入口。窗口、资源和通信协议与主程序共用。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>../../assets/branding/Sidetto.ico</ApplicationIcon>
+    <ApplicationManifest>../Sidetto.App/app.manifest</ApplicationManifest>
+    <Product>Sidetto</Product>
+    <AssemblyTitle>Sidetto Assistant</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sidetto.App/Sidetto.App.csproj" />
+  </ItemGroup>
+  <!-- 源码运行时两个入口共用主程序目录里的依赖，安装包另行发布单文件。 -->
+  <Target Name="CopyAssistantToDesktop" AfterTargets="Build" Condition="'$(PublishSingleFile)' != 'true'">
+    <MSBuild Projects="../Sidetto.App/Sidetto.App.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_DesktopAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).exe;$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath)"
+          DestinationFolder="@(_DesktopAssembly->'%(RootDir)%(Directory)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

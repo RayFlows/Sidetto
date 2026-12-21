@@ -129,7 +129,8 @@ internal static class AssistantCheck
         using var owner = new Control();
         _ = owner.Handle;
         var session = new SessionId((uint)self.SessionId);
-        var launcher = new LocalLauncher(Path.GetFullPath(app), session, viaAgent);
+        string assistant = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(app))!, AssistantLink.ExecutableName);
+        var launcher = new LocalLauncher(assistant, session, viaAgent);
         int opened = 0, warnings = 0;
         var link = new AssistantLink((message, level) =>
         {
@@ -153,6 +154,9 @@ internal static class AssistantCheck
         {
             link.RequestOpen();
             WaitForOpen(1);
+            if (launcher.Worker?.ProcessName != "Sidetto.Assistant" ||
+                launcher.Worker.MainModule?.FileVersionInfo.FileDescription != "Sidetto Assistant")
+                throw new InvalidOperationException("助手进程名或文件说明未与主程序区分。");
             state = state with { Connection = "等待重新连接" };
             Program.Settle(1100);
             state = state with { Connection = "已连接" };
@@ -184,7 +188,8 @@ internal static class AssistantCheck
         public async Task<IManagedChildProcess> StartAsync(SessionId targetSessionId, ChildProcessStartRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (targetSessionId != session || request.Arguments is not [AssistantLink.Argument, _, _, _])
+            if (targetSessionId != session || request.Arguments is not [AssistantLink.Argument, _, _, _] ||
+                request.ExecutablePath != Path.Combine(AppContext.BaseDirectory, AssistantLink.ExecutableName))
                 throw new InvalidOperationException("验收只能在当前桌面打开助手。");
             Attempts++;
             if (viaAgent && Attempts == 1) throw new ChildProcessLaunchException("AgentTimeout", "模拟首次握手超时。");

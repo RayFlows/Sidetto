@@ -218,7 +218,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>更新只需知道是否可能影响预览，不查询登录身份、不核验也不注销子会话。</summary>
-    private bool UpdateConnectionActive() => _audioReconnect.Active || _remoteControl.Active || (_rdpPrepared &&
+    private bool UpdateConnectionActive() => _remoteControl.Active || (_rdpPrepared &&
         _previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected);
 
     /// <summary>使用非模态的自有更新窗口。关闭窗口或下载完成不会触发安装。</summary>
@@ -324,7 +324,7 @@ internal sealed partial class ParchmentPreviewForm
         _recovery.Cancel();
         CancelRemoteControl();
         var preview = _previewPanel.PreviewControl;
-        await UpdateDisconnect.WaitAsync(_audioReconnect.Cancel,
+        await UpdateDisconnect.WaitAsync(() => preview.DisconnectPending,
             () => _rdpPrepared && preview.GetConnectionState() != RdpPreviewConnectionState.Disconnected,
             preview.DisconnectPreview, _updateLifetime.Token);
         _exitingForUpdate = true;

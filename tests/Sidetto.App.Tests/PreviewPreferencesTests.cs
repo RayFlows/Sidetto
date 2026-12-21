@@ -174,13 +174,38 @@ public sealed class PreviewPreferencesTests
     {
         var initial = new PreviewPreferences(Key);
         Assert.AreEqual(ChildSessionPreviewSettings.Default, initial.Display);
-        Assert.AreEqual(ChildSessionAudioMode.DoNotPlay, initial.Audio);
+        Assert.IsTrue(initial.Muted);
         using var key = Registry.CurrentUser.CreateSubKey(Key);
         key.SetValue("PreviewResolution", invalid);
         key.SetValue("PreviewScaling", 77);
         key.SetValue("PreviewMuted", 0);
         var loaded = new PreviewPreferences(Key);
         Assert.AreEqual(ChildSessionPreviewSettings.Default, loaded.Display);
-        Assert.AreEqual(ChildSessionAudioMode.RedirectToThisComputer, loaded.Audio);
+        Assert.IsFalse(loaded.Muted);
+    }
+
+    /// <summary>从旧版升级时保留原来的静音选择。两个窗口修改各自的开关不会相互覆盖。</summary>
+    [TestMethod]
+    public void SharingAndPlaybackAreIndependent()
+    {
+        var first = new PreviewPreferences(Key);
+        var second = new PreviewPreferences(Key);
+        Assert.IsTrue(first.ShareClipboard);
+        Assert.IsTrue(first.SaveClipboard(false));
+        Assert.IsTrue(second.SaveMuted(false));
+        var restored = new PreviewPreferences(Key);
+        Assert.IsFalse(restored.Muted);
+        Assert.IsFalse(restored.ShareClipboard);
+        Assert.IsTrue(restored.SaveClipboard(true));
+        Assert.IsTrue(new PreviewPreferences(Key).ShareClipboard);
+    }
+
+    /// <summary>异常的共享设置按关闭处理，避免意外开放剪贴板。</summary>
+    [TestMethod]
+    public void InvalidSharingDoesNotAllowClipboard()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(Key);
+        key.SetValue("ShareClipboard", "broken");
+        Assert.IsFalse(new PreviewPreferences(Key).ShareClipboard);
     }
 }

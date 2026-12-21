@@ -27,11 +27,12 @@ try {
         '-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true','-p:DebugType=None',
         '-p:SidettoUpdateRepository=RayFlows/Sidetto','-p:SidettoCnbRepository=fouramstage/Sidetto',
         "-p:SidettoUpdatePublicKey=$public","-p:Version=$version","-p:CustomAfterMicrosoftCommonTargets=$root/tests/RepairFixture/Repair.targets")
-    foreach ($project in 'Sidetto.App','Sidetto.Updater') {
+    foreach ($project in 'Sidetto.App','Sidetto.Assistant','Sidetto.Updater') {
         & dotnet publish "$root/src/$project" @options -o "$run/$project" '-p:SidettoPublishAgentSeparately=true'
         if ($LASTEXITCODE) { throw "编译失败 $project" }
     }
     Copy-Item -LiteralPath "$run/Sidetto.App/Sidetto.exe", "$run/Sidetto.Updater/Sidetto.Updater.exe" -Destination $payload
+    Copy-Item -LiteralPath "$run/Sidetto.Assistant/Sidetto.Assistant.exe" -Destination $payload
     Copy-Item -Path "$run/Sidetto.App/Artwork/Fonts/*" -Destination "$payload/Artwork/Fonts"
     Copy-Item -Path "$run/Sidetto.App/Licenses/*" -Destination "$payload/Licenses"
     & dotnet publish "$root/src/Sidetto.SessionAgent" -c RepairCheck -r win-x64 --self-contained true `
@@ -75,6 +76,7 @@ try {
         $entry = if ($mode -eq 'standalone') { 'Sidetto.Updater.exe' } else { 'Sidetto.exe' }
         $broken = if ($mode -eq 'standalone') { 'Sidetto.exe' } else { 'Sidetto.Updater.exe' }
         [IO.File]::WriteAllText("$dir/$broken", 'test')
+        Remove-Item -LiteralPath "$dir/Sidetto.Assistant.exe"
         Remove-Item -LiteralPath "$dir/Artwork/Fonts/HarmonyOS_Sans_SC_Bold.ttf"
         if ($mode -eq 'standalone') {
             Invoke-RepairWindow $entry 'cancel'

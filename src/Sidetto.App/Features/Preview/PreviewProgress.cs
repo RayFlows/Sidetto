@@ -5,8 +5,6 @@ namespace Sidetto.App;
 
 internal readonly record struct PreviewProgress(string Status, string? ReconnectDetail = null)
 {
-    internal static PreviewProgress SwitchAudio => new(UiText.ChangingAudio, UiText.DisconnectAudio);
-    internal static PreviewProgress ApplyAudio => new(UiText.ReconnectingChild, UiText.ApplyingAudio);
     internal static PreviewProgress RestoreUu => new(UiText.SwitchingUu, UiText.UuBriefDisconnect);
     internal static PreviewProgress RestoreToDesk => new(UiText.WaitingForToDesk, UiText.ReconnectAfterSwitch);
 

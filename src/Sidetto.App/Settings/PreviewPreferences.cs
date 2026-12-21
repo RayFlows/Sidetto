@@ -24,7 +24,8 @@ internal sealed class PreviewPreferences
     internal ChildSessionPreviewSettings Display { get; private set; } = ChildSessionPreviewSettings.Default;
     internal bool CustomResolution { get; private set; }
     internal RemoteDesktopResolution? LastCustomResolution { get; private set; }
-    internal ChildSessionAudioMode Audio { get; private set; } = ChildSessionAudioMode.DoNotPlay;
+    internal bool Muted { get; private set; } = true;
+    internal bool ShareClipboard { get; private set; } = true;
     internal Keys OpenSettingsKey { get; private set; } = SettingsHotkey.Default;
     internal Keys WatchModeKey { get; private set; } = SettingsHotkey.WatchModeDefault;
     internal Keys GameMouseKey { get; private set; } = SettingsHotkey.GameMouseDefault;
@@ -52,7 +53,8 @@ internal sealed class PreviewPreferences
             var scaling = key.GetValue("PreviewScaling") is int mode && Enum.IsDefined((PreviewScalingMode)mode)
                 ? (PreviewScalingMode)mode : Display.ScalingMode;
             Display = new(resolution, scaling, key.GetValue("PreviewKeepAspect") is not 0);
-            if (key.GetValue("PreviewMuted") is 0) Audio = ChildSessionAudioMode.RedirectToThisComputer;
+            Muted = key.GetValue("PreviewMuted") is not 0;
+            ShareClipboard = key.GetValue("ShareClipboard") is null or 1;
             if (key.GetValue("SettingsEntryStyle") is int style && Enum.IsDefined((SettingsEntryStyle)style))
                 EntryStyle = (SettingsEntryStyle)style;
             RestoreShortcuts(key);
@@ -172,12 +174,17 @@ internal sealed class PreviewPreferences
     }
 
     /// <summary>保存已接受的静音选择，供下次创建预览时使用。</summary>
-    internal bool SaveAudio(ChildSessionAudioMode audio)
+    internal bool SaveMuted(bool muted)
     {
-        if (Audio == audio) return true;
-        if (!TryWrite(key => key.SetValue("PreviewMuted", audio == ChildSessionAudioMode.DoNotPlay ? 1 : 0)))
-            return false;
-        Audio = audio;
+        Muted = muted;
+        return TryWrite(key => key.SetValue("PreviewMuted", muted ? 1 : 0));
+    }
+
+    /// <summary>只在写入成功后变更共享选择，便于在保存失败时还原开关。</summary>
+    internal bool SaveClipboard(bool share)
+    {
+        if (!TryWrite(key => key.SetValue("ShareClipboard", share ? 1 : 0))) return false;
+        ShareClipboard = share;
         return true;
     }
 

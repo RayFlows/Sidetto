@@ -14,7 +14,7 @@ internal static class UpdateFileUse
     internal static void EnsureAvailable(string directory)
     {
         const int moreData = 234;
-        string[] files = new[] { "Sidetto.exe", "Sidetto.SessionAgent.exe", "Sidetto.Updater.exe",
+        string[] files = new[] { "Sidetto.exe", "Sidetto.Assistant.exe", "Sidetto.SessionAgent.exe", "Sidetto.Updater.exe",
                 "SideStage.exe", "SideStage.SessionAgent.exe", "SideStage.Updater.exe" }
             .Select(name => Path.Combine(directory, name)).Where(File.Exists).ToArray();
         Check(RmStartSession(out uint session, 0, new StringBuilder(33)));
