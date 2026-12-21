@@ -30,6 +30,82 @@ internal sealed partial class ParchmentPreviewForm
     private SettingsActionRow CreatePreferenceEntry(string title, Action<TableLayoutPanel> populate) =>
         new(title, _bodyFont, (sender, _) => OpenPreferencePage((Button)sender!, populate), disclosure: true);
 
+    /// <summary>选项顺序固定，语言名保留原文，方便在陌生的界面里切换回来。</summary>
+    private PaperComboBox BuildLanguageSelector()
+    {
+        var selector = new PaperComboBox(UiText.Language) { Font = _bodyFont };
+        string[] choices = [DisplayLanguage.SystemDefault, DisplayLanguage.Chinese, DisplayLanguage.English];
+        selector.Items.AddRange([UiText.WindowsLanguage, "简体中文", "English"]);
+        int saved = Array.IndexOf(choices, DisplayLanguage.Read(_settingsKey));
+        selector.SelectedIndex = saved;
+        selector.ConfirmedItemChanged += (_, _) =>
+        {
+            int next = selector.SelectedIndex;
+            if (next < 0 || next == saved) return;
+            if (DisplayLanguage.Save(_settingsKey, choices[next]))
+            {
+                saved = next;
+                if (DisplayLanguage.ChangesInterface(choices[next])) OfferLanguageRestart();
+            }
+            else
+            {
+                selector.SelectedIndex = saved;
+                PaperDialog.Tell(this, UiText.Language, UiText.LanguageSaveError, error: true);
+            }
+        };
+        return selector;
+    }
+
+    /// <summary>选择稍后保留当前窗口。等下拉框处理完本次选择通知，再关闭所属窗口。</summary>
+    private void OfferLanguageRestart()
+    {
+        if (LanguageRestartBusy())
+        {
+            PaperDialog.Tell(this, UiText.Language, UiText.LanguageBusy);
+            return;
+        }
+        bool connected = UpdateConnectionActive();
+        using var prompt = new PaperDialog(Program.DisplayName, UiText.LanguageRestartTitle,
+            connected ? UiText.LanguageRestartConnected : UiText.LanguageNextLaunch);
+        prompt.AddConfirmation(UiText.RestartNow, UiText.Later);
+        if (prompt.ShowDialog(this) == DialogResult.OK && !IsDisposed)
+            BeginInvoke(new Action(async () => await RestartForLanguageAsync(connected)));
+    }
+
+    /// <summary>下载、安装或修改启动项时，保留正在执行的工作。</summary>
+    private bool LanguageRestartBusy() => _preparingUpdate || _repairing || _confirmingClose ||
+        _changingStartupItems || _updateWindow?.HasAcceptedUpdate == true;
+
+    /// <summary>只有主窗口成功关闭才请求重启。弹窗期间新连入的子会话需要先告知用户断开影响。</summary>
+    private async Task RestartForLanguageAsync(bool warnedAboutDisconnect)
+    {
+        if (IsDisposed || Disposing) return;
+        if (LanguageRestartBusy() || (!warnedAboutDisconnect && UpdateConnectionActive()))
+        {
+            OfferLanguageRestart();
+            return;
+        }
+        _preparingUpdate = true;
+        try
+        {
+            Enabled = false;
+            if (_assistant != null) await _assistant.StopAsync();
+            await CloseKeepingChildAsync(restartForLanguage: true);
+            if (!IsDisposed) PaperDialog.Tell(this, UiText.Language, UiText.LanguageBusy);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException || IsDisplayable(ex))
+        {
+            if (!IsDisposed) PaperDialog.Tell(this, UiText.RestartFailed, UiText.LanguageRetry, error: true);
+        }
+        finally
+        {
+            _preparingUpdate = _exitingForUpdate = false;
+            if (!IsDisposed) Enabled = true;
+        }
+    }
+
+    internal bool LanguageRestartRequested { get; private set; }
+
     /// <summary>在原侧栏中打开可滚动的偏好页。保留总览的滚动位置和返回时接收焦点的入口。</summary>
     private void OpenPreferencePage(Button entry, Action<TableLayoutPanel> populate)
     {
@@ -72,7 +148,7 @@ internal sealed partial class ParchmentPreviewForm
         _drawerChild = null;
         _drawerEntry = null;
         _overview!.Visible = true;
-        _drawerTitle!.Text = "高级设置";
+        _drawerTitle!.Text = UiText.Advanced;
         _drawerBack!.Visible = false;
         // 自动滚动会把获得焦点的按钮移到视口边缘，等焦点落定后再还原离开前的距离。
         if (_drawerOpen && _entryWasVisible)
@@ -109,7 +185,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>进入装饰页时创建设置按钮的样式预览。</summary>
     private void AddDecorationSettings(TableLayoutPanel content)
     {
-        content.Controls.Add(SectionHeading("设置按钮样式", compact: true));
+        content.Controls.Add(SectionHeading(UiText.ButtonStyle, compact: true));
         content.Controls.Add(BuildStyleOptions());
     }
 
@@ -133,14 +209,14 @@ internal sealed partial class ParchmentPreviewForm
     private void ChangeEntryStyle(SettingsEntryStyle style)
     {
         if (!_previewPreferences.SaveEntryStyle(style))
-            AppendLog("设置按钮样式已更换，本次修改未能保存。", LogLevel.Warning);
+            AppendLog(UiText.StyleSaveError, LogLevel.Warning);
         PositionSettingsDrawer();
     }
 
     /// <summary>按实测标题宽度在左右画镜像的星和横线，字体过大时优先保留标题。</summary>
     internal static void PaintHeadingStars(object? sender, PaintEventArgs e)
     {
-        if (sender is not Label { Text: "高级设置" or AssistantWindow.Caption } title) return;
+        if (sender is not Label title) return;
         int y = title.Height / 2, r = title.LogicalToDeviceUnits(5);
         int x = (title.Width - TextRenderer.MeasureText(title.Text, title.Font).Width) / 2 - 2 * r;
         if (x < 3 * r) return;
@@ -241,7 +317,7 @@ internal sealed partial class ParchmentPreviewForm
                 if (_gear == null)
                 {
                     _gear = new SettingsGear(_settingsArt, ToggleSettings);
-                    _commandHints.SetToolTip(_gear, "高级设置");
+                    _commandHints.SetToolTip(_gear, UiText.Advanced);
                 }
                 _gear.Place(outside && placement.Travel > 0 ? _wing! : this, frame.Bounds, placement.Style, frame.Angle);
             }

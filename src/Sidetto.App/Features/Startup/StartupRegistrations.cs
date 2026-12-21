@@ -78,13 +78,13 @@ internal sealed partial class StartupRegistrations
         string? original = managed ? BackupCommand(id!, out type, legacy) : raw;
         string command = type == RegistryValueKind.ExpandString ? Environment.ExpandEnvironmentVariables(original ?? "") : original ?? "";
         bool parsed = Dispatcher.TrySplit(command, out string target, out _);
-        string? reason = kind switch { "RunOnce" => "一次性安装或维护", @"Policies\Explorer\Run" => "由系统策略管理", _ => null };
+        string? reason = kind switch { "RunOnce" => UiText.SetupTask, @"Policies\Explorer\Run" => UiText.ManagedByPolicy, _ => null };
         reason ??= TargetReason(target, parsed);
-        if (hive == RegistryHive.LocalMachine) reason ??= "全机共享登记";
+        if (hive == RegistryHive.LocalMachine) reason ??= UiText.SharedEntry;
         // RunOnce 和策略登记不使用普通 Run 的启用标记，同名条目也要分别判断。
         bool? enabled = kind == "Run" ? Approval(hive, view == RegistryView.Registry32 ? "Run32" : "Run", name) : null;
         reason ??= ApprovalReason(enabled);
-        if (managed && original == null) reason = "原始登记备份缺失";
+        if (managed && original == null) reason = UiText.MissingEntryBackup;
         return new(source, name, detail, parsed ? target : null, Hash($"{raw}\0{type}\0{original}"), reason, managed,
             parsed && name.Length > 20 ? ProductName(target) : null, enabled, LegacyGate: legacy);
     }
@@ -104,43 +104,43 @@ internal sealed partial class StartupRegistrations
     private StartupEntry ReadFolder(string source, string path)
     {
         string name = Path.GetFileName(path);
-        var row = new StartupEntry(source, name, "启动文件夹");
+        var row = new StartupEntry(source, name, "StartupFolder");
         try
         {
             var hive = source == "Startup" ? RegistryHive.CurrentUser : RegistryHive.LocalMachine;
             row = row with { WindowsEnabled = Approval(hive, "StartupFolder", name) };
             if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-                return row with { ReadOnlyReason = "仅支持普通快捷方式" };
+                return row with { ReadOnlyReason = UiText.ShortcutOnly };
             var link = ReadLink(path);
             bool legacy = link.Target.Equals(PreviousGate, StringComparison.OrdinalIgnoreCase);
             string? id = (legacy || link.Target.Equals(Gate, StringComparison.OrdinalIgnoreCase)) && Guid.TryParseExact(link.Arguments, "N", out var value)
                 ? value.ToString("N") : null;
             row = row with { LegacyGate = legacy };
             string original = id == null ? path : Stem(id, legacy) + ".lnk";
-            if (!File.Exists(original)) return row with { Blocked = id != null, ReadOnlyReason = "原始快捷方式备份缺失" };
+            if (!File.Exists(original)) return row with { Blocked = id != null, ReadOnlyReason = UiText.MissingShortcutBackup };
             if (id != null) link = ReadLink(original);
             // 登录代理把原始 .lnk 交给 Windows，批处理的参数、起始目录和窗口设置都由快捷方式保留。
             // 这项支持只适用于快捷方式，Run 和计划任务仍要求明确的 EXE 命令。
             bool supported = Dispatcher.LocalPath(link.Target) &&
                 Path.GetExtension(link.Target).ToLowerInvariant() is ".exe" or ".cmd" or ".bat";
-            string? reason = supported ? TargetReason(link.Target, true) : "仅支持指向本机 EXE、CMD 或 BAT 文件的快捷方式";
-            reason ??= source == "CommonStartup" ? "全机共享登记" : ApprovalReason(row.WindowsEnabled);
+            string? reason = supported ? TargetReason(link.Target, true) : UiText.LocalShortcutOnly;
+            reason ??= source == "CommonStartup" ? UiText.SharedEntry : ApprovalReason(row.WindowsEnabled);
             return row with { IconPath = link.Target, Blocked = id != null, ReadOnlyReason = reason,
                 Fingerprint = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or ArgumentException)
-        { return row with { ReadOnlyReason = "无法读取快捷方式" }; }
+        { return row with { ReadOnlyReason = UiText.ShortcutUnreadable, ShortcutReadFailed = true }; }
     }
 
     /// <summary>按目标的实际位置识别 Windows 组件。文件缺失、系统命令及不明确的执行方式均保留原状。</summary>
     internal static string? TargetReason(string target, bool parsed)
     {
-        if (!parsed) return "启动命令由 Windows 管理";
+        if (!parsed) return UiText.WindowsManaged;
         string path = Path.GetFullPath(target);
         if (path.StartsWith(WindowsFolder + "\\", StringComparison.OrdinalIgnoreCase))
             return Path.GetFileName(path).Equals("SecurityHealthSystray.exe", StringComparison.OrdinalIgnoreCase)
-                ? "Windows 安全通知" : "系统或驱动目录";
-        return File.Exists(path) ? null : "目标文件不可用";
+                ? UiText.SecurityNotification : UiText.SystemFolder;
+        return File.Exists(path) ? null : UiText.MissingTarget;
     }
 
     /// <summary>从启动批准列表读取当前系统状态，32 位程序使用 Run32 分组。缺少覆盖值时沿用登记默认开启。</summary>
@@ -164,7 +164,7 @@ internal sealed partial class StartupRegistrations
     /// <summary>没有其他保护原因时，只有 Windows 已启用的登记才允许设置子会话规则。</summary>
     private static string? ApprovalReason(bool? enabled) => enabled switch
     {
-        true => null, false => "登录入口已由 Windows 禁用", null => "无法确认登录入口状态"
+        true => null, false => UiText.DisabledByWindows, null => UiText.UnknownStartupState
     };
 
     /// <summary>在单次变更期间互斥，重新读取真实登记。两个窗口、过期扫描或应用修改都不能覆盖新命令。</summary>
@@ -173,7 +173,7 @@ internal sealed partial class StartupRegistrations
         if (!snapshot.RequiresAdmin)
             return StartupUserAccess.AsUser(() => ChangeRegistration(snapshot, allowed, confirmedTriggerUser));
         if (!SupportsProtectedTasks || snapshot.Source != "Task" || !StartupElevation.IsAdministrator())
-            throw new UnauthorizedAccessException("需要管理员权限修改此个人任务。");
+            throw new UnauthorizedAccessException(UiText.TaskAdminRequired);
         return ChangeRegistration(snapshot, allowed, confirmedTriggerUser);
     }
 
@@ -210,14 +210,14 @@ internal sealed partial class StartupRegistrations
                     key.SetValue(snapshot.Name, original, type);
                     if (key.GetValueKind(snapshot.Name) != type ||
                         key.GetValue(snapshot.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string != original)
-                        throw new IOException("未能核实恢复后的启动命令，已保留备份。");
+                        throw new IOException(UiText.VerifyCommandError);
                     Retire(Stem(id, legacy) + (type == RegistryValueKind.ExpandString ? ".expand" : ".run"));
                 }
                 else
                 {
                     string id = PrepareGate(_gateDirectory);
                     string wrapper = $"\"{Gate}\" {id}";
-                    if (wrapper.Length > 260) throw new IOException("登录入口路径超过 Windows Run 长度限制。");
+                    if (wrapper.Length > 260) throw new IOException(UiText.RunPathLimit);
                     var extension = key.GetValueKind(snapshot.Name) == RegistryValueKind.ExpandString ? ".expand" : ".run";
                     WriteNew(Stem(id) + extension, Encoding.UTF8.GetBytes(raw));
                     Verify(snapshot, Current(), allowed);
@@ -251,7 +251,7 @@ internal sealed partial class StartupRegistrations
                 if (backup != null)
                 {
                     if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(backup)))
-                        throw new IOException("未能核实恢复后的快捷方式，已保留备份。");
+                        throw new IOException(UiText.VerifyShortcutError);
                     Retire(backup);
                 }
                 else if (!ReadFolder("Startup", path).Blocked) throw Stale();
@@ -275,7 +275,7 @@ internal sealed partial class StartupRegistrations
         var mutex = new Mutex(false, @"Global\SideStage.StartupRules." + Hash(directory));
         try
         {
-            if (!mutex.WaitOne(1500)) throw new IOException("其他窗口正在修改启动项。");
+            if (!mutex.WaitOne(1500)) throw new IOException(UiText.StartupBusy);
         }
         catch (AbandonedMutexException) { }
         catch { mutex.Dispose(); throw; }
@@ -362,7 +362,7 @@ internal sealed partial class StartupRegistrations
                 {
                     string gate = Path.Combine(directory, fileName);
                     if (protectedStore && File.Exists(gate) && !StartupElevation.IsAdministrator())
-                        throw new UnauthorizedAccessException("清理受保护的启动代理需要管理员权限。");
+                        throw new UnauthorizedAccessException(UiText.CleanupAdmin);
                     Retire(gate);
                     Retire(Path.Combine(directory, "restore-errors.txt"));
                     if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
@@ -399,9 +399,9 @@ internal sealed partial class StartupRegistrations
                     {
                         var item = read();
                         if (item != null) Visit(item);
-                        if (item?.ReadOnlyReason == "无法读取快捷方式") complete = false;
+                        if (item?.ShortcutReadFailed == true) complete = false;
                     }
-                    catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add($"{name}：{error.Message}"); }
+                    catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add(string.Format(UiText.Detail, name, error.Message)); }
                 }
             }
             finally
@@ -411,7 +411,7 @@ internal sealed partial class StartupRegistrations
                 mutex.ReleaseMutex();
             }
         }
-        catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add($"{directory}：{error.Message}"); }
+        catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add(string.Format(UiText.Detail, directory, error.Message)); }
     }
 
     /// <summary>安装独立的用户态代理。已存在文件必须与内嵌构建逐字节一致。</summary>
@@ -430,7 +430,7 @@ internal sealed partial class StartupRegistrations
             try { WriteNew(temp, bytes); File.Move(temp, gate, overwrite: true); }
             finally { File.Delete(temp); }
         }
-        if (!File.ReadAllBytes(gate).AsSpan().SequenceEqual(bytes)) throw new IOException("启动代理版本或文件内容不匹配。");
+        if (!File.ReadAllBytes(gate).AsSpan().SequenceEqual(bytes)) throw new IOException(UiText.HelperMismatch);
         return Guid.NewGuid().ToString("N");
     }
 
@@ -442,7 +442,7 @@ internal sealed partial class StartupRegistrations
     }
 
     /// <summary>返回统一的竞态提示，由界面刷新当前行。</summary>
-    private static IOException Stale() => new("启动登记已变化或此项只读，请重新查看。");
+    private static IOException Stale() => new(UiText.EntryChanged);
 
     /// <summary>严格识别本代理生成的命令，不接受来自缓存的文件名或任意参数。</summary>
     private string? GateId(string raw, out bool legacy)

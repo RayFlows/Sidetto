@@ -42,7 +42,7 @@ internal class PaperDialog : Form
         {
             var header = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty, ColumnCount = 1 };
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            header.Controls.Add(new Label { Text = $"项目公告   ·   {noticeDate}", ForeColor = PaperFieldSurface.Brass,
+            header.Controls.Add(new Label { Text = string.Format(UiText.NoticeTitle, noticeDate), ForeColor = PaperFieldSurface.Brass,
                 AutoSize = true, Margin = new Padding(0, 0, 0, 6) });
             title.Dock = DockStyle.Top;
             header.Controls.Add(title);
@@ -83,8 +83,8 @@ internal class PaperDialog : Form
     internal static PaperDialog ProjectNotice(string heading, string body, DateTimeOffset published)
     {
         var dialog = new PaperDialog(Program.DisplayName, heading, body, 420,
-            noticeDate: published.ToLocalTime().ToString("yyyy 年 M 月 d 日", System.Globalization.CultureInfo.InvariantCulture));
-        var done = dialog.AddAction("我知道了", DialogResult.OK, accent: true);
+            noticeDate: published.ToLocalTime().ToString(UiText.NoticeDate, System.Globalization.CultureInfo.InvariantCulture));
+        var done = dialog.AddAction(UiText.Acknowledge, DialogResult.OK, accent: true);
         dialog.AcceptButton = done;
         dialog.ActiveControl = done;
         dialog.KeyDown += (_, e) =>
@@ -106,10 +106,10 @@ internal class PaperDialog : Form
     }
 
     /// <summary>为状态变更增加确认与取消按钮。初始回车、Esc 和关闭键均保留原状态。</summary>
-    internal void AddConfirmation(string action, string cancel = "取消")
+    internal void AddConfirmation(string action, string? cancel = null)
     {
         AddAction(action, DialogResult.OK, accent: true);
-        var leave = AddAction(cancel, DialogResult.Cancel);
+        var leave = AddAction(cancel ?? UiText.Cancel, DialogResult.Cancel);
         AcceptButton = CancelButton = leave;
         ActiveControl = leave;
     }
@@ -133,7 +133,7 @@ internal class PaperDialog : Form
     internal static void Tell(IWin32Window? owner, string title, string message, bool error = false)
     {
         using var dialog = new PaperDialog(Program.DisplayName, title, message, error: error);
-        var done = dialog.AddAction("确定", DialogResult.OK, accent: true);
+        var done = dialog.AddAction(UiText.Ok, DialogResult.OK, accent: true);
         dialog.AcceptButton = dialog.CancelButton = done;
         dialog.ActiveControl = done;
         if (owner == null) dialog.StartPosition = FormStartPosition.CenterScreen;

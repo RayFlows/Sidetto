@@ -26,7 +26,7 @@ internal static class Program
     internal static void ApplyIdentity(Form window)
     {
         using Stream stream = typeof(Program).Assembly.GetManifestResourceStream("Sidetto.App.Sidetto.ico")
-            ?? throw new InvalidDataException($"缺少 {DisplayName} 应用图标。");
+            ?? throw new InvalidDataException(string.Format(UiText.IconMissing, DisplayName));
         Icon icon = new(stream);
         window.Icon = icon;
         window.Text = DisplayName;
@@ -39,7 +39,29 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args is [_, var pipe] && pipe.StartsWith("Sidetto.Repair.", StringComparison.Ordinal) &&
+        int result = Run(args, out bool restart);
+        if (!restart) return result;
+        // Run 返回时已释放单实例事件、全局快捷键和启动项代理，新窗口可以正常接手。
+        try
+        {
+            DesktopRestart.Reopen(args is ["--standard"]);
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+        {
+            PaperDialog.Tell(null, UiText.RestartFailed, UiText.LanguageRetry, error: true);
+            return 1;
+        }
+    }
+
+    /// <summary>只有用户确认语言重启并且窗口已正常退出时，才通知入口重新启动。</summary>
+    private static int Run(string[] args, out bool restart)
+    {
+        restart = false;
+        DisplayLanguage.Apply(DisplayLanguage.Read(StartupElevation.SettingsKey, StartupElevation.LegacySettingsKey,
+            registration: DesktopRestart.UninstallKey));
+        if (args is [_, var pipe, ..] && pipe.StartsWith("Sidetto.Repair.", StringComparison.Ordinal) &&
             Path.GetFileName(Environment.ProcessPath) == "Sidetto.Updater.exe")
             return Updater.InstallWorker.Run(args);
         if (args is [AssistantLink.Argument, ..]) return AssistantLink.Run(args);
@@ -49,7 +71,7 @@ internal static class Program
         bool elevated = StartupElevation.IsAdministrator();
         using (var identity = WindowsIdentity.GetCurrent())
         {
-            sid = identity.User?.Value ?? throw new InvalidOperationException("无法识别当前 Windows 用户。");
+            sid = identity.User?.Value ?? throw new InvalidOperationException(UiText.UserUnknown);
             if (args.Length == 0 && !elevated)
             {
                 try
@@ -58,7 +80,7 @@ internal static class Program
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
                 {
-                    startupNotice = $"无法通过桌面重启，将按当前用户的启动设置继续。{ex.Message}";
+                    startupNotice = string.Format(UiText.RestartFallback, ex.Message);
                 }
             }
         }
@@ -78,13 +100,15 @@ internal static class Program
         using var instance = DesktopInstance.TryAcquire(instanceName);
         StartupElevation.ConfirmLaunch(args);
         if (instance == null) return 0;
+        DisplayLanguage.Read(StartupElevation.SettingsKey, StartupElevation.LegacySettingsKey,
+            initialize: true, registration: DesktopRestart.UninstallKey);
         ApplicationConfiguration.Initialize();
         // 助手、维护命令和等待 UAC 的启动器都不会走到这里。
         UserDataMigration.Run(sid, recordNotice);
         var credentials = new WindowsChildSessionCredentialStore();
         try { credentials.MigrateLegacyEntry(); }
         catch (Exception ex) when (ActivityLogStore.IsFileError(ex) || ex is InvalidDataException or ArgumentException)
-        { recordNotice("旧版登录凭据暂时无法迁移，下次启动时会重试。"); }
+        { recordNotice(UiText.CredentialMigration); }
         // 在后台整理旧更新日志，让首屏显示与用户是否启用联网检查都不影响清理。
         _ = Task.Run(new UpdateDownload().RemoveExpiredLogs);
         // 仅管理员窗口参与登录判定。普通窗口保留已保存的规则，代理在没有监听者时沿用原启动命令。
@@ -97,10 +121,10 @@ internal static class Program
         try
         {
             var failures = new StartupRegistrations().MigrateLegacy();
-            if (failures.Count > 0) recordNotice($"部分启动项仍沿用旧版登记，下次启动时会重试（{failures.Count} 项）。");
+            if (failures.Count > 0) recordNotice(string.Format(UiText.StartupMigration, failures.Count));
         }
         catch (Exception ex) when (StartupRuleBatch.Recoverable(ex))
-        { recordNotice("暂时无法迁移旧版启动项，下次启动时会重试。"); }
+        { recordNotice(UiText.StartupMigrationFailed); }
 
         // 两种界面的默认布局不同，分别记住各自的主窗口大小。
         bool classic = args.Contains("--classic");
@@ -108,11 +132,12 @@ internal static class Program
         if (startupNotice != null)
         {
             if (window is ParchmentPreviewForm home) home.AppendLog(startupNotice, LogLevel.Warning);
-            else if (window is ClassicPreviewForm classicHome) classicHome.AppendLog(startupNotice);
+            else if (window is ClassicPreviewForm classicHome) classicHome.AppendLog(startupNotice, LogLevel.Warning);
         }
         WindowSizeMemory.Attach(window, StartupElevation.SettingsKey, classic ? "ClassicWindowSize" : "WindowSize");
         window.Shown += (_, _) => instance.Listen(() => RestoreWindow(window));
         Application.Run(window);
+        restart = window is ParchmentPreviewForm { LanguageRestartRequested: true };
         return 0;
     }
 

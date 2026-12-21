@@ -28,9 +28,9 @@ internal sealed partial class ParchmentPreviewForm
     {
         _shortcuts =
         [
-            new(0, "打开高级设置", () => _previewPreferences.OpenSettingsKey, _previewPreferences.SaveOpenSettingsKey, OpenSettingsFromHotkey),
-            new(1, "切换观看模式", () => _previewPreferences.WatchModeKey, _previewPreferences.SaveWatchModeKey, ToggleWatchFromHotkey),
-            new(2, "切换游戏鼠标", () => _previewPreferences.GameMouseKey, _previewPreferences.SaveGameMouseKey, ToggleMouseFromHotkey)
+            new(0, UiText.OpenAdvanced, () => _previewPreferences.OpenSettingsKey, _previewPreferences.SaveOpenSettingsKey, OpenSettingsFromHotkey),
+            new(1, UiText.ToggleWatch, () => _previewPreferences.WatchModeKey, _previewPreferences.SaveWatchModeKey, ToggleWatchFromHotkey),
+            new(2, UiText.ToggleGameMouse, () => _previewPreferences.GameMouseKey, _previewPreferences.SaveGameMouseKey, ToggleMouseFromHotkey)
         ];
     }
 
@@ -45,7 +45,7 @@ internal sealed partial class ParchmentPreviewForm
                 item.Row!.Focus();
                 _recording = item;
                 RefreshHotkeyCaption();
-            }) { AccessibleName = item.Name + "的快捷键" };
+            }) { AccessibleName = item.Name + UiText.ShortcutSuffix };
             item.Row.LostFocus += (_, _) => EndHotkeyRecording();
             group.AddRow(item.Row);
         }
@@ -67,7 +67,7 @@ internal sealed partial class ParchmentPreviewForm
         foreach (var item in _shortcuts)
         {
             item.Unavailable = !item.Registration.TryBind(Handle, item.Read());
-            if (item.Unavailable) AppendLog($"「{item.Name}」的快捷键不可用，请在「全局快捷键设置」中更换组合。", LogLevel.Warning);
+            if (item.Unavailable) AppendLog(string.Format(UiText.ChangeShortcut, item.Name), LogLevel.Warning);
         }
         RefreshHotkeyCaption();
     }
@@ -79,12 +79,13 @@ internal sealed partial class ParchmentPreviewForm
         {
             if (item.Row == null) continue;
             bool recording = _recording == item;
-            string? error = recording ? warning : item.Unavailable ? "本机组合已被占用"
+            string? error = recording ? warning : item.Unavailable ? UiText.ShortcutTaken
                 : item.Active != Keys.None && !_childShortcut.Registered.Contains(item.Active) && _childShortcut.Error != null
-                    ? "子会话中不可用" : null;
+                    ? UiText.ChildShortcutUnavailable : null;
             var chord = SettingsHotkey.Describe(item.Read());
-            string value = error ?? (recording ? "请按下新快捷键" : chord);
-            string hint = error == null ? "点击更改快捷键。按 Esc 取消，按 Delete 清除。" : $"{chord}，{error}。";
+            string value = error ?? (recording ? UiText.PressShortcut : chord);
+            string? detail = recording ? warning : item.Unavailable ? UiText.ShortcutTakenHint : _childShortcut.Error;
+            string hint = error == null ? UiText.ShortcutTip : string.Format(UiText.Detail, chord, detail ?? error);
             item.Row.SetEditableValue(value, error != null ? StatusErr : PaperFieldSurface.EditableInk, hint);
             _commandHints.SetToolTip(item.Row, hint);
         }
@@ -122,22 +123,22 @@ internal sealed partial class ParchmentPreviewForm
         Keys next = keyData == Keys.Delete ? Keys.None : keyData;
         if (next != Keys.None && !SettingsHotkey.IsAllowed(next))
         {
-            RefreshHotkeyCaption("请用 Ctrl/Alt 组合或 F1–F11");
+            RefreshHotkeyCaption(UiText.ShortcutFormat);
             return true;
         }
         if (next != Keys.None && _shortcuts.Any(other => other != item && other.Read() == next))
         {
-            RefreshHotkeyCaption("已用于其他操作");
+            RefreshHotkeyCaption(UiText.DuplicateShortcut);
             return true;
         }
         if (!item.Registration.TryBind(Handle, next))
         {
-            RefreshHotkeyCaption("组合不可用，请换一组");
+            RefreshHotkeyCaption(UiText.InvalidShortcut);
             return true;
         }
         item.Unavailable = false;
         if (!item.Save(next))
-            AppendLog("新的快捷键已生效，本次修改未能保存。", LogLevel.Warning);
+            AppendLog(UiText.ShortcutSaveError, LogLevel.Warning);
         EndHotkeyRecording();
         if (_keepPreviewRunning) SyncPreviewInput();
         return true;
@@ -149,7 +150,7 @@ internal sealed partial class ParchmentPreviewForm
         if (item == null || !Enabled || Disposing || IsDisposed || _confirmingClose || _modeDialogOpen) return;
         if (_recording == null) item.Run();
         else if (_recording == item) EndHotkeyRecording();
-        else RefreshHotkeyCaption("已用于其他操作");
+        else RefreshHotkeyCaption(UiText.DuplicateShortcut);
     }
 
     /// <summary>从普通最小化或已连接的后台预览唤回原窗口。模态确认期间不抢占对话框。</summary>

@@ -135,38 +135,38 @@ public sealed class WindowsChildSessionProcessLauncher : IChildSessionProcessLau
         if (childSession is null)
         {
             throw new InvalidOperationException(
-                $"拒绝启动进程：当前父会话 {parentSession.Id} 没有已建立的子会话。");
+                string.Format(UiText.ParentWithoutChild, parentSession.Id));
         }
 
         if (childSession.Id == parentSession.Id)
         {
             throw new InvalidOperationException(
-                $"拒绝启动进程：Windows 报告的子会话 {childSession.Id} 与父会话相同。");
+                string.Format(UiText.ParentEqualsChild, childSession.Id));
         }
 
         if (childSession.Id != targetSessionId)
         {
             throw new InvalidOperationException(
-                $"拒绝启动进程：请求会话 {targetSessionId} 不是当前活动子会话 {childSession.Id}。");
+                string.Format(UiText.LaunchWrongChild, targetSessionId, childSession.Id));
         }
 
         if (!childSession.IsChildSession)
         {
             throw new InvalidOperationException(
-                $"拒绝启动进程：会话 {targetSessionId} 未通过子会话查询路径确认。");
+                string.Format(UiText.LaunchUnverified, targetSessionId));
         }
 
         if (childSession.ConnectionState != SessionConnectionState.Active)
         {
             throw new InvalidOperationException(
-                $"拒绝启动进程：子会话 {targetSessionId} 当前状态为 {childSession.ConnectionState}，不是活动状态。");
+                string.Format(UiText.LaunchInactive, targetSessionId, childSession.ConnectionState));
         }
 
         if (!childSession.IsDesktopReady)
         {
             throw new InvalidOperationException(childSession.IsLocked == true
-                ? $"子会话 {targetSessionId} 已锁定，请在子会话预览中完成 Windows 解锁。"
-                : $"无法确认子会话 {targetSessionId} 已解锁。");
+                ? string.Format(UiText.LaunchLocked, targetSessionId)
+                : string.Format(UiText.LaunchLockUnknown, targetSessionId));
         }
     }
 
@@ -188,7 +188,7 @@ public sealed class WindowsChildSessionProcessLauncher : IChildSessionProcessLau
         {
             throw new ChildProcessLaunchException(
                 "VerifyStartedProcess",
-                "Windows 启动后端返回了空进程对象。");
+                UiText.EmptyProcess);
         }
 
         int actualSessionId;
@@ -200,7 +200,7 @@ public sealed class WindowsChildSessionProcessLauncher : IChildSessionProcessLau
         {
             throw new ChildProcessLaunchException(
                 "VerifyStartedProcess",
-                $"无法读取目标进程 {process.Id} 的真实 Windows 会话编号。",
+                string.Format(UiText.ActualSessionError, process.Id),
                 ex is Win32Exception win32Exception ? win32Exception.NativeErrorCode : null,
                 ex);
         }
@@ -209,7 +209,7 @@ public sealed class WindowsChildSessionProcessLauncher : IChildSessionProcessLau
         {
             throw new ChildProcessLaunchException(
                 "VerifyStartedProcess",
-                $"目标进程 {process.Id} 的会话编号为 {actualSessionId}，预期为 {targetSessionId}；已拒绝继续管理该进程。");
+                string.Format(UiText.WrongSessionStopped, process.Id, actualSessionId, targetSessionId));
         }
 
         string? actualPath = WindowsProcessNativeMethods.TryGetImagePath(process.Id);
@@ -221,7 +221,7 @@ public sealed class WindowsChildSessionProcessLauncher : IChildSessionProcessLau
         {
             throw new ChildProcessLaunchException(
                 "VerifyStartedProcess",
-                $"目标进程 {process.Id} 的可执行文件路径无法确认为请求路径。");
+                string.Format(UiText.ExecutablePathError, process.Id));
         }
     }
 

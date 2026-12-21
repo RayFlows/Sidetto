@@ -46,12 +46,12 @@ internal static class StartupElevation
                 value = previous?.GetValue(Preference);
             }
             if (value is null or 1) return true;
-            if (value is not 0) report?.Invoke("启动权限设置值无效，本次以普通权限运行。");
+            if (value is not 0) report?.Invoke(UiText.BadElevationPreference);
             return false;
         }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            report?.Invoke($"无法读取启动权限设置，本次以普通权限运行。{ex.Message}");
+            report?.Invoke(string.Format(UiText.ElevationReadError, ex.Message));
             return false;
         }
     }
@@ -129,20 +129,20 @@ internal static class StartupElevation
         catch (Win32Exception ex)
         {
             report(ex.NativeErrorCode == 1223
-                ? "已取消 Windows 管理员授权，本次以普通权限运行。"
-                : $"Windows 未能启动管理员窗口（错误 {ex.NativeErrorCode}）：{ex.Message}。本次以普通权限运行。");
+                ? UiText.ElevationCanceled
+                : string.Format(UiText.ElevationStartError, ex.NativeErrorCode, ex.Message));
             return DifferentAccountExitCode;
         }
         if (child is null)
         {
-            report("Windows 没有返回管理员窗口进程，本次以普通权限运行。");
+            report(UiText.ElevationMissing);
             return DifferentAccountExitCode;
         }
         using (child)
         {
             int result = WaitForAcceptance(child, ready);
             if (result == DifferentAccountExitCode)
-                report("授权窗口未取得当前用户的管理员权限，本次以普通权限运行。");
+                report(UiText.ElevationWrongUser);
             return result;
         }
     }

@@ -38,12 +38,12 @@ internal sealed class UuRemoteProvider : IRemoteControlProvider
         Task.Run(() =>
         {
             if (!StartupElevation.IsAdministrator() || stream.Session != target.Child || target.Child == target.Parent)
-                throw new InvalidOperationException("无法确认 UU 串流目标或管理员权限。");
+                throw new InvalidOperationException(UiText.UuTarget);
             using var process = OpenProcess(QueryLimited | Terminate, false, stream.ProcessId);
             if (process.IsInvalid || !GetProcessTimes(process, out long created, out _, out _, out _))
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             if (created != stream.Created || ReadStream(token, refresh: true) != stream)
-                throw new InvalidOperationException("UU 串流实例已变化，本次保留现有串流。");
+                throw new InvalidOperationException(UiText.UuChanged);
 
             // 窗口等待期间，其他 RDP 客户端可能已经接回了这个桌面。
             var sessions = new WindowsSessionInspector();
@@ -52,7 +52,7 @@ internal sealed class UuRemoteProvider : IRemoteControlProvider
             if (parent.Id != target.Parent || !parent.IsDesktopReady || parent.StateQueryError.HasValue ||
                 child is not { IsChildSession: true, StateQueryError: null, ConnectionState: SessionConnectionState.Disconnected }
                 || child.Id != target.Child)
-                throw new InvalidOperationException("子会话已变化或重新连接，已取消本次串流恢复。");
+                throw new InvalidOperationException(UiText.UuSessionChanged);
             token.ThrowIfCancellationRequested();
             if (!TerminateProcess(process, 1)) throw new Win32Exception(Marshal.GetLastPInvokeError());
         }, token);
@@ -64,7 +64,7 @@ internal sealed class UuRemoteProvider : IRemoteControlProvider
         try
         {
             if (servers.Length == 0) return null;
-            if (servers.Length != 1) throw new InvalidOperationException("检测到多个 UU 串流进程，暂时保留现状。");
+            if (servers.Length != 1) throw new InvalidOperationException(UiText.UuMultiple);
             var server = servers[0];
             using var handle = OpenProcess(QueryLimited, false, server.Id);
             if (handle.IsInvalid || !GetProcessTimes(handle, out long created, out _, out _, out _))
@@ -85,7 +85,7 @@ internal sealed class UuRemoteProvider : IRemoteControlProvider
             token.ThrowIfCancellationRequested();
             if (started > created || !ProcessIdToSessionId(serviceId, out uint serviceSession) || serviceSession != 0 ||
                 (uint)stream["ParentProcessId"] != serviceId || !MatchesInstallation(ImagePath(host), ImagePath(handle)))
-                throw new InvalidOperationException("无法确认 UU 服务和串流进程的归属，本次保留现有串流。");
+                throw new InvalidOperationException(UiText.UuOwner);
             token.ThrowIfCancellationRequested();
             var result = new RemoteStream(serviceId, server.Id, created, new SessionId((uint)stream["SessionId"]));
             if (!refresh) _verified = result;

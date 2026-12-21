@@ -51,7 +51,7 @@ internal sealed class StartupSessionBroker : IDisposable
     private static NamedPipeServerStream CreateDecisionPipe(string name)
     {
         using var identity = WindowsIdentity.GetCurrent();
-        var user = identity.User ?? throw new InvalidOperationException("无法确认启动项所属账户。");
+        var user = identity.User ?? throw new InvalidOperationException(UiText.StartupOwner);
         var security = new PipeSecurity();
         // 提权令牌的默认所有者可能是管理员组。显式指定账户，并拒绝网络登录访问本机判定。
         security.SetSecurityDescriptorSddlForm($"D:P(D;;GA;;;NU)(A;;GA;;;{user.Value})");

@@ -25,10 +25,10 @@ internal sealed class ReleaseSourceOption : RadioButton
         Source = source;
         _hintFont = hintFont;
         _brand = source.Domestic ? "CNB" : "GitHub";
-        Text = AccessibleName = source.Domestic ? "CNB（国内推荐）" : _brand;
+        Text = AccessibleName = source.Domestic ? UiText.CnbSource : _brand;
         string resource = $"Sidetto.App.UpdateSources.{(source.Domestic ? "Cnb" : "GitHub")}.svg";
         using var stream = typeof(ReleaseSourceOption).Assembly.GetManifestResourceStream(resource)
-            ?? throw new InvalidDataException($"缺少下载源图标：{_brand}");
+            ?? throw new InvalidDataException(string.Format(UiText.SourceIconMissing, _brand));
         _symbol = SvgDocument.Open<SvgDocument>(stream);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
@@ -46,7 +46,7 @@ internal sealed class ReleaseSourceOption : RadioButton
     {
         int label = TextRenderer.MeasureText(_brand, Font, Size.Empty, Type).Width;
         int hint = Source?.Domestic == true
-            ? LogicalToDeviceUnits(8) + TextRenderer.MeasureText("国内推荐", _hintFont, Size.Empty, Type).Width : 0;
+            ? LogicalToDeviceUnits(8) + TextRenderer.MeasureText(UiText.ChinaPreferred, _hintFont, Size.Empty, Type).Width : 0;
         return new(LogicalToDeviceUnits(12 + 21 + 8 + 10 + 18 + 12) + label + hint, DrawerMetrics.RowHeight(this, 39, 12));
     }
 
@@ -86,7 +86,7 @@ internal sealed class ReleaseSourceOption : RadioButton
         {
             int hintX = x + nameWidth + LogicalToDeviceUnits(8);
             var hintBounds = Rectangle.FromLTRB(hintX, 0, Width - LogicalToDeviceUnits(40), Height);
-            TextRenderer.DrawText(g, "国内推荐", _hintFont, hintBounds, !Enabled ? SystemColors.GrayText :
+            TextRenderer.DrawText(g, UiText.ChinaPreferred, _hintFont, hintBounds, !Enabled ? SystemColors.GrayText :
                 high ? ink : PaperFieldSurface.Brass, Type);
         }
         if (Checked)

@@ -15,6 +15,7 @@ param(
     [ValidateRange(1,90)][int] $Days = 30,
     [switch] $Empty,
     [string] $Title, [string] $Body, [string] $MinVersion, [string] $MaxVersion,
+    [string] $EnglishTitle, [string] $EnglishBody,
     [string[]] $Version,
     [hashtable[]] $Rules,
     [ValidatePattern('\A(?-i:RayFlows)/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')][string] $Github = 'RayFlows/Sidetto',
@@ -57,6 +58,7 @@ function Get-VerifiedRelease([string] $Value, [switch] $Mapped) {
     if (!$notes -or $notes.Length -gt 16000 -or $notes -match '[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]') {
         throw '请检查发行说明的长度和控制字符。'
     }
+    & "$PSScriptRoot/Test-ReleaseNotes.ps1" -Version $Value -Notes $notes
     $scratch = [IO.Directory]::CreateTempSubdirectory('Sidetto-Verify-')
     $sample = Join-Path $scratch.FullName 'asset'
     try {
@@ -130,6 +132,16 @@ try {
     if (!$key -or $key.KeySize -lt 2048) { throw '签名需要至少 2048 位的 RSA 证书。' }
     if ($Rules -and $Kind -ne 'compatibility') { throw '只有兼容清单可以指定规则。' }
     $items = @()
+    # 保持 v1 字段和签名格式。旧版可读全文，新版按语言取其中一段。
+    if ($PSBoundParameters.ContainsKey('EnglishTitle') -or $PSBoundParameters.ContainsKey('EnglishBody')) {
+        if ($Kind -ne 'notices' -or $Empty -or [string]::IsNullOrWhiteSpace($Body) -or
+            [string]::IsNullOrWhiteSpace($EnglishTitle) -or [string]::IsNullOrWhiteSpace($EnglishBody) -or
+            $EnglishTitle.Length -gt 36 -or $EnglishTitle -match '\p{Cc}' -or
+            ($Body + $EnglishBody) -match '\r?\n\r?\nEnglish\r?\n\r?\n') {
+            throw '双语公告需要中文正文、英文标题（最多 36 字）和英文正文。'
+        }
+        $Body = $Body.TrimEnd() + "`n`nEnglish`n`n" + $EnglishTitle.Trim() + "`n" + $EnglishBody.Trim()
+    }
     if ($Empty) {
         if ($Title -or $Body -or $Version -or $MinVersion -or $MaxVersion -or $Rules) { throw '空清单不能携带公告、版本或兼容规则。' }
     } elseif ($Kind -eq 'compatibility') {

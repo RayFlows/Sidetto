@@ -23,7 +23,7 @@ internal sealed class SettingsWing : Form
     {
         _paperColor = paperColor;
         _handleKeys = handleKeys;
-        Text = "高级设置";
+        Text = UiText.Advanced;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;

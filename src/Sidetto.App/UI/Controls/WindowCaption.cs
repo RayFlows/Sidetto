@@ -72,7 +72,7 @@ internal sealed class WindowCaption : IDisposable
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
         if (watchSymbols != null)
         {
-            const string label = "观看模式";
+            string label = UiText.WatchMode;
             const TextFormatFlags symbol = flags | TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter;
             // 先按原文测量。用零宽度和省略号测量时，GDI 返回的是已经截断的文字宽度。
             int labelWidth = TextRenderer.MeasureText(graphics, label, font, Size.Empty, flags).Width;

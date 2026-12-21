@@ -17,7 +17,7 @@ internal static class PreviewClose
         if (!before.Active) return before.Target is not { } background || askKeep(background);
         if (!ask(before.Target)) return false;
         if (before.Target is not { } id) return true;
-        if (read() != before) throw new InvalidOperationException("连接状态或目标子会话已经变化，请重新关闭窗口并确认。");
+        if (read() != before) throw new InvalidOperationException(UiText.CloseStateChanged);
         logoff(id);
         return true;
     }

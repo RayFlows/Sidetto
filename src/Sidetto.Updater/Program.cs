@@ -11,14 +11,18 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args is not ([] or ["--repair"])) return InstallWorker.Run(args);
+        // 安装后用户可能先打开修复工具。在保存下载来源之前记住安装语言，避免被当作旧版配置。
+        bool interactive = args is [] or ["--repair"];
+        DisplayLanguage.Apply(DisplayLanguage.Read(StartupElevation.SettingsKey, StartupElevation.LegacySettingsKey,
+            initialize: interactive, registration: DesktopRestart.UninstallKey));
+        if (!interactive) return InstallWorker.Run(args);
         ApplicationConfiguration.Initialize();
         using var window = new RepairWindow(ReleaseUpdateFeed.FromBuild(), new UpdatePreferences(StartupElevation.SettingsKey));
         if (window.ShowDialog() != DialogResult.OK || window.Handoff == null) return 0;
         try { window.Handoff.Commit(); return 0; }
         catch (IOException)
         {
-            MessageBox.Show("修复未能开始，请重新打开修复工具。", "Sidetto 修复工具", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(UiText.StartRepairError, UiText.RepairTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

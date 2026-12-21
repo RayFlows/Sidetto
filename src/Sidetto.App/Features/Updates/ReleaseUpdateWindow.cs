@@ -18,11 +18,11 @@ internal sealed class ReleaseUpdateWindow : Form
     private readonly FlowLayoutPanel _sources = new() { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true,
         Margin = new Padding(2, 4, 2, 0) };
     private readonly ReleaseProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 8, Visible = false,
-        AccessibleName = "更新下载进度" };
+        AccessibleName = UiText.UpdateProgress };
     private readonly Label _status = new() { AutoSize = true, Dock = DockStyle.Fill, UseMnemonic = false };
-    private readonly PaperCommandButton _primary = PaperCommandButton.DialogAction("下载更新", true),
-        _later = PaperCommandButton.DialogAction("稍后"), _skip = PaperCommandButton.DialogAction("跳过此版本"),
-        _cancel = PaperCommandButton.DialogAction("取消下载");
+    private readonly PaperCommandButton _primary = PaperCommandButton.DialogAction(UiText.DownloadUpdate, true),
+        _later = PaperCommandButton.DialogAction(UiText.Later), _skip = PaperCommandButton.DialogAction(UiText.SkipVersion),
+        _cancel = PaperCommandButton.DialogAction(UiText.CancelDownload);
     private readonly Font _body = TheatreTypography.Create(10), _heading = TheatreTypography.Create(16, FontStyle.Bold);
     private readonly Font _section = TheatreTypography.Create(11, FontStyle.Bold), _hint = TheatreTypography.Create(9);
     private CancellationTokenSource? _transfer;
@@ -40,7 +40,7 @@ internal sealed class ReleaseUpdateWindow : Form
     {
         (_offer, _download, _install, _lifetime, _readyToInstall) = (offer, download, install, lifetime, readyToInstall);
         Program.ApplyIdentity(this);
-        Text = $"{Program.DisplayName} 更新";
+        Text = string.Format(UiText.UpdateTitle, Program.DisplayName);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -56,12 +56,12 @@ internal sealed class ReleaseUpdateWindow : Form
         // 只有正文框占用剩余高度；两个小标题与下载操作都留在滚动区域之外。
         for (int i = 0; i < grid.RowCount; i++)
             grid.RowStyles.Add(i == 3 ? new(SizeType.Percent, 100) : new(SizeType.AutoSize));
-        string title = $"发现 {Program.DisplayName} 新版本";
+        string title = string.Format(UiText.UpdateAvailable, Program.DisplayName);
         grid.Controls.Add(Caption(title, _heading), 0, 0);
-        grid.Controls.Add(Caption($"当前 {current.Text}   →   {offer.Version.Text}", _body), 0, 1);
-        grid.Controls.Add(Caption("更新内容", _section, 12), 0, 2);
+        grid.Controls.Add(Caption(string.Format(UiText.CurrentVersion, current.Text, offer.Version.Text), _body), 0, 1);
+        grid.Controls.Add(Caption(UiText.ReleaseNotes, _section, 12), 0, 2);
         grid.Controls.Add(new ReleaseNotesFrame(offer.Notes) { Margin = new Padding(2, 4, 2, 0) }, 0, 3);
-        grid.Controls.Add(Caption("下载来源", _section, 12), 0, 4);
+        grid.Controls.Add(Caption(UiText.DownloadSource, _section, 12), 0, 4);
         // 只有一个可用源时本次直接选用。初始化完成后再订阅事件，避免将临时选择写回偏好。
         var selected = offer.Sources.FirstOrDefault(source => source.Domestic == preferDomestic) ?? offer.Sources.First();
         foreach (var source in offer.Sources)
@@ -132,7 +132,7 @@ internal sealed class ReleaseUpdateWindow : Form
                 if (IsDisposed || _transfer != transfer || round != attempt) return;
                 _progress.Style = value < 0 ? ProgressBarStyle.Marquee : ProgressBarStyle.Continuous;
                 if (value >= 0) _progress.Value = value;
-                _status.Text = value < 0 ? "正在下载安装包…" : $"正在下载安装包：{value}%";
+                _status.Text = value < 0 ? UiText.DownloadingInstaller : string.Format(UiText.InstallerPercent, value);
             });
             try
             {
@@ -145,8 +145,8 @@ internal sealed class ReleaseUpdateWindow : Form
                 selected.Checked = true;
                 _progress.Value = 0;
                 _progress.Style = ProgressBarStyle.Marquee;
-                _status.Text = selected == current ? "网络连接中断，正在重试…" :
-                    $"下载中断，已切换至 {(selected.Source.Domestic ? "CNB" : "GitHub")}。";
+                _status.Text = selected == current ? UiText.NetworkRetry :
+                    string.Format(UiText.SourceSwitched, (selected.Source.Domestic ? "CNB" : "GitHub"));
                 if (selected == current) await Task.Delay(1000, transfer.Token);
             }
         }
@@ -162,25 +162,25 @@ internal sealed class ReleaseUpdateWindow : Form
             {
                 _installing = true;
                 _later.Enabled = _primary.Enabled = false;
-                _status.Text = $"正在准备安装，完成后将打开 {Program.DisplayName}…";
+                _status.Text = string.Format(UiText.PreparingInstall, Program.DisplayName);
                 await _install(_verified);
-                if (!IsDisposed && !_lifetime.IsCancellationRequested) _status.Text = "尚未安装，可稍后继续。";
+                if (!IsDisposed && !_lifetime.IsCancellationRequested) _status.Text = UiText.InstallLater;
                 return;
             }
             var transfer = _transfer = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
             _primary.Enabled = _sources.Enabled = false;
-            _primary.Text = "下载中";
+            _primary.Text = UiText.Downloading;
             _cancel.Visible = _progress.Visible = true;
             _progress.Value = 0;
             _skip.Visible = false;
             _progress.Style = ProgressBarStyle.Marquee;
-            _status.Text = "正在校验更新包信息…";
-            _later.Text = "后台下载";
+            _status.Text = UiText.VerifyingUpdate;
+            _later.Text = UiText.BackgroundDownload;
             var verified = await DownloadAsync(transfer);
             transfer.Token.ThrowIfCancellationRequested();
             _verified = verified;
-            _status.Text = $"下载完成，安装包已校验。安装后将打开 {Program.DisplayName}。";
-            _primary.Text = "安装并重启";
+            _status.Text = string.Format(UiText.UpdateReady, Program.DisplayName);
+            _primary.Text = UiText.InstallRestart;
             _readyToInstall?.Invoke();
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException or HttpRequestException or
@@ -190,12 +190,12 @@ internal sealed class ReleaseUpdateWindow : Form
             if (_lifetime.IsCancellationRequested || IsDisposed) return;
             _status.Text = ex switch
             {
-                OperationCanceledException when _transfer?.IsCancellationRequested == true => "已取消下载。",
-                OperationCanceledException => "操作已超时，请稍后重试。",
-                HttpRequestException or HttpIOException => "下载未完成，请检查网络连接后重试。",
-                _ => $"未完成：{ex.Message}"
+                OperationCanceledException when _transfer?.IsCancellationRequested == true => UiText.DownloadCanceled,
+                OperationCanceledException => UiText.Timeout,
+                HttpRequestException or HttpIOException => UiText.DownloadFailed,
+                _ => string.Format(UiText.Incomplete, ex.Message)
             };
-            if (_verified == null) _primary.Text = "重新下载";
+            if (_verified == null) _primary.Text = UiText.RetryDownload;
         }
         finally
         {
@@ -205,7 +205,7 @@ internal sealed class ReleaseUpdateWindow : Form
             if (!IsDisposed && !_lifetime.IsCancellationRequested)
             {
                 _primary.Enabled = _later.Enabled = true;
-                _later.Text = "稍后";
+                _later.Text = UiText.Later;
                 _skip.Visible = _verified == null;
                 if (!_sources.IsDisposed) _sources.Enabled = _verified == null;
                 _cancel.Visible = _progress.Visible = false;

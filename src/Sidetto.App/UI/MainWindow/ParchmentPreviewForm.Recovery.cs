@@ -13,8 +13,8 @@ namespace Sidetto.App;
 internal sealed partial class ParchmentPreviewForm
 {
     private const string RecoveryIssueUrl = "https://github.com/RayFlows/Sidetto/issues/5";
-    private const string RecoveryFooter = "如果您不知道这是在干什么，请保持开启按钮。";
-    private const string RecoveryNote = $"从其他设备通过 Windows 远程桌面登录本机后，断开这条连接可能导致子会话无法接收键鼠输入。此时，{Program.DisplayName} 会尝试将主桌面接回空闲的本机控制台，再检查子会话输入。主动锁屏会保留锁定状态。此功能需要管理员权限。";
+    private static string RecoveryFooter => UiText.LeaveOn;
+    private static string RecoveryNote => string.Format(UiText.RdpRecoveryHelp, Program.DisplayName);
     private readonly bool _watchSessionChanges;
     private readonly ParentRecovery _recovery;
     private SettingsSwitch? _recoverParent;
@@ -29,15 +29,15 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>说明这里的断开指从另一台设备登录本机的 Windows 远程桌面连接。</summary>
     private void AddRecoverySettings(TableLayoutPanel options)
     {
-        _recoveryWarning = AddRemoteHeading(options, "Windows 远程桌面（RDP）", RemoteAppIcon.WindowsDesktop(_drawerArrowFont),
-            "主桌面恢复权限提示", new PaperInfoButton(_drawerArrowFont, _labelFont, "会话恢复说明", RecoveryNote,
-                "查看 Issue #5", OpenRecoveryIssue, RecoveryFooter));
+        _recoveryWarning = AddRemoteHeading(options, UiText.WindowsRdp, RemoteAppIcon.WindowsDesktop(_drawerArrowFont),
+            UiText.RecoveryPermission, new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.AboutRecovery, RecoveryNote,
+                UiText.ViewIssue, OpenRecoveryIssue, RecoveryFooter));
         var list = new SettingsList();
-        _recoverParent = new SettingsSwitch("远程断开后接回主桌面", _bodyFont) { Enabled = false };
+        _recoverParent = new SettingsSwitch(UiText.RestoreAfterDisconnect, _bodyFont) { Enabled = false };
         list.AddRow(_recoverParent);
         options.Controls.Add(list);
         options.Controls.Add(SettingsCaption.Footnote(
-            "从其他设备断开远程桌面后，尝试恢复子会话的键鼠输入。本机屏幕可能直接显示您的主桌面。", _labelFont));
+            UiText.RestoreInputHint, _labelFont));
         ApplyRecoveryPrivilege(_administrator == true);
     }
 
@@ -58,7 +58,7 @@ internal sealed partial class ParchmentPreviewForm
     private void OpenRecoveryIssue()
     {
         try { using var browser = Process.Start(new ProcessStartInfo(RecoveryIssueUrl) { UseShellExecute = true }); }
-        catch (Exception ex) when (IsDisplayable(ex)) { AppendLog($"无法打开 Issue #5：{ex.Message}", LogLevel.Warning); }
+        catch (Exception ex) when (IsDisplayable(ex)) { AppendLog(string.Format(UiText.OpenIssueError, ex.Message), LogLevel.Warning); }
     }
 
     /// <summary>关闭立即取消本次等待，重新开启仅对以后的远程断开生效。</summary>
@@ -70,7 +70,7 @@ internal sealed partial class ParchmentPreviewForm
         try { RecoveryPreferences.Write(_settingsKey, _recoveryRequested); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            AppendLog("会话恢复开关在本次运行中已生效，但未能保存。", LogLevel.Warning);
+            AppendLog(UiText.SaveRecoveryError, LogLevel.Warning);
         }
     }
 
@@ -84,7 +84,7 @@ internal sealed partial class ParchmentPreviewForm
         if (!_registeredForSessions)
         {
             int error = Marshal.GetLastPInvokeError();
-            BeginInvoke(() => AppendLog($"无法监听远程断开，会话恢复不可用（Windows {error}）。", LogLevel.Warning));
+            BeginInvoke(() => AppendLog(string.Format(UiText.ListenError, error), LogLevel.Warning));
         }
     }
 

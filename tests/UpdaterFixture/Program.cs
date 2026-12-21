@@ -4,6 +4,7 @@
  */
 using System.Security.Principal;
 using System.Diagnostics;
+using Sidetto;
 using Sidetto.App;
 
 namespace Sidetto.App
@@ -19,6 +20,9 @@ internal static class Program
     {
         string dir = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(dir, "fixture-only.txt"))) return 2;
+        string? id = Directory.GetParent(Path.TrimEndingDirectorySeparator(dir))?.Name;
+        if (!Guid.TryParseExact(id, "D", out _)) return 2;
+        DisplayLanguage.Apply(DisplayLanguage.Read($@"Software\Sidetto.Tests\{id}"));
         // 隔离宿主不登记任何启动项；卸载器的恢复请求可以直接确认完成。
         if (args is ["--restore-startup-items", "--silent"]) return 0;
         if (args is ["--hold-installation"])
@@ -35,6 +39,9 @@ internal static class Program
         }
         if (args is not [var action, var path, var hash]) return 2;
         if (action == "busy") return await CheckBusyAsync(dir, new(path, hash));
+        string next = Path.Combine(dir, "..", "next-language.txt");
+        if (action == "install" && File.Exists(next) &&
+            !DisplayLanguage.Save($@"Software\Sidetto.Tests\{id}", File.ReadAllText(next))) return 6;
         // 只在旧宿主的进程树设置标记。桌面正常启动的新版应取得桌面自己的环境。
         Environment.SetEnvironmentVariable("SIDETTO_FIXTURE_OLD_HOST", "1");
         // 在取消后重试的用例中主动保留短暂的只读锁，稳定复现上一个更新器尚未退出的情形。
@@ -95,6 +102,7 @@ internal static class Program
         if (route == StartupRoute.Home)
         {
             StartupElevation.ConfirmLaunch(args);
+            File.WriteAllText(Path.Combine(dir, "restarted-language.txt"), System.Globalization.CultureInfo.CurrentUICulture.Name);
             File.WriteAllText(Path.Combine(dir, "restarted-entry.txt"), Path.GetFileName(Environment.ProcessPath));
             File.WriteAllText(Path.Combine(dir, "restarted.txt"), elevated ? "administrator" : "standard");
         }

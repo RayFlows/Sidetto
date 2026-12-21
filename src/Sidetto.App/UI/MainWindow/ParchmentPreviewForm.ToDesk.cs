@@ -8,12 +8,10 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private const string ToDeskNote =
-        $"从其他设备通过 ToDesk 连接本机时，ToDesk 每次都会连入子会话。" +
-        $"开启后，{Program.DisplayName} 会在检测到这种情况时尝试将 ToDesk 切回主桌面，再重新连接当前子会话。" +
-        "恢复过程中，其他设备上的远程画面可能短暂中断。";
+    private static string ToDeskNote =>
+        string.Format(UiText.ToDeskHelp, Program.DisplayName);
     private static string ToDeskBrief =>
-        $"ToDesk 每次都会连入子会话，开启后 {Program.DisplayName} 会尝试恢复主桌面。";
+        string.Format(UiText.ToDeskBrief, Program.DisplayName);
     private bool _toDeskRequested;
     private SettingsSwitch? _autoRestoreToDesk;
     private PaperInfoButton? _toDeskWarning;
@@ -26,10 +24,10 @@ internal sealed partial class ParchmentPreviewForm
     private void AddToDeskSettings(TableLayoutPanel options)
     {
         _toDeskWarning = AddRemoteHeading(options, "ToDesk", RemoteAppIcon.ToDesk(),
-            "ToDesk 权限提示", null, _remoteApps.ToDesk);
+            UiText.ToDeskPermission, null, _remoteApps.ToDesk);
         var list = new SettingsList();
-        _autoRestoreToDesk = new SettingsSwitch("运行期间自动恢复（实验版）", _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, "ToDesk 运行期间自动恢复",
+        _autoRestoreToDesk = new SettingsSwitch(UiText.AutoRestoreExperimental, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.ToDeskAuto,
                 ToDeskNote));
         list.AddRow(_autoRestoreToDesk);
         options.Controls.Add(list);
@@ -44,7 +42,7 @@ internal sealed partial class ParchmentPreviewForm
         _autoRestoreToDesk.CheckedChanged -= ChangeToDeskPreference;
         _autoRestoreToDesk.Checked = ToDeskEnabled;
         _autoRestoreToDesk.Enabled = ToDeskAvailable && !_remoteControl.Active;
-        _autoRestoreToDesk.AccessibleDescription = !_remoteApps.ToDesk ? "未安装 ToDesk，无法启用" :
+        _autoRestoreToDesk.AccessibleDescription = !_remoteApps.ToDesk ? UiText.ToDeskMissing :
             ToDeskAvailable ? ToDeskNote : AdministratorPrivilegeHint;
         _toDeskWarning.Visible = _remoteApps.ToDesk && _administrator != true;
         _autoRestoreToDesk.CheckedChanged += ChangeToDeskPreference;
@@ -56,9 +54,8 @@ internal sealed partial class ParchmentPreviewForm
         if (_autoRestoreToDesk == null) return;
         bool enable = _autoRestoreToDesk.Checked;
         if (!ToDeskAvailable || _remoteControl.Active ||
-            (enable && !PaperDialog.Confirm(this, "开启 ToDesk 自动恢复？",
-                $"每次 ToDesk 连入子会话时，{Program.DisplayName} 会暂时断开 RDP，等 ToDesk 切回主桌面后再尝试连回原来的子会话。\r\n\r\n" +
-                "其他设备将能操作您的主桌面。子会话中的程序会保留，正在运行的脚本可能暂停。之后恢复时不会再次询问。", "开启")))
+            (enable && !PaperDialog.Confirm(this, UiText.ToDeskPrompt,
+                string.Format(UiText.ToDeskDetails, Program.DisplayName), UiText.Enable)))
         {
             ApplyToDeskPrivilege();
             return;
@@ -73,8 +70,8 @@ internal sealed partial class ParchmentPreviewForm
         try { ToDeskPreferences.Write(_settingsKey, enable); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            AppendLog("ToDesk 自动恢复设置在本次运行中已生效，但未能保存。", LogLevel.Warning);
+            AppendLog(UiText.ToDeskSaveError, LogLevel.Warning);
         }
-        AppendLog(enable ? "已开启 ToDesk 自动恢复，检测到远控连入子会话时将临时断开并重连。" : "已关闭 ToDesk 自动恢复。");
+        AppendLog(enable ? UiText.ToDeskEnabled : UiText.ToDeskDisabled);
     }
 }

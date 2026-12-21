@@ -13,16 +13,18 @@ internal static class RepairFixture
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args is [_, var pipe] && pipe.StartsWith("Sidetto.Repair.", StringComparison.Ordinal))
+        if (args is [_, var pipe, ..] && pipe.StartsWith("Sidetto.Repair.", StringComparison.Ordinal))
             return Updater.InstallWorker.Run(args);
         string dir = AppContext.BaseDirectory;
         var run = new DirectoryInfo(dir).Parent!;
         if (!Guid.TryParseExact(run.Name, "D", out _) || !File.Exists(Path.Combine(run.FullName, "install-manifest.json"))) return 3;
         if (args is ["--restore-startup-items", ..]) return 0;
         string registration = $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{{{run.Name}}}_is1";
+        string key = $@"Software\Sidetto.Tests\{run.Name}";
+        DisplayLanguage.Apply(DisplayLanguage.Read(key, initialize: true, registration: registration));
         if (args.Length == 0)
         {
-            File.AppendAllText(Path.Combine(run.FullName, "restarted.txt"), "1");
+            File.WriteAllText(Path.Combine(run.FullName, "restarted.txt"), System.Globalization.CultureInfo.CurrentUICulture.Name);
             return 0;
         }
         string action = args.Single();
@@ -33,7 +35,7 @@ internal static class RepairFixture
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using var window = new RepairWindow(feed, new($@"Software\Sidetto.Tests\{run.Name}"),
+        using var window = new RepairWindow(feed, new(key),
             registration: registration, download: new(http, Path.Combine(run.FullName, "cache")))
             { Opacity = 0, ShowInTaskbar = false };
         using var timer = new System.Windows.Forms.Timer { Interval = 120 };
@@ -43,31 +45,31 @@ internal static class RepairFixture
         {
             var controls = All(window).ToArray();
             var primary = controls.OfType<Button>().FirstOrDefault(b => b.Visible && b.Enabled &&
-                b.Text is "下载修复包" or "修复并重启");
+                (b.Text == UiText.DownloadRepair || b.Text == UiText.RepairRestart));
             if (Environment.TickCount64 >= end)
             {
                 File.WriteAllLines(Path.Combine(run.FullName, "timeout.txt"), controls.Select(c => c.Text));
                 Environment.Exit(4);
             }
-            if (stage == 0 && (primary != null || controls.Any(c => c.Text == "安装文件完整")))
+            if (stage == 0 && (primary != null || controls.Any(c => c.Text == UiText.FilesIntact)))
             {
                 using var shot = new Bitmap(window.ClientSize.Width, window.ClientSize.Height);
                 window.Controls[0].DrawToBitmap(shot, new Rectangle(Point.Empty, shot.Size));
                 shot.Save(Path.Combine(run.FullName, action + ".png"));
                 if (action == "healthy") { window.Close(); stage = primary == null ? 3 : -1; return; }
-                if (primary?.Text != "下载修复包") return;
+                if (primary?.Text != UiText.DownloadRepair) return;
                 stage++;
                 primary.PerformClick();
             }
             else if (stage == 1 && action == "cancel" && controls.OfType<Button>()
-                .FirstOrDefault(b => b.Visible && b.Text == "取消") is { } cancel)
+                .FirstOrDefault(b => b.Visible && b.Text == UiText.Cancel) is { } cancel)
             {
                 stage++;
                 cancel.PerformClick();
             }
-            else if (stage == 2 && action == "cancel" && controls.Any(c => c.Text == "已取消。"))
+            else if (stage == 2 && action == "cancel" && controls.Any(c => c.Text == UiText.Canceled))
             { stage++; window.Close(); }
-            else if (stage == 1 && primary?.Text == "修复并重启" && action != "cancel")
+            else if (stage == 1 && primary?.Text == UiText.RepairRestart && action != "cancel")
             { stage++; primary.PerformClick(); }
         };
         timer.Start();

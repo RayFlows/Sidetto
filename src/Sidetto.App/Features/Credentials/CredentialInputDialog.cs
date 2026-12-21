@@ -53,7 +53,7 @@ internal sealed class CredentialInputDialog : Form
         _check = credentialCheck ?? new();
 
         Program.ApplyIdentity(this);
-        Text = "Windows 登录凭据";
+        Text = UiText.WindowsCredentials;
         BackColor = WindowColor;
         ForeColor = TextColor;
         Font = _dialogFont;
@@ -113,10 +113,10 @@ internal sealed class CredentialInputDialog : Form
         _rootLayout.SetColumnSpan(note, 2);
         noteRow.Height = note.GetPreferredSize(new Size(500 - _rootLayout.Padding.Horizontal, 0)).Height + 10;
 
-        ConfigureLabelAndInput(_rootLayout, "账户名", _userNameInput, 1);
-        ConfigureLabelAndInput(_rootLayout, "账户密码", _passwordInput, 2, new PasswordVisibilityButton(_passwordInput));
+        ConfigureLabelAndInput(_rootLayout, UiText.AccountName, _userNameInput, 1);
+        ConfigureLabelAndInput(_rootLayout, UiText.AccountPassword, _passwordInput, 2, new PasswordVisibilityButton(_passwordInput));
 
-        _advancedOptionsButton.Text = "高级选项（域账号才需要） +";
+        _advancedOptionsButton.Text = UiText.DomainExpand;
         _advancedOptionsButton.Dock = DockStyle.Fill;
         _advancedOptionsButton.FlatStyle = FlatStyle.Flat;
         _advancedOptionsButton.FlatAppearance.BorderSize = 0;
@@ -130,7 +130,7 @@ internal sealed class CredentialInputDialog : Form
 
         _domainLabel = new Label
         {
-            Text = "账户所属域",
+            Text = UiText.AccountDomain,
             Dock = DockStyle.Fill,
             ForeColor = MutedTextColor,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -145,7 +145,7 @@ internal sealed class CredentialInputDialog : Form
 
         _domainHelpLabel = new Label
         {
-            Text = "本机账户留空。只有使用公司或学校的域账户时才填写，例如 ACME\\user 中的 ACME。",
+            Text = UiText.DomainHint,
             Dock = DockStyle.Fill,
             ForeColor = MutedTextColor,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -155,7 +155,7 @@ internal sealed class CredentialInputDialog : Form
 
         Label securityNote = new()
         {
-            Text = "保存后由 Windows 按当前用户保护；连接时本机应用会读取凭据并交给 RDP。不会上传。",
+            Text = UiText.CredentialsPrivacy,
             ForeColor = MutedTextColor,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -170,8 +170,8 @@ internal sealed class CredentialInputDialog : Form
             WrapContents = false,
             BackColor = WindowColor,
         };
-        ConfigureActionButton(_confirmButton, "保存凭据", OnConfirm, AccentColor);
-        ConfigureActionButton(_deleteSavedButton, "删除保存项", OnDeleteSaved, SurfaceColor);
+        ConfigureActionButton(_confirmButton, UiText.SaveCredentials, OnConfirm, AccentColor);
+        ConfigureActionButton(_deleteSavedButton, UiText.RemoveSaved, OnDeleteSaved, SurfaceColor);
 
         actions.Controls.Add(_confirmButton);
         actions.Controls.Add(_deleteSavedButton);
@@ -207,8 +207,8 @@ internal sealed class CredentialInputDialog : Form
         _rootLayout.RowStyles[4].Height = expanded ? 38 : 0;
         _rootLayout.RowStyles[5].Height = expanded ? 38 : 0;
         _advancedOptionsButton.Text = expanded
-            ? "高级选项（域账号才需要） -"
-            : "高级选项（域账号才需要） +";
+            ? UiText.DomainCollapse
+            : UiText.DomainExpand;
         ClientSize = new Size(500, _rootLayout.Padding.Vertical + _rootLayout.RowStyles.Cast<RowStyle>().Sum(row => (int)row.Height));
     }
 
@@ -313,7 +313,7 @@ internal sealed class CredentialInputDialog : Form
         {
             using var credentials = ReadFields(_userNameInput, _advancedOptionsExpanded ? _domainInput.Text : "", _passwordInput);
             _rootLayout.Enabled = false;
-            _confirmButton.Text = "正在验证…";
+            _confirmButton.Text = UiText.Verifying;
             if (!await _check.CanSaveAsync(this, credentials, ShowSaveError) || IsDisposed || !Visible) return;
             _credentialStore.Save(credentials);
             DialogResult = DialogResult.OK;
@@ -328,7 +328,7 @@ internal sealed class CredentialInputDialog : Form
             if (!IsDisposed && Visible)
             {
                 _rootLayout.Enabled = true;
-                _confirmButton.Text = "保存凭据";
+                _confirmButton.Text = UiText.SaveCredentials;
             }
         }
     }
@@ -336,7 +336,7 @@ internal sealed class CredentialInputDialog : Form
     /// <summary>只在原对话框仍打开时提示，允许用户回到原来的账户和域继续修改。</summary>
     private void ShowSaveError(string message)
     {
-        if (!IsDisposed && Visible) PaperDialog.Tell(this, "未保存登录凭据", message, error: true);
+        if (!IsDisposed && Visible) PaperDialog.Tell(this, UiText.CredentialsNotSaved, message, error: true);
     }
 
     /// <summary>
@@ -346,8 +346,8 @@ internal sealed class CredentialInputDialog : Form
     /// <param name="eventArgs">按钮事件参数。</param>
     private void OnDeleteSaved(object? sender, EventArgs eventArgs)
     {
-        if (!PaperDialog.Confirm(this, "删除本机登录凭据？",
-            $"将移除 {Program.DisplayName} 保存的子会话登录凭据。您的 Windows 账户会保留。", "删除凭据"))
+        if (!PaperDialog.Confirm(this, UiText.RemoveCredentialsQuestion,
+            string.Format(UiText.RemoveCredentialsDetail, Program.DisplayName), UiText.RemoveCredentials))
         {
             return;
         }
@@ -360,7 +360,7 @@ internal sealed class CredentialInputDialog : Form
         }
         catch (System.ComponentModel.Win32Exception exception)
         {
-            PaperDialog.Tell(this, "无法删除已保存凭据", exception.Message, error: true);
+            PaperDialog.Tell(this, UiText.RemoveCredentialsError, exception.Message, error: true);
         }
     }
 
@@ -370,10 +370,10 @@ internal sealed class CredentialInputDialog : Form
     /// <returns>由调用方负责释放的受保护登录凭据。</returns>
     internal static WindowsChildSessionCredentials ReadFields(TextBox account, string domain, TextBox secret)
     {
-        if (string.IsNullOrWhiteSpace(account.Text)) throw new ArgumentException("请输入 Windows 账户名。");
+        if (string.IsNullOrWhiteSpace(account.Text)) throw new ArgumentException(UiText.EnterUsername);
         if (secret.TextLength == 0)
         {
-            throw new ArgumentException("请输入 Windows 账户密码。");
+            throw new ArgumentException(UiText.EnterPassword);
         }
 
         SecureString password = new();

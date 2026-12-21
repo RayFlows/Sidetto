@@ -23,7 +23,7 @@ internal sealed class ParentRecoverySessions(SessionId child)
         using var identity = WindowsIdentity.GetCurrent();
         SessionSnapshot parent = _inspector.GetCurrentSession();
         if (parent.ConnectionState != SessionConnectionState.Disconnected || !OriginalChildReady())
-            throw new InvalidOperationException("父桌面未断开，或原来的子会话已变化或锁定。");
+            throw new InvalidOperationException(UiText.RecoveryChanged);
         uint console = SelectConsole(ReadSessions(), identity.Name, parent.Id.Value, child.Value, WTSGetActiveConsoleSessionId());
         // 枚举中的空用户名可能是权限不足；再按编号查询，只有成功且明确为空才视为无人占用。
         if (!WTSQuerySessionInformationW(0, console, 5, out var user, out uint bytes))
@@ -31,7 +31,7 @@ internal sealed class ParentRecoverySessions(SessionId child)
         try
         {
             if (user == 0 || bytes < sizeof(char) || Marshal.ReadInt16(user) != 0)
-                throw new InvalidOperationException("未能确认物理控制台无人登录。");
+                throw new InvalidOperationException(UiText.ConsoleCheck);
         }
         finally { if (user != 0) WTSFreeMemory(user); }
         return console;
@@ -49,12 +49,12 @@ internal sealed class ParentRecoverySessions(SessionId child)
         Station? console = stations.SingleOrDefault(s => s.Id == physicalConsole);
         if (parent == 0 || childId == 0 || parent == childId || source is not { State: 4 } ||
             target is not { State: 0 } || !source.BelongsTo(account) || !target.BelongsTo(account))
-            throw new InvalidOperationException("未能确认父桌面和活动子会话均属于当前账户。");
+            throw new InvalidOperationException(UiText.AccountCheck);
         if (physicalConsole is 0 or uint.MaxValue || console is not { State: 1 } || console.Id == childId ||
             !string.Equals(console.Name, "console", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(console.User))
-            throw new InvalidOperationException("本机控制台已有用户或状态未知。");
+            throw new InvalidOperationException(UiText.ConsoleOccupied);
         if (stations.Any(s => s.Id != 0 && s.Id != childId && s.Id != physicalConsole && s.State is >= 0 and <= 3))
-            throw new InvalidOperationException("还有其他活动或正在连接的会话。");
+            throw new InvalidOperationException(UiText.OtherSessions);
         return physicalConsole;
     }
 
@@ -104,8 +104,8 @@ internal sealed class ParentRecoverySessions(SessionId child)
     {
         int code = Marshal.GetLastPInvokeError();
         var error = new Win32Exception(code);
-        string hint = code is 5 or 1314 or 7045 ? "可尝试以管理员身份启动 Sidetto。" : "";
-        return new Win32Exception(code, $"Windows {code}：{error.Message}{hint}");
+        string hint = code is 5 or 1314 or 7045 ? UiText.TryAdmin : "";
+        return new Win32Exception(code, string.Format(UiText.Detail, $"Windows {code}", error.Message + hint));
     }
 
     /// <summary>从 WTS_SESSION_INFO_1W 复制的单个会话，State 保留系统的 WTS_CONNECTSTATE_CLASS 数值。</summary>

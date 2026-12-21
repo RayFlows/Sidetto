@@ -77,8 +77,8 @@ public sealed class InstallationRepairTests
             File.WriteAllBytes(Path.Combine(root.FullName, "Sidetto.SessionAgent.exe"), []);
             var issues = await Check();
             Assert.HasCount(3, issues);
-            StringAssert.Contains(issues[0], "内容不符");
-            StringAssert.Contains(issues[1], "文件缺失");
+            Assert.AreEqual(string.Format(UiText.FileMismatch, "Sidetto.exe"), issues[0]);
+            Assert.AreEqual(string.Format(UiText.MissingFile, "Sidetto.Updater.exe"), issues[1]);
             Assert.AreEqual("keep", File.ReadAllText(extra));
             Assert.AreEqual(2, File.ReadAllBytes(app)[0]);
             using var locked = File.Open(app, FileMode.Open, FileAccess.ReadWrite, FileShare.None);

@@ -3,7 +3,7 @@
     读取登录计划任务及应用包启动声明。个人启动登记由宿主直接读取并核对实时状态。
 .DESCRIPTION
     每次解析当前账户可见的所有应用包清单，查询失败时由宿主保留最近成功快照。
-    只传回名称、来源、图标位置以及只读原因，任务参数不进入缓存。
+    只传回名称、来源、图标位置以及登记状态，任务参数不进入缓存。
 #>
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -68,7 +68,7 @@ foreach ($package in (Get-AppxPackage -PackageTypeFilter Main)) {
             $taskId = $node.GetAttribute('TaskId')
             [pscustomobject]@{Source='Package'; Name=$package.Name; Detail=$taskId;
                 WindowsEnabled=(Get-PackageStartupState $package.PackageFamilyName $taskId);
-                IconPath=[string](Get-PackageIcon $package $manifest); ReadOnlyReason='由应用包管理'}
+                IconPath=[string](Get-PackageIcon $package $manifest)}
         }
     )
 }

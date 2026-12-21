@@ -13,9 +13,11 @@ internal static class StartupUninstallFixture
     internal static int ShowHome(Guid id)
     {
         string key = $@"Software\Sidetto.Tests\Installer-{id:N}";
+        string registration = $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{{{id:D}}}_is1";
         string root = Directory.CreateTempSubdirectory("Sidetto.Installer.").FullName;
         try
         {
+            DisplayLanguage.Apply(DisplayLanguage.Read(key, initialize: true, registration: registration));
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore($"Sidetto.Tests.{id:N}"),
                 root, pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key);
             Application.Run(window);
@@ -23,7 +25,6 @@ internal static class StartupUninstallFixture
         }
         finally
         {
-            Registry.CurrentUser.DeleteSubKeyTree(key, false);
             Directory.Delete(root, recursive: true);
         }
     }

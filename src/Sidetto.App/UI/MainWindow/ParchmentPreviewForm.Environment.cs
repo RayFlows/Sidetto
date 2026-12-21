@@ -20,7 +20,7 @@ internal sealed partial class ParchmentPreviewForm
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
-    private const string AdministratorPrivilegeHint = "未获取管理员权限，无法启用";
+    private static string AdministratorPrivilegeHint => UiText.RequiresAdmin;
 
     /// <summary>
     /// 将下次启动的 UAC 请求开关显示在高级设置中。写入失败时读回实际偏好，避免开关显示为已保存。
@@ -28,7 +28,7 @@ internal sealed partial class ParchmentPreviewForm
     private void AddStartupPermissionSetting(TableLayoutPanel options)
     {
         var list = new SettingsList();
-        var request = new SettingsSwitch("启动时请求管理员权限", _bodyFont)
+        var request = new SettingsSwitch(UiText.RunAsAdmin, _bodyFont)
         {
             Checked = StartupElevation.IsEnabled(_settingsKey)
         };
@@ -42,13 +42,13 @@ internal sealed partial class ParchmentPreviewForm
                 restoring = true;
                 try { request.Checked = StartupElevation.IsEnabled(_settingsKey); }
                 finally { restoring = false; }
-                ShowError("无法保存启动权限设置", ex);
+                ShowError(UiText.ElevationSaveError, ex);
             }
         };
         list.AddRow(request);
         options.Controls.Add(list);
         options.Controls.Add(SettingsCaption.Footnote(
-            "建议开启，否则某些功能无法使用。", _labelFont));
+            UiText.AdminHint, _labelFont));
     }
 
     /// <summary>
@@ -85,13 +85,13 @@ internal sealed partial class ParchmentPreviewForm
         if (_privilegeText is null) return;
         var (level, status, detail) = administrator switch
         {
-            true => (CheckResult.Ok, "管理员", $"{Program.DisplayName} 正以管理员身份运行。会话恢复仍需本机控制台空闲。"),
-            false => (CheckResult.Warn, "普通权限", "可正常连接子会话。请以管理员身份运行，以启用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。"),
-            null => (CheckResult.Warn, "权限未知", "无法确认管理员权限，本次已停用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。"),
+            true => (CheckResult.Ok, UiText.Administrator, string.Format(UiText.AdminActive, Program.DisplayName)),
+            false => (CheckResult.Warn, UiText.StandardUser, UiText.StandardActive),
+            null => (CheckResult.Warn, UiText.AdminUnknown, UiText.AdminCheckFailed),
         };
         SetEnvironmentCheck(_privilegeIcon, _privilegeText, level, status, detail);
         _privilegeText.AccessibleDescription = detail;
-        if (level == CheckResult.Warn) AppendLog($"{status}。{detail}", LogLevel.Warning);
+        if (level == CheckResult.Warn) AppendLog(string.Format(UiText.Detail, status, detail), LogLevel.Warning);
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ internal sealed partial class ParchmentPreviewForm
         catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException
                                        or System.Security.SecurityException or System.TimeoutException)
         {
-            if (!IsDisposed && !Disposing) AppendLog($"无法读取 Windows 版本：{ex.Message}", LogLevel.Warning);
+            if (!IsDisposed && !Disposing) AppendLog(string.Format(UiText.VersionError, ex.Message), LogLevel.Warning);
         }
         if (!IsDisposed && !Disposing) DisplayWindowsEdition(edition);
     }
@@ -118,7 +118,7 @@ internal sealed partial class ParchmentPreviewForm
     internal void DisplayWindowsEdition(WindowsEdition? edition)
     {
         if (_systemText is null) return;
-        _systemText.Text = edition?.Name ?? "Windows（版本未识别）";
+        _systemText.Text = edition?.Name ?? UiText.EditionUnknown;
         _editionIndicator?.Apply(edition?.Mark ?? EditionMark.Unknown);
     }
 
@@ -130,7 +130,7 @@ internal sealed partial class ParchmentPreviewForm
         _enableChildButton.Enabled = !_enablingChildSessions;
         UpdateCheckItem(_checkCapabilityIcon, _checkCapabilityText,
             enabled == true ? CheckResult.Ok : CheckResult.Error,
-            enabled switch { true => "已启用", false => "未启用", null => "查询失败" });
+            enabled switch { true => UiText.Enabled, false => UiText.Disabled, null => UiText.QueryFailed });
     }
 
     /// <summary>
@@ -147,16 +147,16 @@ internal sealed partial class ParchmentPreviewForm
             if (!_sessionInspector.IsChildSessionsEnabled()) await _enableChildSessions();
             if (IsDisposed || Disposing) return;
             if (!_sessionInspector.IsChildSessionsEnabled())
-                throw new InvalidOperationException("Windows 已处理启用请求，但子会话开关仍然关闭。");
-            AppendLog("Windows 子会话功能已启用。");
+                throw new InvalidOperationException(UiText.EnableRejected);
+            AppendLog(UiText.SessionsEnabled);
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            if (!IsDisposed) AppendLog("已取消启用子会话。", LogLevel.Warning);
+            if (!IsDisposed) AppendLog(UiText.EnableCanceled, LogLevel.Warning);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            if (!IsDisposed) ShowError("无法启用子会话", ex);
+            if (!IsDisposed) ShowError(UiText.EnableError, ex);
         }
         finally
         {
@@ -178,15 +178,15 @@ internal sealed partial class ParchmentPreviewForm
             _configureCredentialsButton.Visible = !saved;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText,
                 saved ? CheckResult.Ok : CheckResult.Pending,
-                saved ? "已保存到本机" : "未保存 · 建议配置",
-                saved ? "连接时将使用本机 Windows 凭据管理器中的保存项。"
-                      : "保存后连接时会自动填写 Windows 账户密码，也可以在连接时手动填写。");
+                saved ? UiText.SavedLocally : UiText.CredentialsSuggested,
+                saved ? UiText.SavedCredentialTip
+                      : UiText.NoCredentialTip);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             _configureCredentialsButton.Visible = false;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
-                "读取失败", ex.Message);
+                UiText.ReadFailed, ex.Message);
         }
     }
 
@@ -210,8 +210,8 @@ internal sealed partial class ParchmentPreviewForm
         catch (Exception ex) when (IsDisplayable(ex))
         {
             _rdpPrepared = false;
-            SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, CheckResult.Error, "预览控件不可用",
-                $"RDP 控件准备失败。{ex.GetBaseException().Message}");
+            SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, CheckResult.Error, UiText.PreviewUnavailable,
+                string.Format(UiText.ControlFailed, ex.GetBaseException().Message));
             return;
         }
 
@@ -220,22 +220,22 @@ internal sealed partial class ParchmentPreviewForm
             using ServiceController service = new("TermService");
             var (level, text) = service.Status switch
             {
-                ServiceControllerStatus.Running => (CheckResult.Ok, "服务和控件就绪"),
-                ServiceControllerStatus.Stopped => (CheckResult.Warn, "服务已停止"),
-                ServiceControllerStatus.Paused => (CheckResult.Warn, "服务已暂停"),
-                ServiceControllerStatus.StartPending => (CheckResult.Pending, "服务正在启动"),
-                ServiceControllerStatus.StopPending => (CheckResult.Pending, "服务正在停止"),
-                ServiceControllerStatus.PausePending => (CheckResult.Pending, "服务正在暂停"),
-                ServiceControllerStatus.ContinuePending => (CheckResult.Pending, "服务正在恢复"),
-                _ => (CheckResult.Warn, "服务状态未知"),
+                ServiceControllerStatus.Running => (CheckResult.Ok, UiText.Ready),
+                ServiceControllerStatus.Stopped => (CheckResult.Warn, UiText.ServiceStopped),
+                ServiceControllerStatus.Paused => (CheckResult.Warn, UiText.ServicePaused),
+                ServiceControllerStatus.StartPending => (CheckResult.Pending, UiText.ServiceStarting),
+                ServiceControllerStatus.StopPending => (CheckResult.Pending, UiText.ServiceStopping),
+                ServiceControllerStatus.PausePending => (CheckResult.Pending, UiText.ServicePausing),
+                ServiceControllerStatus.ContinuePending => (CheckResult.Pending, UiText.ServiceResuming),
+                _ => (CheckResult.Warn, UiText.ServiceUnknown),
             };
             SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, level, text,
-                $"本机远程桌面服务（TermService）：{text}。RDP 预览控件已就绪。");
+                string.Format(UiText.ServiceSummary, text));
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or UnauthorizedAccessException)
         {
-            SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, CheckResult.Error, "服务查询失败",
-                $"无法查询本机远程桌面服务（TermService）。{ex.GetBaseException().Message}");
+            SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, CheckResult.Error, UiText.ServiceError,
+                string.Format(UiText.ServiceReadError, ex.GetBaseException().Message));
         }
     }
 
@@ -247,6 +247,6 @@ internal sealed partial class ParchmentPreviewForm
         UpdateCheckItem(icon, text, level, result);
         if (_commandHints.GetToolTip(text) == detail) return;
         _commandHints.SetToolTip(text, detail);
-        if (level == CheckResult.Error) AppendLog($"{text.AccessibleName}：{detail}", LogLevel.Error);
+        if (level == CheckResult.Error) AppendLog(string.Format(UiText.Detail, text.AccessibleName, detail), LogLevel.Error);
     }
 }

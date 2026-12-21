@@ -1,0 +1,11 @@
+<!-- 主程序通过 Core 使用资源。独立更新器自带一份，主程序损坏时也可以显示修复界面。 -->
+<Project>
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)UiText.resx" Link="UiText.resx"
+        ManifestResourceName="Sidetto.UiText" StronglyTypedLanguage="C#"
+        StronglyTypedClassName="UiText" StronglyTypedNamespace="Sidetto"
+        StronglyTypedFileName="$(IntermediateOutputPath)UiText.g.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)UiText.en.resx" Link="UiText.en.resx"
+        ManifestResourceName="Sidetto.UiText.en" />
+  </ItemGroup>
+</Project>

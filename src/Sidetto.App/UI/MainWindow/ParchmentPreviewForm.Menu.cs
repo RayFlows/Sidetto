@@ -28,11 +28,11 @@ internal sealed partial class ParchmentPreviewForm
         IntPtr menu = GetSystemMenu(Handle, false);
         if (menu == IntPtr.Zero) return;
         AppendMenu(menu, MenuSeparator, 0, null);
-        AppendMenu(menu, 0, SettingsCommand, "高级设置(&P)");
-        AppendMenu(menu, MenuDisabled, DisconnectCommand, "断开连接");
-        AppendMenu(menu, MenuDisabled, LogoffCommand, "注销子会话…");
+        AppendMenu(menu, 0, SettingsCommand, UiText.AdvancedMenu);
+        AppendMenu(menu, MenuDisabled, DisconnectCommand, UiText.Disconnect);
+        AppendMenu(menu, MenuDisabled, LogoffCommand, UiText.SignOutAction);
         AppendMenu(menu, MenuSeparator, 0, null);
-        AppendMenu(menu, 0, AboutCommand, $"关于 {Program.DisplayName}…");
+        AppendMenu(menu, 0, AboutCommand, string.Format(UiText.AboutMenu, Program.DisplayName));
     }
 
     /// <summary>在菜单弹出时同步状态，执行自定义命令后消费消息，避免送入 RDP。</summary>
@@ -78,8 +78,7 @@ internal sealed partial class ParchmentPreviewForm
                     if (_canLogoff) LogoffChildSession(this, EventArgs.Empty);
                     return;
                 case AboutCommand:
-                    PaperDialog.Tell(this, $"关于 {Program.DisplayName}", "本程序使用 HarmonyOS Sans SC 字体。\n" +
-                        "Copyright 2021 Huawei Device Co., Ltd.");
+                    PaperDialog.Tell(this, string.Format(UiText.AboutTitle, Program.DisplayName), UiText.FontCredit);
                     return;
             }
         }

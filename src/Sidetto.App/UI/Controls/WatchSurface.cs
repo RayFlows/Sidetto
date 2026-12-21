@@ -16,7 +16,7 @@ internal sealed class WatchSurface : Control
         // 初次布局、隐藏工作区时可见范围可能为空。创建分层窗口需要非零尺寸。
         MinimumSize = new Size(1, 1);
         TabStop = false;
-        AccessibleName = "观看模式";
+        AccessibleName = UiText.WatchMode;
         BackColor = Color.Black;
         SetStyle(ControlStyles.Selectable, true);
     }

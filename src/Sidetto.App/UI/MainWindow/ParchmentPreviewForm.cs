@@ -169,8 +169,8 @@ internal sealed partial class ParchmentPreviewForm : Form
             if (_administrator == true && _startupInventory.Preferences().OnLaunch) _ = ScanStartupItemsAsync();
         };
         if (pollSessions) ConfigureRefreshTimer();
-        string privilege = _administrator switch { true => "管理员", false => "普通权限", null => "权限未知" };
-        AppendLog($"{Program.DisplayName} {_updates.Current.Text} 已启动，Windows {Environment.OSVersion.Version}，{privilege}。");
+        string privilege = _administrator switch { true => UiText.Administrator, false => UiText.StandardUser, null => UiText.AdminUnknown };
+        AppendLog(string.Format(UiText.AppStarted, Program.DisplayName, _updates.Current.Text, Environment.OSVersion.Version, privilege));
         RefreshSessionStatus();
 
         FormClosed += (_, _) =>
@@ -269,7 +269,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         viewport.SetPageContent(card);
         Label title = new()
         {
-            Text = "环境检查",
+            Text = UiText.SystemCheck,
             Font = _titleFont,
             ForeColor = TextOnLight,
             AutoSize = true,
@@ -277,23 +277,23 @@ internal sealed partial class ParchmentPreviewForm : Form
         };
         card.Controls.Add(title, 0, 0);
         card.SetColumnSpan(title, 3);
-        _enableChildButton = MakeCheckAction("启用子会话", EnableChildSessions);
-        _configureCredentialsButton = MakeCheckAction("配置登录凭据", ManageCredentials);
+        _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
+        _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
         _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(card, 1, "操作系统", statusIcon: _editionIndicator);
-        _systemText.Text = "正在读取…";
-        (_privilegeIcon, _privilegeText) = AddCheckRow(card, 2, "运行权限");
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(card, 3, "子会话功能", _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(card, 4, "本机远程桌面");
-        (_checkParentIcon, _checkParentText) = AddCheckRow(card, 5, "主桌面");
-        (_childSessionIcon, _childSessionText) = AddCheckRow(card, 6, "当前子会话");
-        (_connectionIcon, _connectionText) = AddCheckRow(card, 7, "RDP 连接");
-        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(card, 8, "登录凭据", _configureCredentialsButton);
+        (_, _systemText) = AddCheckRow(card, 1, UiText.Os, statusIcon: _editionIndicator);
+        _systemText.Text = UiText.Loading;
+        (_privilegeIcon, _privilegeText) = AddCheckRow(card, 2, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(card, 3, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(card, 4, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(card, 5, UiText.MainDesktop);
+        (_childSessionIcon, _childSessionText) = AddCheckRow(card, 6, UiText.CurrentChild);
+        (_connectionIcon, _connectionText) = AddCheckRow(card, 7, UiText.RdpConnection);
+        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(card, 8, UiText.Credentials, _configureCredentialsButton);
 
         // 主连接按钮
         _connectButton = new PaperCommandButton
         {
-            Text = "连接",
+            Text = UiText.Connect,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(138, 38),
             Margin = new Padding(0, 0, 8, 0),
             FlatStyle = FlatStyle.Flat,
@@ -307,7 +307,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         FlowLayoutPanel commands = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.None, Margin = Padding.Empty,
             WrapContents = false, BackColor = Color.Transparent };
         commands.Controls.Add(_connectButton);
-        Button advanced = MakePaperCommand("高级设置", ToggleSettings);
+        Button advanced = MakePaperCommand(UiText.Advanced, ToggleSettings);
         _homeSettings = advanced;
         advanced.AutoSize = true;
         advanced.AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -329,7 +329,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         icon.AutoSize = true;
         Label label = new() { AutoSize = true, Text = caption, Font = _sectionFont, ForeColor = TextMuted,
             Anchor = AnchorStyles.Left, TextAlign = ContentAlignment.MiddleLeft };
-        Label value = new() { AccessibleName = caption + "状态", AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = _bodyFont, ForeColor = TextOnLight };
+        Label value = new() { AccessibleName = caption + UiText.StatusSuffix, AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = _bodyFont, ForeColor = TextOnLight };
         statusIcon?.BindHover(label);
         statusIcon?.BindHover(value);
         table.Controls.Add(icon, 0, row);
@@ -387,46 +387,46 @@ internal sealed partial class ParchmentPreviewForm : Form
         SettingsList p = new();
 
         // 分辨率
-        _resolutionSelector = new PaperComboBox("远端分辨率")
+        _resolutionSelector = new PaperComboBox(UiText.RemoteResolution)
         {
             Font = _bodyFont,
         };
         _resolutionSelector.Items.AddRange(
             RemoteDesktopResolution.Common
                 .Select(r => (object)new ResolutionOption(r.ToString(), r))
-                .Append(new ResolutionOption("自定义…", null))
+                .Append(new ResolutionOption(UiText.Custom, null))
                 .ToArray());
         p.AddRow(_resolutionSelector);
 
         _customWidthSelector = CreateDimensionInput();
         _customHeightSelector = CreateDimensionInput();
-        p.AddRow(new SettingsInputRow("宽度", _customWidthSelector, _bodyFont) { Visible = false });
-        p.AddRow(new SettingsInputRow("高度", _customHeightSelector, _bodyFont) { Visible = false });
+        p.AddRow(new SettingsInputRow(UiText.Width, _customWidthSelector, _bodyFont) { Visible = false });
+        p.AddRow(new SettingsInputRow(UiText.Height, _customHeightSelector, _bodyFont) { Visible = false });
 
         // 缩放
-        _scalingModeSelector = new PaperComboBox("画面缩放")
+        _scalingModeSelector = new PaperComboBox(UiText.Scaling)
         {
             Font = _bodyFont,
         };
         _scalingModeSelector.Items.AddRange(
         [
-            new ScalingModeOption("自适应",    PreviewScalingMode.Adaptive),
-            new ScalingModeOption("1:1 原像素", PreviewScalingMode.OneToOne),
+            new ScalingModeOption(UiText.FitWindow,    PreviewScalingMode.Adaptive),
+            new ScalingModeOption(UiText.ActualSize, PreviewScalingMode.OneToOne),
         ]);
         p.AddRow(_scalingModeSelector);
 
-        _preserveAspectRatioToggle = new SettingsSwitch("保持宽高比", _bodyFont) { Checked = true };
+        _preserveAspectRatioToggle = new SettingsSwitch(UiText.KeepAspect, _bodyFont) { Checked = true };
         p.AddRow(_preserveAspectRatioToggle);
 
         // 音频
-        _muteAudioToggle = new SettingsSwitch("静音子会话", _bodyFont)
+        _muteAudioToggle = new SettingsSwitch(UiText.Mute, _bodyFont)
             { Checked = _previewPreferences.Audio == ChildSessionAudioMode.DoNotPlay };
         p.AddRow(_muteAudioToggle);
-        var mouseInfo = new PaperInfoButton(_drawerArrowFont, _labelFont, "游戏鼠标模式说明",
-            "开启帧生成（如 DLSS 帧生成）可能会增加转动视角时的延迟。如果镜头不跟手，建议在游戏的画面设置中关闭帧生成。");
-        _relativeMouseToggle = new SettingsSwitch("游戏鼠标模式（实验版）", _bodyFont, mouseInfo)
+        var mouseInfo = new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.GameMouseHelp,
+            UiText.FrameGeneration);
+        _relativeMouseToggle = new SettingsSwitch(UiText.GameMouse, _bodyFont, mouseInfo)
             { Checked = _previewPreferences.GameMouse };
-        _commandHints.SetToolTip(_relativeMouseToggle, "转视角时跟随游戏锁定鼠标，打开菜单后可自由移动。按住 Alt 可移出画面。");
+        _commandHints.SetToolTip(_relativeMouseToggle, UiText.MouseTip);
         _relativeMouseToggle.CheckedChanged += ChangeRelativeMouse;
         p.AddRow(_relativeMouseToggle);
 
@@ -446,7 +446,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         bool enabled = _relativeMouseToggle!.Checked;
         if (!enabled) _mouseFeedback = null;
         if (!_previewPreferences.SaveGameMouse(enabled))
-            AppendLog("游戏鼠标设置已更改，本次修改未能保存。", LogLevel.Warning);
+            AppendLog(UiText.MouseSaveError, LogLevel.Warning);
         SyncGameMouse();
     }
 
@@ -477,16 +477,16 @@ internal sealed partial class ParchmentPreviewForm : Form
         heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute));
         _drawerBack = new PaperCommandButton
         {
-            Text = "\uE72B", Font = _drawerArrowFont, AccessibleName = "返回高级设置",
+            Text = "\uE72B", Font = _drawerArrowFont, AccessibleName = UiText.BackAdvanced,
             Circular = true, ForeColor = TextMuted, Anchor = AnchorStyles.Left,
             Margin = Padding.Empty, Visible = false,
         };
         _drawerBack.Click += (_, _) => LeaveDrawerPage();
-        _commandHints.SetToolTip(_drawerBack, "返回高级设置");
+        _commandHints.SetToolTip(_drawerBack, UiText.BackAdvanced);
         heading.Controls.Add(_drawerBack, 0, 0);
-        _drawerTitle = new Label { Text = "高级设置", Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
+        _drawerTitle = new Label { Text = UiText.Advanced, Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Margin = Padding.Empty };
-        _drawerTitle.Paint += PaintHeadingStars;
+        _drawerTitle.Paint += (sender, e) => { if (_drawerChild == null) PaintHeadingStars(sender, e); };
         DrawerMetrics.Bind(heading, () =>
         {
             int side = heading.LogicalToDeviceUnits(44);
@@ -513,48 +513,49 @@ internal sealed partial class ParchmentPreviewForm : Form
         session.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         DrawerMetrics.Margin(session, 0, 0, 0, SectionGap);
         _sessionCommands = session;
-        session.Controls.Add(SectionHeading("当前会话", compact: true));
+        session.Controls.Add(SectionHeading(UiText.CurrentSession, compact: true));
         SettingsList commands = new();
         commands.AddRow(CreateWatchSwitch());
-        _disconnectCommand = new SettingsActionRow("断开连接", _bodyFont, DisconnectPreview);
-        _logoffCommand = new SettingsActionRow("注销子会话…", _bodyFont, LogoffChildSession);
+        _disconnectCommand = new SettingsActionRow(UiText.Disconnect, _bodyFont, DisconnectPreview);
+        _logoffCommand = new SettingsActionRow(UiText.SignOutAction, _bodyFont, LogoffChildSession);
         _logoffCommand.ForeColor = Color.FromArgb(137, 65, 52);
         commands.AddRow(_disconnectCommand);
         commands.AddRow(_logoffCommand);
         session.Controls.Add(commands);
         options.Controls.Add(session);
-        options.Controls.Add(SectionHeading("画面与声音", compact: true));
+        options.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true));
         options.Controls.Add(BuildCompactSettingsPanel());
         options.Controls.Add(SettingsCaption.Footnote(
-            "缩放、宽高比和游戏鼠标模式可在连接中切换。切换静音会自动重连，更改分辨率需先断开。", _labelFont));
-        options.Controls.Add(SectionHeading("子会话登录"));
+            UiText.DisplayHint, _labelFont));
+        options.Controls.Add(SectionHeading(UiText.ChildSignIn));
         SettingsList account = new() { ColumnCount = 2 };
         account.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _credentialsRow = new SettingsActionRow("登录凭据", _bodyFont, ManageCredentials, disclosure: true);
+        _credentialsRow = new SettingsActionRow(UiText.Credentials, _bodyFont, ManageCredentials, disclosure: true);
         account.AddRow(_credentialsRow);
         account.SetColumnSpan(_credentialsRow, 2);
-        _startupInventoryRow = new SettingsActionRow("子会话启动项", _bodyFont, OpenStartupInventory, disclosure: true) { Enabled = false };
+        _startupInventoryRow = new SettingsActionRow(UiText.StartupApps, _bodyFont, OpenStartupInventory, disclosure: true) { Enabled = false };
         account.AddRow(_startupInventoryRow);
         // 警示和入口是同一行的独立控件，入口禁用后仍可悬停或用键盘打开说明。
-        _startupPrivilegeWarning = PaperInfoButton.PrivilegeWarning(_drawerArrowFont, _labelFont, "启动项权限提示", AdministratorPrivilegeHint);
+        _startupPrivilegeWarning = PaperInfoButton.PrivilegeWarning(_drawerArrowFont, _labelFont, UiText.StartupAccess, AdministratorPrivilegeHint);
         account.Controls.Add(_startupPrivilegeWarning, 1, account.GetRow(_startupInventoryRow));
         options.Controls.Add(account);
         options.Controls.Add(SectionHeading(Program.DisplayName));
         AddStartupPermissionSetting(options);
         SettingsList preferences = new(topGap: SectionGap);
-        preferences.AddRow(CreatePreferenceEntry("全局快捷键设置", AddSettingsHotkey));
-        preferences.AddRow(CreatePreferenceEntry("远程连接与主桌面", AddRemoteSettings));
-        preferences.AddRow(CreatePreferenceEntry("子会话助手", AddAssistantSettings));
-        preferences.AddRow(CreatePreferenceEntry("装饰", AddDecorationSettings));
+        preferences.AddRow(BuildLanguageSelector());
+        preferences.AddRow(CreatePreferenceEntry(UiText.GlobalShortcuts, AddSettingsHotkey));
+        preferences.AddRow(CreatePreferenceEntry(UiText.RemoteAccess, AddRemoteSettings));
+        preferences.AddRow(CreatePreferenceEntry(UiText.Assistant, AddAssistantSettings));
+        preferences.AddRow(CreatePreferenceEntry(UiText.Appearance, AddDecorationSettings));
         options.Controls.Add(preferences);
         AddUpdateSettings(options);
         options.ResumeLayout(true);
         layout.Controls.Add(_drawerPages, 0, 1);
-        layout.Controls.Add(new ActivityLogHeading(SectionHeading("活动日志", compact: true),
+        layout.Controls.Add(new ActivityLogHeading(SectionHeading(UiText.ActivityLog, compact: true),
             new ActivityLogInfoButton(_drawerArrowFont, _labelFont, _activityLog.OpenDirectory)), 0, 2);
         _eventLog = new ActivityLogView
         {
-            AccessibleName = "活动日志", Dock = DockStyle.Fill, Margin = Padding.Empty,
+            AccessibleName = UiText.ActivityLog, Dock = DockStyle.Fill, Margin = Padding.Empty,
             Font = _labelFont,
         };
         layout.Controls.Add(new PaperTextFrame(_eventLog), 0, 3);
@@ -614,16 +615,16 @@ internal sealed partial class ParchmentPreviewForm : Form
                         ManageCredentials(sender, e);
                         break;
                     case CredentialChoice.Direct:
-                        StartPreviewConnection(null, "当前 Windows 登录身份");
+                        StartPreviewConnection(null, UiText.CurrentUser);
                         break;
                 }
                 return;
             }
-            StartPreviewConnection(saved, "本机保存的凭据");
+            StartPreviewConnection(saved, UiText.SavedCredentials);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError("无法连接子会话", ex);
+            ShowError(UiText.ConnectError, ex);
             RefreshSessionStatus();
         }
     }
@@ -639,14 +640,14 @@ internal sealed partial class ParchmentPreviewForm : Form
         }
         try
         {
-            AppendLog($"准备连接子会话，使用{loginMethod}，请求分辨率 {_previewPanel.Settings.Resolution}。");
+            AppendLog(string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution));
             if (_assistantPreferences.Enabled) _assistant?.RequestOpen();
             if (!PrepareRemoteControl(credentials != null)) _requestPreviewConnection(credentials);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             CancelRemoteControl();
-            ShowError("无法连接子会话", ex);
+            ShowError(UiText.ConnectError, ex);
         }
         RefreshSessionStatus();
     }
@@ -660,7 +661,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError("无法管理本机登录凭据", ex);
+            ShowError(UiText.ManageCredentialsError, ex);
         }
     }
 
@@ -675,14 +676,14 @@ internal sealed partial class ParchmentPreviewForm : Form
             {
                 _credentialStore.Save(credentials);
                 RefreshCredentialCheck();
-                AppendLog("已更新本机登录凭据。");
+                AppendLog(UiText.SavedLocallyUpdated);
                 LeaveDrawerPage();
                 RefreshSessionStatus();
             }, () =>
             {
                 _credentialStore.Delete();
                 RefreshCredentialCheck();
-                AppendLog("已删除本机登录凭据。", LogLevel.Warning);
+                AppendLog(UiText.DeletedLocally, LogLevel.Warning);
             });
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
@@ -702,17 +703,17 @@ internal sealed partial class ParchmentPreviewForm : Form
         bool disconnectIssued = _audioReconnect.Cancel();
         try
         {
-            if (wasAudioReconnect) AppendLog("已取消音频设置的自动重连。");
+            if (wasAudioReconnect) AppendLog(UiText.AudioCanceled);
             if (!disconnectIssued && preview.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
             {
-                AppendLog("正在请求断开 RDP 连接，保留子会话。");
+                AppendLog(UiText.RequestDisconnect);
                 preview.DisconnectPreview();
             }
             RestoreAfterDisconnect(restore);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError("无法断开 RDP 连接", ex);
+            ShowError(UiText.RdpDisconnectError, ex);
         }
         RefreshSessionStatus();
     }
@@ -728,19 +729,19 @@ internal sealed partial class ParchmentPreviewForm : Form
                 child.Id == _sessionInspector.GetCurrentSession().Id) return;
             if (_previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected &&
                 _previewPanel.PreviewControl.VerifiedConnectionTarget != child.Id)
-                throw new InvalidOperationException("连接的子会话已变化，请重新核对。");
-            if (!PaperDialog.Confirm(this, $"注销子会话 {child.Id.Value}？",
-                "子会话中的程序将全部结束，未保存的工作会丢失。", "注销子会话")) return;
+                throw new InvalidOperationException(UiText.TargetChanged);
+            if (!PaperDialog.Confirm(this, string.Format(UiText.SignOutId, child.Id.Value),
+                UiText.SignOutDetail, UiText.SignOutChild)) return;
             _awaitingReconnect = false;
             CancelRemoteControl();
             _audioReconnect.Cancel();
             _recovery.Cancel();
             _sessionTerminator.LogoffCurrentChildSession(child.Id);
-            AppendLog($"Windows 已接受子会话 {child.Id.Value} 的注销请求。", LogLevel.Warning);
+            AppendLog(string.Format(UiText.SignOutAccepted, child.Id.Value), LogLevel.Warning);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError("无法注销子会话", ex);
+            ShowError(UiText.SignOutError, ex);
         }
         RefreshSessionStatus();
     }
@@ -756,13 +757,13 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             _muteAudioToggle.Enabled = false;
             _audioReconnect.Change(_previewPanel.PreviewControl, mode, BeginReconnect);
-            if (!_previewPreferences.SaveAudio(mode)) AppendLog("声音设置已应用，但保存失败。", LogLevel.Warning);
-            AppendLog(_audioReconnect.Active ? "正在切换子会话声音，等待旧连接断开。" :
-                _muteAudioToggle.Checked ? "子会话声音已设为关闭。" : "子会话声音已设为转发到本机。");
+            if (!_previewPreferences.SaveAudio(mode)) AppendLog(UiText.AudioNotSaved, LogLevel.Warning);
+            AppendLog(_audioReconnect.Active ? UiText.AudioWaiting :
+                _muteAudioToggle.Checked ? UiText.SessionMuted : UiText.AudioLocal);
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError("无法更改子会话声音设置", ex);
+            ShowError(UiText.AudioError, ex);
         }
         RefreshSessionStatus();
     }
@@ -793,7 +794,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             pixels is < 200 or > 8192)
         {
             field.Text = active.ToString(CultureInfo.InvariantCulture);
-            if (field.Visible) _commandHints.Show("请输入 200 至 8192 之间的整数。", field, 0, field.Height, 2400);
+            if (field.Visible) _commandHints.Show(UiText.DimensionRange, field, 0, field.Height, 2400);
             return;
         }
         field.Text = pixels.ToString(CultureInfo.InvariantCulture);
@@ -821,16 +822,14 @@ internal sealed partial class ParchmentPreviewForm : Form
                 resolution, scaleOpt.Mode, _preserveAspectRatioToggle?.Checked ?? true);
             _previewPanel.SetSettings(settings);
             if (!_previewPreferences.SaveDisplay(settings, resOpt.Resolution is null))
-                AppendLog("画面设置已应用，但保存失败。", LogLevel.Warning);
+                AppendLog(UiText.DisplayNotSaved, LogLevel.Warning);
             SynchronizeDisplaySettingsControls(settings, keepCustomResolution: resOpt.Resolution is null);
-            AppendLog($"画面设置：{settings.Resolution}，" +
-                $"{(settings.ScalingMode == PreviewScalingMode.OneToOne ? "1:1" : "自适应")}，" +
-                $"{(settings.PreserveAspectRatio ? "保持比例" : "铺满")}。");
+            AppendLog(string.Format(UiText.DisplaySettings, settings.Resolution, (settings.ScalingMode == PreviewScalingMode.OneToOne ? "1:1" : UiText.FitWindow), (settings.PreserveAspectRatio ? UiText.FitAspect : UiText.Fill)));
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             SynchronizeDisplaySettingsControls(_previewPanel.Settings, _previewPreferences.CustomResolution);
-            ShowError("无法更改画面设置", ex);
+            ShowError(UiText.DisplayChangeError, ex);
         }
         UpdateSettingsAvailability(_previewPanel.PreviewControl.GetConnectionState());
     }
@@ -904,7 +903,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             SessionSnapshot? child         = _sessionInspector.TryGetChildSession();
             childWasRead = true;
             if (_connectButton != null)
-                _connectButton.Text = SessionStatus.ExistingChildId(child, parent.Id).HasValue ? "重新连接" : "连接";
+                _connectButton.Text = SessionStatus.ExistingChildId(child, parent.Id).HasValue ? UiText.Reconnect : UiText.Connect;
             string windowsStatus = SessionStatus.Summary(enabled, parent, child);
             if (_lastWindowsSessionStatus != windowsStatus)
             {
@@ -914,7 +913,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             }
             UpdateCheckItem(_childSessionIcon, _childSessionText,
                 child is null ? CheckResult.Pending : child.IsDesktopReady ? CheckResult.Ok : CheckResult.Warn,
-                child is null ? "无子会话" : SessionStatus.Describe(child));
+                child is null ? UiText.NoChildSession : SessionStatus.Describe(child));
             _childNeedsUnlock              = child?.IsLocked == true;
 
             if (_audioReconnect.Active)
@@ -926,7 +925,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                     if (_audioReconnect.Poll(_previewPanel.PreviewControl, child, _credentialStore) is { } progress)
                         AppendLog(progress);
                 }
-                catch (Exception ex) when (IsDisplayable(ex)) { AppendLog($"音频重连失败：{ex.Message}", LogLevel.Error); }
+                catch (Exception ex) when (IsDisplayable(ex)) { AppendLog(string.Format(UiText.AudioReconnectError, ex.Message), LogLevel.Error); }
                 prev = _previewPanel.PreviewControl.GetConnectionState();
                 observedConnection = prev;
             }
@@ -946,7 +945,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 try
                 {
                     SessionSnapshot verifiedChild = _previewPanel.PreviewControl.VerifyConnectedChildSession();
-                    string msg = $"已核验目标子会话 {verifiedChild.Id}";
+                    string msg = string.Format(UiText.TargetVerified, verifiedChild.Id);
                     if (!string.Equals(_lastVerifiedChild, msg, StringComparison.Ordinal))
                     {
                         AppendLog(msg);
@@ -959,7 +958,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 {
                     verificationMessage = ex.Message;
                     AppendTransientStatus(_previewPanel.IsPresentingChildSignIn
-                        ? (_childNeedsUnlock ? "请在远程桌面中解锁。" : "已确认子会话编号，等待 Windows 登录。")
+                        ? (_childNeedsUnlock ? UiText.UnlockRemote : UiText.WaitingForWindows)
                         : ex.Message);
                 }
             }
@@ -1018,16 +1017,16 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             // 瞬态或平台失败：显示给用户但不崩溃刷新循环
             _recovery.ClearTarget();
-            if (_lastPollError != ex.Message) AppendLog($"无法读取会话状态：{ex.Message}", LogLevel.Error);
+            if (_lastPollError != ex.Message) AppendLog(string.Format(UiText.SessionReadError, ex.Message), LogLevel.Error);
             _lastPollError = ex.Message;
             if (capability is null) UpdateCapabilityCheck(null);
-            UpdateCheckItem(_checkParentIcon, _checkParentText, CheckResult.Error, "状态未确认");
+            UpdateCheckItem(_checkParentIcon, _checkParentText, CheckResult.Error, UiText.NotConfirmed);
             if (!childWasRead)
             {
-                UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, "无法确认");
-                if (_connectButton != null) _connectButton.Text = "连接";
+                UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, UiText.CannotConfirm);
+                if (_connectButton != null) _connectButton.Text = UiText.Connect;
             }
-            _previewPanel.SetPreviewUnavailable($"无法读取 Windows 会话状态\r\n{ex.Message}");
+            _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, ex.Message));
             SwitchMainView(RdpPreviewConnectionState.Disconnected);
             UpdateHeaderStatus(observedConnection, null);
             if (_connectButton   != null) _connectButton.Enabled   = false;
@@ -1066,20 +1065,20 @@ internal sealed partial class ParchmentPreviewForm : Form
         bool failed = _awaitingReconnect && state == RdpPreviewConnectionState.Disconnected && CurrentProgress == null;
         string status = state switch
         {
-            RdpPreviewConnectionState.Connected when disconnecting => "正在断开连接",
+            RdpPreviewConnectionState.Connected when disconnecting => UiText.Disconnecting,
             RdpPreviewConnectionState.Connected when verifiedTarget is { } target
-                => $"已连接 · 会话 {target.Value}",
+                => string.Format(UiText.ConnectedSession, target.Value),
             RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock
-                => "等待子会话解锁",
+                => UiText.WaitingUnlock,
             RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn
-                => "等待子会话登录",
+                => UiText.WaitingSignIn,
             RdpPreviewConnectionState.Connected
-                => "正在核验",
+                => UiText.VerifyingSession,
             RdpPreviewConnectionState.Connecting
-                => "正在连接",
-            RdpPreviewConnectionState.Disconnected when failed => "自动重连失败，请手动连接",
-            RdpPreviewConnectionState.Disconnected => "本窗口未连接",
-            _ => "RDP 状态未确认",
+                => UiText.Connecting,
+            RdpPreviewConnectionState.Disconnected when failed => UiText.AutoReconnectFailed,
+            RdpPreviewConnectionState.Disconnected => UiText.NotConnectedHere,
+            _ => UiText.RdpUnknownState,
         };
         if (state != null && CurrentProgress is { } progress && (disconnecting ||
             (!verifiedTarget.HasValue && !_previewPanel.IsPresentingChildSignIn)))
@@ -1186,7 +1185,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>只在核验提示发生变化时写入日志，避免每轮查询重复刷屏。</summary>
     private void AppendTransientStatus(string message)
     {
-        string s = $"等待子会话核验：{message}";
+        string s = string.Format(UiText.WaitingVerification, message);
         if (!string.Equals(_lastTransientStatus, s, StringComparison.Ordinal))
         {
             AppendLog(s, LogLevel.Warning);
@@ -1228,7 +1227,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>将操作失败记录为错误，并在发起操作的窗口显示原因。</summary>
     private void ShowError(string title, Exception ex)
     {
-        AppendLog($"{title}：{ex.Message}", LogLevel.Error);
+        AppendLog(string.Format(UiText.Detail, title, ex.Message), LogLevel.Error);
         PaperDialog.Tell(this, title, ex.Message, error: true);
     }
 

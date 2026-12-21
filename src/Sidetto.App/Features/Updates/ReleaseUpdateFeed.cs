@@ -94,7 +94,7 @@ internal sealed class ReleaseUpdateFeed
         _client = client;
         SigningKey = signingKey;
         var parsed = ReleaseVersion.Parse(version);
-        Current = parsed ?? new ReleaseVersion(new Version(0, 0, 0), 0, 0, "开发版");
+        Current = parsed ?? new ReleaseVersion(new Version(0, 0, 0), 0, 0, UiText.DevBuild);
         if (parsed == null) return;
         _github = github != null && Regex.IsMatch(github, @"\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z") ? github : null;
         _cnb = cnb is { Length: <= 255 } && Regex.IsMatch(cnb, @"\A(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)+[A-Za-z0-9][A-Za-z0-9_.-]*\z") ? cnb : null;
@@ -104,7 +104,7 @@ internal sealed class ReleaseUpdateFeed
     internal ReleaseOffer RepairOffer(InstallManifest manifest)
     {
         if (ProjectFeed == null || _github == null || _cnb == null || manifest.Version != Current.Text)
-            throw new InvalidOperationException("此版本未配置在线修复。");
+            throw new InvalidOperationException(UiText.NoRepair);
         string github = $"https://github.com/{_github}/releases";
         string cnb = $"https://cnb.cool/{_cnb}/-/releases";
         return new(Current, new($"{github}/tag/v{Current.Text}"), "",
@@ -115,7 +115,7 @@ internal sealed class ReleaseUpdateFeed
     /// <summary>两个来源同步前按暂无更新处理。请求失败时让界面提示重试，单源构建只检查配置的仓库。</summary>
     internal async Task<ReleaseOffer?> CheckAsync(CancellationToken cancellation, bool? includePrereleases = null)
     {
-        if (!IsConfigured) throw new InvalidOperationException("此版本未配置公开发布仓库。");
+        if (!IsConfigured) throw new InvalidOperationException(UiText.NoRepository);
         bool previews = includePrereleases ?? Current.Channel != 3;
         UpdateCompatibility? policy = null;
         if (ProjectFeed != null)
@@ -224,7 +224,7 @@ internal sealed class ReleaseUpdateFeed
             using HttpResponseMessage response = await _client.SendAsync(request, cancellation).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var entries = await response.Content.ReadFromJsonAsync<Entry?[]>(cancellation).ConfigureAwait(false)
-                ?? throw new JsonException("发布列表为空响应。");
+                ?? throw new JsonException(UiText.NoReleases);
             foreach (var entry in entries)
             {
                 if (entry?.Tag is not { Length: > 0 } tag || entry.Draft != false || entry.Prerelease is null) continue;
@@ -236,7 +236,7 @@ internal sealed class ReleaseUpdateFeed
             }
             if (entries.Length < pageSize) return best;
         }
-        throw new InvalidDataException("发布列表过长，未能完整检查。");
+        throw new InvalidDataException(UiText.ReleaseListLimit);
     }
 
     /// <summary>检查当前版本的安装包、摘要和签名附件是否已就绪。下载时再核验签名和文件内容。</summary>

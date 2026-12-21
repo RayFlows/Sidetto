@@ -16,13 +16,13 @@ internal sealed class RepairWindow : Form
     private readonly UpdateDownload _download;
     private readonly Font _body = new("Microsoft YaHei UI", 10), _heading = new("Microsoft YaHei UI", 15, FontStyle.Bold),
         _hint = new("Microsoft YaHei UI", 9);
-    private readonly Label _title = new() { AutoSize = true, Text = "正在检查安装文件…" };
+    private readonly Label _title = new() { AutoSize = true, Text = UiText.CheckingFiles };
     private readonly Panel _details = new() { Dock = DockStyle.Fill, Margin = new Padding(2, 10, 2, 8) };
     private readonly TableLayoutPanel _sources = new() { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Visible = false };
     private readonly Label _status = new() { AutoSize = true, Dock = DockStyle.Fill, UseMnemonic = false };
-    private readonly ReleaseProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 8, AccessibleName = "修复进度" };
-    private readonly PaperCommandButton _primary = PaperCommandButton.DialogAction("重新检查", true),
-        _close = PaperCommandButton.DialogAction("取消");
+    private readonly ReleaseProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 8, AccessibleName = UiText.RepairProgress };
+    private readonly PaperCommandButton _primary = PaperCommandButton.DialogAction(UiText.CheckAgain, true),
+        _close = PaperCommandButton.DialogAction(UiText.Cancel);
     private CancellationTokenSource? _operation;
     private RepairReport? _report;
     private VerifiedUpdate? _verified;
@@ -37,7 +37,7 @@ internal sealed class RepairWindow : Form
         _beforeInstall = beforeInstall;
         _registration = registration;
         _download = download ?? new();
-        Text = "Sidetto 修复工具";
+        Text = UiText.RepairTitle;
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -84,7 +84,7 @@ internal sealed class RepairWindow : Form
         if (_operation != null) return;
         using var operation = _operation = new CancellationTokenSource();
         var token = operation.Token;
-        _close.Text = "取消";
+        _close.Text = UiText.Cancel;
         _primary.Enabled = _sources.Enabled = false;
         _progress.Style = ProgressBarStyle.Marquee;
         _progress.Visible = true;
@@ -94,8 +94,8 @@ internal sealed class RepairWindow : Form
             if (_report == null)
             {
                 _primary.Visible = false;
-                ShowDetails("正在检查安装文件…", "正在获取当前版本的安装文件清单，并核对程序、字体和许可文件。");
-                if (_feed.ProjectFeed == null) throw new InvalidOperationException("此版本未配置在线修复。请使用同版本安装包重新安装。");
+                ShowDetails(UiText.CheckingFiles, UiText.FetchingManifest);
+                if (_feed.ProjectFeed == null) throw new InvalidOperationException(UiText.RepairOffline);
                 var report = await StartupUserAccess.AsUser(() => InstallationRepair.CheckAsync(_feed,
                     InstallationRepair.RegisteredDirectory(_feed.Current, _registration), token));
                 token.ThrowIfCancellationRequested();
@@ -107,34 +107,34 @@ internal sealed class RepairWindow : Form
                         MinimumSize = new Size(MinimumSize.Width, LogicalToDeviceUnits(235));
                         ClientSize = new Size(ClientSize.Width, LogicalToDeviceUnits(220));
                     }
-                    ShowDetails("安装文件完整", $"已核对 {report.Manifest.Files.Length} 个文件，均与当前版本一致。无需修复。");
+                    ShowDetails(UiText.FilesIntact, string.Format(UiText.VerifiedFiles, report.Manifest.Files.Length));
                     return;
                 }
-                ShowDetails($"发现 {report.Issues.Length} 个异常文件", string.Join(Environment.NewLine, report.Issues));
-                _status.Text = $"将下载同版本安装包（{report.Manifest.Size / 1048576d:0.#} MB）。修复后会保留您的设置和登录凭据。";
+                ShowDetails(string.Format(UiText.RepairCount, report.Issues.Length), string.Join(Environment.NewLine, report.Issues));
+                _status.Text = string.Format(UiText.RepairDetail, report.Manifest.Size / 1048576d);
                 AddSources(report.Offer);
-                _primary.Text = "下载修复包";
+                _primary.Text = UiText.DownloadRepair;
                 _primary.Visible = true;
                 return;
             }
-            _status.Text = "正在核对版本…";
+            _status.Text = UiText.CheckingVersion;
             if (!await _feed.CanProceedAsync(_report.Offer, _preferences.ReceivePrereleases(null), token))
-                throw new InvalidOperationException("当前版本已暂停安装，请检查更新或稍后重试。");
+                throw new InvalidOperationException(UiText.ReleasePaused);
             token.ThrowIfCancellationRequested();
             if (_verified == null)
             {
                 var package = await DownloadAsync(_report.Offer, operation);
                 token.ThrowIfCancellationRequested();
                 _verified = package;
-                _primary.Text = "修复并重启";
-                _status.Text = "安装包已校验。修复会替换同版本的程序文件，完成后重新打开 Sidetto。";
+                _primary.Text = UiText.RepairRestart;
+                _status.Text = UiText.RepairReady;
                 return;
             }
-            _status.Text = "正在准备修复…";
+            _status.Text = UiText.PreparingRepair;
             var directory = InstallationRepair.RegisteredDirectory(_feed.Current, _registration);
             if (_beforeInstall != null && !await _beforeInstall(this))
             {
-                _status.Text = "已取消修复，当前连接已保留。";
+                _status.Text = UiText.RepairCanceled;
                 return;
             }
             token.ThrowIfCancellationRequested();
@@ -150,12 +150,12 @@ internal sealed class RepairWindow : Form
             Handoff = null;
             string message = ex switch
             {
-                OperationCanceledException when token.IsCancellationRequested => "已取消。",
-                OperationCanceledException => "操作超时，请稍后重试。",
-                HttpRequestException or HttpIOException => "网络连接中断，请稍后重试。",
+                OperationCanceledException when token.IsCancellationRequested => UiText.Canceled,
+                OperationCanceledException => UiText.TimedOut,
+                HttpRequestException or HttpIOException => UiText.NetworkInterrupted,
                 _ => ex.Message
             };
-            if (_report == null) ShowDetails("检查未完成", message);
+            if (_report == null) ShowDetails(UiText.CheckFailed, message);
             else _status.Text = message;
             _primary.Visible = true;
         }
@@ -163,7 +163,7 @@ internal sealed class RepairWindow : Form
         {
             _operation = null;
             _progress.Visible = false;
-            _close.Text = "关闭";
+            _close.Text = UiText.Close;
             _sources.Enabled = _verified == null;
             _primary.Enabled = true;
         }
@@ -189,7 +189,7 @@ internal sealed class RepairWindow : Form
             {
                 if (!option.Checked || _operation != null) return;
                 try { _preferences.SetDownloadSource(source.Domestic); }
-                catch (Exception ex) when (UpdatePreferences.IsAccessError(ex)) { _status.Text = "本次选择未能保存。"; }
+                catch (Exception ex) when (UpdatePreferences.IsAccessError(ex)) { _status.Text = UiText.PreferenceNotSaved; }
             };
             _sources.Controls.Add(option);
         }
@@ -208,7 +208,7 @@ internal sealed class RepairWindow : Form
                 if (_operation != operation || !option.Checked) return;
                 _progress.Style = value < 0 ? ProgressBarStyle.Marquee : ProgressBarStyle.Continuous;
                 if (value >= 0) _progress.Value = value;
-                _status.Text = value < 0 ? "正在下载修复包…" : $"正在下载修复包　{value}%";
+                _status.Text = value < 0 ? UiText.DownloadingRepair : string.Format(UiText.RepairPercent, value);
             });
             try
             {
@@ -217,7 +217,7 @@ internal sealed class RepairWindow : Form
             }
             catch (Exception ex) when (option == options[0] && !operation.IsCancellationRequested &&
                 ex is HttpRequestException or HttpIOException or OperationCanceledException)
-            { _status.Text = "下载中断，正在切换下载来源…"; }
+            { _status.Text = UiText.SwitchingSource; }
         }
         throw new HttpRequestException();
     }

@@ -25,11 +25,11 @@ internal sealed class UuDisplayRecovery(IRemoteControlHost host, IPrimaryDisplay
             var child = host.ChildResolution;
             if (mode == null || mode.Pixels == child) return;
             _before = new(target, child, mode);
-            host.Report($"恢复 UU 前，主屏为 {mode.Pixels.Width} × {mode.Pixels.Height}，子会话为 {child.Width} × {child.Height}。", LogLevel.Info);
+            host.Report(string.Format(UiText.ResolutionBeforeRecovery, mode.Pixels.Width, mode.Pixels.Height, child.Width, child.Height), LogLevel.Info);
         }
         catch (Exception ex)
         {
-            host.Report($"未能读取主屏分辨率，本次仅恢复 UU 串流（0x{ex.HResult:X8}）。", LogLevel.Warning);
+            host.Report(string.Format(UiText.MainResolutionError, ex.HResult), LogLevel.Warning);
         }
     }
 
@@ -60,7 +60,7 @@ internal sealed class UuDisplayRecovery(IRemoteControlHost host, IPrimaryDisplay
             {
                 Cancel();
                 if (current != null)
-                    host.Report($"UU 恢复后主屏已变化，保留当前的 {current.Pixels.Width} × {current.Pixels.Height}。", LogLevel.Info);
+                    host.Report(string.Format(UiText.ResolutionKept, current.Pixels.Width, current.Pixels.Height), LogLevel.Info);
                 return;
             }
 
@@ -84,9 +84,9 @@ internal sealed class UuDisplayRecovery(IRemoteControlHost host, IPrimaryDisplay
                 string size = $"{original.Pixels.Width} × {original.Pixels.Height}";
                 // 切换显示模式可能同步发回新的通知，_checking 会挡住这次重入。
                 if (display.Restore(target.Parent, current, original) && display.Read(target.Parent) == original)
-                    host.Report($"UU 恢复后主屏变为 {child.Width} × {child.Height}，已还原至 {size}。", LogLevel.Info);
+                    host.Report(string.Format(UiText.ResolutionRestored, child.Width, child.Height, size), LogLevel.Info);
                 else
-                    host.Report($"未能确认主屏已还原至 {size}，请检查 Windows 显示设置。", LogLevel.Warning);
+                    host.Report(string.Format(UiText.ResolutionUnconfirmed, size), LogLevel.Warning);
             }
             if (ReferenceEquals(_watch, watch)) Cancel();
         }
@@ -94,7 +94,7 @@ internal sealed class UuDisplayRecovery(IRemoteControlHost host, IPrimaryDisplay
         {
             if (!IsCurrent(watch)) return;
             Cancel();
-            host.Report($"未能核实 UU 恢复后的主屏设置（0x{ex.HResult:X8}）。", LogLevel.Warning);
+            host.Report(string.Format(UiText.ResolutionCheckError, ex.HResult), LogLevel.Warning);
         }
         finally
         {

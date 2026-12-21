@@ -57,7 +57,7 @@ public sealed record ChildSessionPreviewSettings
             throw new ArgumentOutOfRangeException(
                 nameof(resolution),
                 resolution,
-                "远端桌面分辨率必须通过 RemoteDesktopResolution 的宽高范围校验。");
+                UiText.ResolutionInvalid);
         }
 
         if (!Enum.IsDefined(scalingMode))
@@ -65,7 +65,7 @@ public sealed record ChildSessionPreviewSettings
             throw new ArgumentOutOfRangeException(
                 nameof(scalingMode),
                 scalingMode,
-                "不支持指定的预览缩放模式。");
+                UiText.ScalingInvalid);
         }
 
         Resolution = resolution;

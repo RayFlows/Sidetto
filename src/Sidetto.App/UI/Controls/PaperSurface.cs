@@ -31,7 +31,7 @@ internal sealed class PaperSurface : Panel
         {
             DoubleBuffered = true;
             using Stream stream = typeof(PaperSurface).Assembly.GetManifestResourceStream("Sidetto.App.GiltInnerFrame.svg")
-                ?? throw new InvalidDataException("缺少首页浅金内框。");
+                ?? throw new InvalidDataException(UiText.MissingFrame);
             _frame = Svg.SvgDocument.Open<Svg.SvgDocument>(stream);
         }
 

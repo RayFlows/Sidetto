@@ -46,15 +46,15 @@ public sealed class WindowsChildSessionTerminator : IChildSessionTerminator
 
         if (childSnapshot is null)
         {
-            throw new InvalidOperationException("当前没有可注销的子会话。");
+            throw new InvalidOperationException(UiText.NoSignOutTarget);
         }
 
         if (childSnapshot.StateQueryError is int error)
         {
-            throw new InvalidOperationException($"无法确认子会话 {childSnapshot.Id} 的状态（Win32 {error}），已取消注销。");
+            throw new InvalidOperationException(string.Format(UiText.SignOutUnknown, childSnapshot.Id, error));
         }
         if (confirmedChild.HasValue && confirmedChild.Value != childSnapshot.Id)
-            throw new InvalidOperationException("确认期间子会话编号已变化，请重新确认。");
+            throw new InvalidOperationException(UiText.SessionIdChanged);
 
         using Process currentProcess = Process.GetCurrentProcess();
         uint parentSessionId = checked((uint)currentProcess.SessionId);
@@ -63,7 +63,7 @@ public sealed class WindowsChildSessionTerminator : IChildSessionTerminator
         if (childSnapshot.Id.Value == parentSessionId)
         {
             throw new InvalidOperationException(
-                $"拒绝注销会话 {childSnapshot.Id}：它与当前父会话编号相同。");
+                string.Format(UiText.ParentSignOutBlocked, childSnapshot.Id));
         }
 
         if (!WTSLogoffSession(IntPtr.Zero, childSnapshot.Id.Value, wait: true))
@@ -71,7 +71,7 @@ public sealed class WindowsChildSessionTerminator : IChildSessionTerminator
             int errorCode = Marshal.GetLastPInvokeError();
             throw new Win32Exception(
                 errorCode,
-                $"{nameof(WTSLogoffSession)} 注销 {childSnapshot.Id} 失败（Win32 {errorCode}）：{new Win32Exception(errorCode).Message}");
+                string.Format(UiText.SignOutSystemError, nameof(WTSLogoffSession), childSnapshot.Id, errorCode, new Win32Exception(errorCode).Message));
         }
     }
 

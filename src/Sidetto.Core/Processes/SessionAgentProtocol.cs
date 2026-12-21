@@ -45,7 +45,7 @@ internal static class SessionAgentProtocol
         if (payload.Length is 0 or > MaximumFrameBytes)
         {
             throw new InvalidDataException(
-                $"内部启动协议帧长度 {payload.Length} 超出允许范围。");
+                string.Format(UiText.InvalidFrame, payload.Length));
         }
 
         byte[] header = new byte[sizeof(int)];
@@ -79,14 +79,14 @@ internal static class SessionAgentProtocol
         if (payloadLength <= 0 || payloadLength > maximumBytes)
         {
             throw new InvalidDataException(
-                $"内部启动协议帧长度 {payloadLength} 超出允许范围。");
+                string.Format(UiText.InvalidFrame, payloadLength));
         }
 
         byte[] payload = new byte[payloadLength];
         await stream.ReadExactlyAsync(payload, cancellationToken).ConfigureAwait(false);
 
         return JsonSerializer.Deserialize<TMessage>(payload)
-            ?? throw new InvalidDataException("内部启动协议帧没有包含有效消息。");
+            ?? throw new InvalidDataException(UiText.InvalidMessage);
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ internal static class SessionAgentProtocol
         const int maximumPngBytes = 256 * 1024 * 1024;
         if (length is < 24 or > maximumPngBytes)
         {
-            throw new InvalidDataException("子会话返回的 PNG 长度无效。");
+            throw new InvalidDataException(UiText.InvalidPngLength);
         }
 
         byte[] image = new byte[length];
@@ -148,13 +148,13 @@ internal static class SessionAgentProtocol
         ReadOnlySpan<byte> signature = [137, 80, 78, 71, 13, 10, 26, 10];
         if (!image.AsSpan(0, signature.Length).SequenceEqual(signature))
         {
-            throw new InvalidDataException("子会话未返回 PNG 图像。");
+            throw new InvalidDataException(UiText.MissingPng);
         }
 
         // PNG 的 IHDR 紧跟 8 字节签名；读回尺寸可防止过期或其他桌面画面混入当前请求。
         if (!image.AsSpan(12, 4).SequenceEqual("IHDR"u8))
         {
-            throw new InvalidDataException("子会话 PNG 缺少有效的 IHDR 图像头。");
+            throw new InvalidDataException(UiText.InvalidPngHeader);
         }
 
         uint actualWidth = BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(16, 4));
@@ -162,7 +162,7 @@ internal static class SessionAgentProtocol
         if (actualWidth != expectedWidth || actualHeight != expectedHeight)
         {
             throw new InvalidDataException(
-                $"子会话 PNG 尺寸为 {actualWidth}×{actualHeight}，预期 {expectedWidth}×{expectedHeight}。");
+                string.Format(UiText.InvalidPngSize, actualWidth, actualHeight, expectedWidth, expectedHeight));
         }
 
         return image;

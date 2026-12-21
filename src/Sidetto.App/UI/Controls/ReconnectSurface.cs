@@ -25,8 +25,8 @@ internal sealed class ReconnectSurface : Panel
         _detail = new Label { Font = body, ForeColor = Color.FromArgb(218, 208, 192), TextAlign = ContentAlignment.MiddleCenter };
         _cancel = new PaperCommandButton
         {
-            Text = "取消重连", Font = body, ForeColor = _title.ForeColor, FaceColor = Color.FromArgb(77, 67, 56),
-            AccessibleDescription = "断开连接，保留子会话和其中的程序。",
+            Text = UiText.CancelReconnect, Font = body, ForeColor = _title.ForeColor, FaceColor = Color.FromArgb(77, 67, 56),
+            AccessibleDescription = UiText.KeepSession,
         };
         _cancel.Click += cancel;
         Controls.AddRange([_title, _detail, _cancel]);

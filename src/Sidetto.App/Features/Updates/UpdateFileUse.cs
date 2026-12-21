@@ -33,9 +33,9 @@ internal static class UpdateFileUse
                 if (others.Length == 0) return;
                 // Windows 服务可能在主程序刚退出时短暂读取文件。后台复查，持续占用仍交给用户处理。
                 if (attempt < 4) { Thread.Sleep(250); continue; }
-                throw new IOException($"程序文件仍被占用（PID {string.Join("、", others)}）。请关闭其他 Sidetto 窗口或等待相关任务结束后重试。如需保留子会话，请先断开连接再关闭窗口。");
+                throw new IOException(string.Format(UiText.FilesInUse, string.Join(UiText.ListSeparator, others)));
             }
-            throw new IOException("安装目录的占用情况正在变化，请稍后重试。");
+            throw new IOException(UiText.FilesChanging);
         }
         finally { RmEndSession(session); }
     }
@@ -43,7 +43,7 @@ internal static class UpdateFileUse
     /// <summary>把 Windows 查询失败和确有占用分开报告，保留原窗口供用户重试。</summary>
     private static void Check(int error)
     {
-        if (error != 0) throw new IOException($"无法检查安装文件占用，请重试。{new Win32Exception(error).Message}");
+        if (error != 0) throw new IOException(string.Format(UiText.FileCheckFailed, new Win32Exception(error).Message));
     }
 
     // 固定布局与 RM_PROCESS_INFO 一致，前三个整数是进程号及创建时间 FILETIME。

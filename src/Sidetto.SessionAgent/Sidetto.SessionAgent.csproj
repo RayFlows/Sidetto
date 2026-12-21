@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="../Shared/MouseInputPermissions.cs" Link="Input/MouseInputPermissions.cs" />
     <Compile Include="../Shared/SettingsHotkey.cs" Link="Input/SettingsHotkey.cs" />
+    <Compile Include="../Shared/DisplayLanguage.cs" Link="DisplayLanguage.cs" />
     <ProjectReference Include="../Sidetto.Core/Sidetto.Core.csproj" />
   </ItemGroup>
 </Project>

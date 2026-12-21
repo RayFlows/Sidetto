@@ -99,7 +99,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         EnsureUiThread();
         var state = GetConnectionState();
         if (state != RdpPreviewConnectionState.Disconnected)
-            throw new InvalidOperationException("原生鼠标模式需在连接前配置。连接期间请使用 ChildMouseRelay。");
+            throw new InvalidOperationException(UiText.NativeMouse);
         PreparePreview();
         ConfigureRelativeMouse(GetActiveXOrThrow(), enabled);
         RelativeMouseMode = enabled;
@@ -121,7 +121,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         LastInputBlockFailure = null;
         if (DisconnectPending)
         {
-            LastInputBlockFailure = "正在断开预览连接。";
+            LastInputBlockFailure = UiText.ClosingPreview;
             return false;
         }
 
@@ -130,7 +130,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             if (!IsHandleCreated || !LoginCompleted || GetConnectionState() != RdpPreviewConnectionState.Connected)
             {
                 _inputBlocked = false;
-                LastInputBlockFailure = "子会话尚未完成登录。";
+                LastInputBlockFailure = UiText.LoginPending;
                 return false;
             }
 
@@ -148,10 +148,10 @@ public sealed class ChildSessionPreviewControl : AxHost
             {
                 case RdpInputBlockResult.WindowMissing:
                     _inputBlocked = false;
-                    LastInputBlockFailure = "未找到 RDP 输入窗口，无法确认当前输入状态。";
+                    LastInputBlockFailure = UiText.InputWindowMissing;
                     return false;
                 case RdpInputBlockResult.Failed:
-                    LastInputBlockFailure = "未能读回 RDP 输入窗口的目标状态。";
+                    LastInputBlockFailure = UiText.InputReadback;
                     FailClosed(hostWindow);
                     return false;
             }
@@ -161,7 +161,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             if (!blocked && GetConnectionState() == RdpPreviewConnectionState.Connected
                 && !RdpInputWindowControl.TryFocusInputWindow(hostWindow))
             {
-                LastInputBlockFailure = "解除拦截后未能把键盘焦点交还 RDP 输入窗口。";
+                LastInputBlockFailure = UiText.InputFocus;
                 FailClosed(hostWindow);
                 return false;
             }
@@ -221,19 +221,19 @@ public sealed class ChildSessionPreviewControl : AxHost
         {
             if (!IsHandleCreated)
             {
-                failure = "RDP 控件句柄已释放。";
+                failure = UiText.RdpDisposed;
                 return false;
             }
 
             int hookMode = blocked ? KeepSystemShortcutsLocal : SendSystemShortcutsToRemote;
             object securedSettings = GetComProperty(GetActiveXOrThrow(), "SecuredSettings2")
-                ?? throw new InvalidOperationException("RDP ActiveX 没有提供 SecuredSettings2 接口。");
+                ?? throw new InvalidOperationException(UiText.SecuredSettingsMissing);
             SetComProperty(securedSettings, "KeyboardHookMode", hookMode);
             object? actual = GetComProperty(securedSettings, "KeyboardHookMode");
             if (actual is null
                 || Convert.ToInt32(actual, System.Globalization.CultureInfo.InvariantCulture) != hookMode)
             {
-                failure = $"KeyboardHookMode 读回 {actual?.ToString() ?? "(空)"}，期望 {hookMode}。";
+                failure = string.Format(UiText.HookModeMismatch, actual?.ToString() ?? UiText.EmptyValue, hookMode);
                 return false;
             }
 
@@ -250,7 +250,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     private static void ConfigureRelativeMouse(object activeX, bool enabled)
     {
         object settings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException("RDP 控件没有返回鼠标设置。");
+            ?? throw new InvalidOperationException(UiText.MouseSettingsMissing);
         try
         {
             object value = enabled;
@@ -268,7 +268,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         }
         catch (Exception ex) when (ex is TargetInvocationException or COMException or MissingMethodException)
         {
-            throw new InvalidOperationException("Windows RDP 控件未接受游戏鼠标模式。", UnwrapComException(ex));
+            throw new InvalidOperationException(UiText.MouseRejected, UnwrapComException(ex));
         }
     }
 
@@ -292,13 +292,13 @@ public sealed class ChildSessionPreviewControl : AxHost
         RdpPreviewConnectionState connectionState = GetConnectionState();
         if (connectionState == RdpPreviewConnectionState.Connecting)
         {
-            throw new InvalidOperationException("RDP 连接建立期间不能修改预览设置。");
+            throw new InvalidOperationException(UiText.PreviewBusy);
         }
 
         if (connectionState == RdpPreviewConnectionState.Connected
             && settings.Resolution != _settings.Resolution)
         {
-            throw new InvalidOperationException("远端分辨率只在建立连接时生效；请先断开预览，再更改分辨率。");
+            throw new InvalidOperationException(UiText.DisconnectResolution);
         }
 
         if (_settings == settings)
@@ -335,7 +335,7 @@ public sealed class ChildSessionPreviewControl : AxHost
 
         if (GetConnectionState() != RdpPreviewConnectionState.Disconnected)
         {
-            throw new InvalidOperationException("请先断开预览，再更改子会话音频模式。");
+            throw new InvalidOperationException(UiText.DisconnectAudioMode);
         }
 
         if (_audioMode == audioMode)
@@ -398,13 +398,13 @@ public sealed class ChildSessionPreviewControl : AxHost
         cancellationToken.ThrowIfCancellationRequested();
         if (!Application.MessageLoop || _waitingForConnection)
         {
-            throw new InvalidOperationException("需要运行中的 UI 消息循环，且不能重复建立连接。");
+            throw new InvalidOperationException(UiText.MissingLoop);
         }
 
         ISessionInspector inspector = CreateSessionInspector();
         if (expected.HasValue && inspector.TryGetChildSession()?.Id != expected)
         {
-            throw new InvalidOperationException("原子会话已结束或被替换，拒绝建立新的替代会话。");
+            throw new InvalidOperationException(UiText.SessionReplaced);
         }
 
         bool initiated = false;
@@ -427,14 +427,14 @@ public sealed class ChildSessionPreviewControl : AxHost
                 lastObservedChild = inspector.TryGetChildSession();
                 if (expected.HasValue && lastObservedChild is not null && lastObservedChild.Id != expected)
                 {
-                    throw new InvalidOperationException($"期望重连 {expected}，Windows 为连接分配了 {lastObservedChild.Id}。");
+                    throw new InvalidOperationException(string.Format(UiText.WrongReconnect, expected, lastObservedChild.Id));
                 }
                 if (state == RdpPreviewConnectionState.Connected && lastObservedChild?.IsDesktopReady == true)
                 {
                     SessionSnapshot child = VerifyConnectedChildSession();
                     if (expected.HasValue && child.Id != expected)
                     {
-                        throw new InvalidOperationException("连接期间子会话身份发生变化。");
+                        throw new InvalidOperationException(UiText.IdentityChanged);
                     }
 
                     return child;
@@ -443,17 +443,16 @@ public sealed class ChildSessionPreviewControl : AxHost
                 if (state == RdpPreviewConnectionState.Disconnected && Environment.TickCount64 - start > 500)
                 {
                     object? reason = GetComProperty(GetActiveXOrThrow(), "ExtendedDisconnectReason");
-                    throw new InvalidOperationException($"子会话连接已断开。原因 {DisconnectReason}，扩展原因 {reason}，致命错误 {FatalError}。");
+                    throw new InvalidOperationException(string.Format(UiText.ConnectionLost, DisconnectReason, reason, FatalError));
                 }
 
                 if (Environment.TickCount64 - start > 30000)
                 {
                     string stateQuery = lastObservedChild?.StateQueryError is int error
-                        ? $"，WTS 状态查询错误：{error}"
+                        ? string.Format(UiText.WtsError, error)
                         : string.Empty;
                     throw new TimeoutException(
-                        $"等待活动子会话超过 30 秒，预览状态：{state}，目标会话：{lastObservedChild?.Id.ToString() ?? "未分配"}{stateQuery}。" +
-                        $"桌面锁定：{lastObservedChild?.IsLocked?.ToString() ?? "未知"}，RDP 登录完成通知：{LoginCompleted}，登录通知码：{LastLogonNotice?.ToString() ?? "未收到"}。");
+                        string.Format(UiText.SessionTimeout, state, lastObservedChild?.Id.ToString() ?? UiText.UnassignedId, stateQuery, lastObservedChild?.IsLocked?.ToString() ?? UiText.Unknown, LoginCompleted, LastLogonNotice?.ToString() ?? UiText.NotReceived));
                 }
 
                 await Task.Delay(100, cancellationToken);
@@ -606,7 +605,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             1 => RdpPreviewConnectionState.Connected,
             2 => RdpPreviewConnectionState.Connecting,
             _ => throw new InvalidOperationException(
-                $"RDP ActiveX 返回了未知连接状态 {state}。"),
+                string.Format(UiText.ActiveXState, state)),
         };
     }
 
@@ -643,7 +642,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             or ArgumentException)
         {
             throw new InvalidOperationException(
-                "无法将 RDP ActiveX 配置为固定分辨率的本机子会话预览。",
+                UiText.FixedResolutionError,
                 UnwrapComException(ex));
         }
     }
@@ -777,16 +776,16 @@ public sealed class ChildSessionPreviewControl : AxHost
 
         if (GetConnectionState() != RdpPreviewConnectionState.Disconnected)
         {
-            throw new InvalidOperationException("只有已断开的预览控件才能发起连接。");
+            throw new InvalidOperationException(UiText.AlreadyConnected);
         }
 
         ISessionInspector inspector = CreateSessionInspector();
         if (expected.HasValue && inspector.TryGetChildSession()?.Id != expected)
-            throw new InvalidOperationException("原子会话已结束或被替换，已取消重连。");
+            throw new InvalidOperationException(UiText.NoOriginalSession);
         if (!inspector.IsChildSessionsEnabled())
         {
             throw new InvalidOperationException(
-                "Windows 子会话功能尚未启用。请通过独立的系统设置流程显式启用后重试。");
+                UiText.EnableFirst);
         }
 
         // 每次新连接都会重建内部输入窗口，旧句柄缓存必须丢弃。
@@ -804,7 +803,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             ConfigureDisplaySettings(GetActiveXOrThrow(), _settings);
             // ActiveX 会跨连接复用，先恢复登录页的快捷键归属和输入窗口。
             if (!TryApplyKeyboardHookMode(false, out var failure))
-                throw new InvalidOperationException($"无法恢复登录页的键盘输入。{failure}");
+                throw new InvalidOperationException(string.Format(UiText.RestoreKeyboard, failure));
             _ = RdpInputWindowControl.SetEnabled(Handle, enabled: true);
             if (_relativeMouseConfigured) ConfigureRelativeMouse(GetActiveXOrThrow(), RelativeMouseMode);
             _expectedConnectionTarget = expected;
@@ -829,7 +828,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             TryClearRdpPassword();
             // 连接属性未能设置或 COM 调用失败时立即中止，不允许继续为普通服务器或父桌面建立连接。
             throw new InvalidOperationException(
-                "无法将 RDP ActiveX 安全配置为本机子会话连接；连接请求已中止。",
+                UiText.LocalConnectionError,
                 UnwrapComException(ex));
         }
     }
@@ -885,7 +884,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (GetConnectionState() != RdpPreviewConnectionState.Connected)
         {
             throw new InvalidOperationException(
-                "RDP 预览控件尚未进入 Connected 状态，不能确认子会话身份。");
+                UiText.VerifyAfterConnect);
         }
 
         ISessionInspector inspector = CreateSessionInspector();
@@ -895,7 +894,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (childSession is null)
         {
             throw new InvalidOperationException(
-                "RDP 控件已连接，但 Windows 未报告当前父会话存在子会话。");
+                UiText.ChildMissing);
         }
 
         if (!childSession.IsChildSession || childSession.Id == parentSession.Id
@@ -903,20 +902,20 @@ public sealed class ChildSessionPreviewControl : AxHost
             || (_connectionTarget.HasValue && childSession.Id != _connectionTarget))
         {
             throw new InvalidOperationException(
-                $"RDP 控件连接目标无法确认为独立子会话（父会话：{parentSession.Id}，目标：{childSession.Id}）。");
+                string.Format(UiText.IndependentSessionError, parentSession.Id, childSession.Id));
         }
 
         if (childSession.ConnectionState != SessionConnectionState.Active)
         {
             throw new InvalidOperationException(
-                $"子会话 {childSession.Id} 当前状态为 {childSession.ConnectionState}，不是活动状态。");
+                string.Format(UiText.InactiveSession, childSession.Id, childSession.ConnectionState));
         }
 
         if (!childSession.IsDesktopReady)
         {
             throw new InvalidOperationException(childSession.IsLocked == true
-                ? $"子会话 {childSession.Id} 已锁定，请在预览内解锁。"
-                : $"子会话 {childSession.Id} 的解锁状态未知。");
+                ? string.Format(UiText.LockedSession, childSession.Id)
+                : string.Format(UiText.UnknownLock, childSession.Id));
         }
 
         _connectionTarget = childSession.Id;
@@ -934,7 +933,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     {
         return _sessionInspectorFactory()
             ?? throw new InvalidOperationException(
-                "会话观察器工厂返回了 null，已中止连接操作。");
+                UiText.ObserverMissing);
     }
 
     /// <summary>
@@ -958,7 +957,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         RdpPreviewConnectionState state = GetConnectionState();
         if (state == RdpPreviewConnectionState.Disconnected)
         {
-            throw new InvalidOperationException("预览控件当前未连接。");
+            throw new InvalidOperationException(UiText.NotConnectedPreview);
         }
 
         // COM 调用期间可能重入宿主的消息循环，先标记断开，旧窗口的缓存由断开回调清除。
@@ -971,7 +970,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         {
             DisconnectPending = false;
             if (ex is TargetInvocationException { InnerException: COMException error })
-                throw new InvalidOperationException($"RDP 拒绝断开预览（0x{error.HResult:X8}）。", error);
+                throw new InvalidOperationException(string.Format(UiText.RdpRefused, error.HResult), error);
             throw;
         }
         TryClearRdpPassword();
@@ -988,13 +987,13 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
         {
             throw new InvalidOperationException(
-                "RDP ActiveX 控件必须在 STA UI 线程中调用。");
+                UiText.RdpSta);
         }
 
         if (IsHandleCreated && InvokeRequired)
         {
             throw new InvalidOperationException(
-                "RDP ActiveX 控件只能由创建该控件的 UI 线程调用。");
+                UiText.RdpThread);
         }
     }
 
@@ -1009,7 +1008,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     {
         return GetOcx()
             ?? throw new InvalidOperationException(
-                "RDP ActiveX 尚未创建，不能读取或调用其 COM 接口。");
+                UiText.RdpNotCreated);
     }
 
     /// <summary>
@@ -1033,7 +1032,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         extendedSettings.GetProperty(ChildSessionProperty, out object childSessionValue);
 
         object? advancedSettings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException("RDP ActiveX 没有提供 AdvancedSettings9 接口。");
+            ?? throw new InvalidOperationException(UiText.RdpAdvanced);
 
         // 允许系统协商回环认证；Connect 成功后仍需等待用户登录及 WTS 活动状态。
         SetComProperty(advancedSettings, "EnableCredSspSupport", true);
@@ -1041,7 +1040,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         // 宿主最大化时 ActiveX 仍处于窗口模式。连接前指定快捷键目标，让系统控件随焦点处理转发。
         // 观看模式需要登录完成后再把归属改回本机，因此这里始终以控制模式建立连接。
         object securedSettings = GetComProperty(activeX, "SecuredSettings2")
-            ?? throw new InvalidOperationException("RDP ActiveX 没有提供 SecuredSettings2 接口。");
+            ?? throw new InvalidOperationException(UiText.SecuredSettingsMissing);
         SetComProperty(securedSettings, "KeyboardHookMode", SendSystemShortcutsToRemote);
         SetComProperty(advancedSettings, "EnableWindowsKey", 1);
         VerifyIntegerProperty(securedSettings, "KeyboardHookMode", SendSystemShortcutsToRemote);
@@ -1058,7 +1057,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (!Convert.ToBoolean(childSessionValue, System.Globalization.CultureInfo.InvariantCulture))
         {
             throw new InvalidOperationException(
-                $"RDP ActiveX 未能确认扩展属性 {ChildSessionProperty} 已启用。");
+                string.Format(UiText.RdpPropertyUnconfirmed, ChildSessionProperty));
         }
     }
 
@@ -1097,7 +1096,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     private static void ConfigurePreviewScaling(object activeX, PreviewScalingMode scalingMode)
     {
         object advancedSettings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException("RDP ActiveX 没有提供 AdvancedSettings9 接口。");
+            ?? throw new InvalidOperationException(UiText.RdpAdvanced);
         bool smartSizing = scalingMode == PreviewScalingMode.Adaptive;
         SetComProperty(advancedSettings, "SmartSizing", smartSizing);
         VerifyBooleanProperty(advancedSettings, "SmartSizing", smartSizing);
@@ -1111,7 +1110,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     private static void ConfigureAudioMode(object activeX, ChildSessionAudioMode audioMode)
     {
         object advancedSettings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException("RDP ActiveX 没有提供 AdvancedSettings9 接口。");
+            ?? throw new InvalidOperationException(UiText.RdpAdvanced);
         SetComProperty(advancedSettings, "AudioRedirectionMode", (int)audioMode);
         VerifyIntegerProperty(advancedSettings, "AudioRedirectionMode", (int)audioMode);
     }
@@ -1126,7 +1125,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (audioMode is not ChildSessionAudioMode.DoNotPlay
             and not ChildSessionAudioMode.RedirectToThisComputer)
         {
-            throw new ArgumentOutOfRangeException(nameof(audioMode), audioMode, "不支持指定的子会话音频输出模式。");
+            throw new ArgumentOutOfRangeException(nameof(audioMode), audioMode, UiText.AudioUnsupported);
         }
     }
 
@@ -1216,9 +1215,9 @@ public sealed class ChildSessionPreviewControl : AxHost
         {
             // 宿主会记录异常文本，身份字段只指出失败的属性，不带入账户值。
             if (propertyName is "UserName" or "Domain")
-                throw new InvalidOperationException($"RDP ActiveX 未接受登录属性 {propertyName}。");
+                throw new InvalidOperationException(string.Format(UiText.SignInProperty, propertyName));
             throw new InvalidOperationException(
-                $"RDP ActiveX 属性 {propertyName} 读回值为“{actualValue}”，预期为“{expectedValue}”。");
+                string.Format(UiText.RdpStringMismatch, propertyName, actualValue, expectedValue));
         }
     }
 
@@ -1237,7 +1236,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (actualValue != expectedValue)
         {
             throw new InvalidOperationException(
-                $"RDP ActiveX 属性 {propertyName} 读回值为 {actualValue}，预期为 {expectedValue}。");
+                string.Format(UiText.RdpValueMismatch, propertyName, actualValue, expectedValue));
         }
     }
 
@@ -1256,7 +1255,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         if (actualValue != expectedValue)
         {
             throw new InvalidOperationException(
-                $"RDP ActiveX 属性 {propertyName} 读回值为 {actualValue}，预期为 {expectedValue}。");
+                string.Format(UiText.RdpValueMismatch, propertyName, actualValue, expectedValue));
         }
     }
 

@@ -18,7 +18,7 @@ internal sealed class DrawerCollapseTab : Button
     /// <summary>建立侧栏把手并复用日志气泡的样式。提示只供阅读，鼠标与键盘继续操作原按钮。</summary>
     internal DrawerCollapseTab(Color paper, Color ink, Font hintFont)
     {
-        AccessibleName = "收起侧栏";
+        AccessibleName = UiText.Collapse;
         ForeColor = ink;
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;

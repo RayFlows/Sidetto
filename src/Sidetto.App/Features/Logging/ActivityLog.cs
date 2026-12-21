@@ -44,7 +44,7 @@ internal sealed class ActivityLog : IDisposable
         }
         catch (Exception ex) when (ActivityLogStore.IsFileError(ex))
         {
-            if (!_writeFailed) _display($"[{now:HH:mm:ss}] WARNING  本机日志写入失败：{ex.Message}", LogLevel.Warning);
+            if (!_writeFailed) _display(string.Format(UiText.LogWriteError, now, ex.Message), LogLevel.Warning);
             _writeFailed = true;
         }
         _display(line, level);
@@ -60,7 +60,7 @@ internal sealed class ActivityLog : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
         {
-            Append($"无法打开日志文件夹：{ex.Message}", LogLevel.Error);
+            Append(string.Format(UiText.LogOpenError, ex.Message), LogLevel.Error);
         }
     }
 

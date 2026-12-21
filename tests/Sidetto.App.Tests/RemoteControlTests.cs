@@ -105,7 +105,7 @@ public sealed class RemoteControlTests
         await rig.Flow.RunAsync(reason, Target, automatic: true);
         if (interrupted)
         {
-            string app = reason == RemoteCheck.ToDesk ? "ToDesk" : "UU 远程";
+            string app = reason == RemoteCheck.ToDesk ? "ToDesk" : UiText.UuName;
             CollectionAssert.AreEqual(new[] { PreviewProgress.PrepareRemote(app),
                 reason == RemoteCheck.ToDesk ? PreviewProgress.RestoreToDesk : PreviewProgress.RestoreUu,
                 PreviewProgress.ResumeRemote(app, true) }, seen);
@@ -116,10 +116,10 @@ public sealed class RemoteControlTests
 
     /// <summary>恢复请求失败或始终没有观察到远控切回时，重连页须保留对应应用和未确认的提示。</summary>
     [TestMethod]
-    [DataRow("UU 远程", true)]
-    [DataRow("UU 远程", false)]
-    [DataRow("ToDesk", false)]
-    public async Task ReconnectingDoesNotImplyDesktopRecovery(string app, bool reject)
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    public async Task ReconnectingDoesNotImplyDesktopRecovery(bool toDesk, bool reject)
     {
         var rig = new Fixture { Reject = reject, Replacement = null };
         PreviewProgress? resume = null;
@@ -127,9 +127,9 @@ public sealed class RemoteControlTests
         {
             if (ms == 500 && rig.Link == RemoteLink.Connected) resume = rig.Flow.Progress;
         };
-        await rig.Flow.RunAsync(app == "ToDesk" ? RemoteCheck.ToDesk : RemoteCheck.Manual, Target);
-        Assert.AreEqual(PreviewProgress.ResumeRemote(app, false), resume);
-        StringAssert.Contains(resume?.ReconnectDetail, "未能确认");
+        await rig.Flow.RunAsync(toDesk ? RemoteCheck.ToDesk : RemoteCheck.Manual, Target);
+        Assert.AreEqual(PreviewProgress.ResumeRemote(toDesk ? "ToDesk" : UiText.UuName, false), resume);
+        StringAssert.Contains(resume?.ReconnectDetail, DisplayLanguage.IsEnglish ? "Couldn't confirm" : "未能确认");
         Assert.IsNull(rig.Flow.Progress);
     }
 

@@ -21,7 +21,7 @@ internal static class TheatreTypography
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Artwork", "Fonts", $"HarmonyOS_Sans_SC_{weight}.ttf");
             if (AddFontResourceEx(path, 0x10, 0) == 0)
-                throw new InvalidDataException($"无法加载预览字体：{Path.GetFileName(path)}");
+                throw new InvalidDataException(string.Format(UiText.FontMissing, Path.GetFileName(path)));
             Fonts.AddFontFile(path);
         }
         Family = Fonts.Families.Single();

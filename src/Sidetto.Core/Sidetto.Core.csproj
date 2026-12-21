@@ -10,4 +10,10 @@
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <Import Project="../Shared/UiText.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sidetto" />
+    <InternalsVisibleTo Include="Sidetto.App.Tests" />
+    <InternalsVisibleTo Include="Sidetto.App.FrameCheck" />
+  </ItemGroup>
 </Project>

@@ -26,6 +26,12 @@ internal static class InstallWorker
         bool repair = false;
         try
         {
+            // 旧版交接只传两个参数。新版从发起更新或修复的窗口取得本次显示语言。
+            if (args is [_, _, DisplayLanguage.English or DisplayLanguage.Chinese])
+            {
+                DisplayLanguage.Apply(args[2]);
+                args = args[..2];
+            }
             if (args is not [var pid, var pipeName] || !int.TryParse(pid, CultureInfo.InvariantCulture, out int id) ||
                 !Regex.IsMatch(pipeName, @"\A(?:(?:Sidetto|SideStage)\.Update|Sidetto\.Repair)\.[0-9a-f]{32}\z")) return 2;
             repair = pipeName.StartsWith("Sidetto.Repair.", StringComparison.Ordinal);
@@ -43,13 +49,13 @@ internal static class InstallWorker
             var path = new StringBuilder(32768);
             int size = path.Capacity;
             if (GetProcessId(parent) != id || !QueryFullProcessImageName(parent, 0, path, ref size))
-                throw new IOException("无法识别原程序。");
+                throw new IOException(UiText.UnknownOriginal);
             string app = path.ToString();
             string host = Path.GetFileName(app);
             string alternate = repair ? "Sidetto.Updater.exe" : "SideStage.exe";
             if (!host.Equals("Sidetto.exe", StringComparison.OrdinalIgnoreCase) &&
                 !host.Equals(alternate, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("无法确认发起更新的主程序。");
+                throw new IOException(UiText.UpdateRequester);
             string name = input.ReadLine() ?? "", hash = input.ReadLine() ?? "";
             if (!Regex.IsMatch(name, @"\A(?:SideStage|Sidetto)-[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[0-9]+)?-Setup-x64\.exe\z") ||
                 !Regex.IsMatch(hash, @"\A[0-9a-f]{64}\z")) return 2;
@@ -67,11 +73,11 @@ internal static class InstallWorker
             // 将只读文件锁保持到安装结束，避免验证和执行之间有其他写入。
             using var file = File.OpenRead(installer);
             if ((manifest != null && file.Length != manifest.Size) || Convert.ToHexStringLower(SHA256.HashData(file)) != hash)
-                throw new IOException("安装包复核失败，请重新下载。");
+                throw new IOException(UiText.DownloadAgain);
             output.WriteLine("READY");
             if (input.ReadLine() != "INSTALL") return 2;
             committed = true;
-            if (WaitForSingleObject(parent, 30000) != 0) throw new IOException("原窗口没有退出，未开始安装。");
+            if (WaitForSingleObject(parent, 30000) != 0) throw new IOException(UiText.AppStillOpen);
             // 用户可能在检查后更换过文件，写入之前再确认目录里没有链接。
             if (manifest != null)
                 InstallationRepair.InspectAsync(appDirectory, manifest, CancellationToken.None).GetAwaiter().GetResult();
@@ -82,18 +88,19 @@ internal static class InstallWorker
             // 已在主窗口确认安装：跳过向导选择页，只显示真实的文件安装进度，不再弹出第二次确认。
             foreach (string arg in new[] { "/SILENT", "/NOCANCEL", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
                 "/SP-", updateArgument, $"/DIR={Path.GetDirectoryName(app)}", $"/LOG={log}" }) start.ArgumentList.Add(arg);
+            start.ArgumentList.Add(DisplayLanguage.IsEnglish ? "/LANG=en" : "/LANG=zhcn");
             if (repair) start.ArgumentList.Add("/SIDETTOREPAIR=1");
-            using var setup = Process.Start(start) ?? throw new IOException("无法启动安装器。");
+            using var setup = Process.Start(start) ?? throw new IOException(UiText.InstallerFailed);
             setup.WaitForExit();
-            if (setup.ExitCode != 0) throw new IOException($"安装未完成（退出码 {setup.ExitCode}）。请查看：\n{log}");
+            if (setup.ExitCode != 0) throw new IOException(string.Format(UiText.InstallerExit, setup.ExitCode, log));
             if (manifest != null && InstallationRepair.InspectAsync(appDirectory, manifest, CancellationToken.None)
                 .GetAwaiter().GetResult().Length != 0)
-                throw new IOException("修复后仍有文件与发行清单不符，请重新下载安装包。");
+                throw new IOException(UiText.RepairMismatch);
             installed = true;
             // 安装包名已经过签名清单和摘要复核。按对应的固定入口重启，避免打开目录中残留的旧版。
             string target = Path.Combine(appDirectory, sidetto ? "Sidetto.exe" : "SideStage.exe");
             using var restarted = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = appDirectory })
-                ?? throw new IOException("Windows 没有接受启动请求。");
+                ?? throw new IOException(UiText.LaunchRejected);
             return 0;
         }
         catch (Exception ex)
@@ -103,9 +110,9 @@ internal static class InstallWorker
                 // 原窗口已经退出，将启动失败原因保存在本次更新目录，方便从安装日志旁找到。
                 try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "restart-error.log"), ex.Message); }
                 catch (Exception writeError) when (writeError is IOException or UnauthorizedAccessException) { }
-                MessageBox(0, $"新版已安装。请从开始菜单打开新版本。\n\n{ex.Message}", "Sidetto 未能自动重启", 0x30);
+                MessageBox(0, string.Format(UiText.RestartManually, ex.Message), UiText.RestartFailed, 0x30);
             }
-            else if (committed) MessageBox(0, ex.Message, repair ? "Sidetto 修复未完成" : "Sidetto 更新未完成", 0x10);
+            else if (committed) MessageBox(0, ex.Message, repair ? UiText.RepairFailed : UiText.UpdateFailed, 0x10);
             return 1;
         }
     }

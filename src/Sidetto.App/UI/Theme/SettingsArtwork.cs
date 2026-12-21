@@ -15,7 +15,7 @@ internal sealed class SettingsArtwork : IDisposable
     /// <summary>按项目文件里的资源名打开素材。打包后的应用也从程序集读取。</summary>
     private static Stream Open(string name) =>
         typeof(SettingsArtwork).Assembly.GetManifestResourceStream($"Sidetto.App.{name}")
-        ?? throw new InvalidDataException($"缺少设置页图片 {name}。");
+        ?? throw new InvalidDataException(string.Format(UiText.ArtworkMissing, name));
 
     /// <summary>复制原图的透明像素，释放资源流后仍可按不同 DPI 采样。</summary>
     internal static Bitmap LoadImage(string name)

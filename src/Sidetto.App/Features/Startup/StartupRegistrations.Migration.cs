@@ -90,7 +90,7 @@ internal sealed partial class StartupRegistrations
     {
         var folder = new DirectoryInfo(directory);
         if (UserDataMigration.IsLink(folder) || folder.Parent != null && UserDataMigration.IsLink(folder.Parent))
-            throw new IOException("启动项备份目录是文件系统链接。");
+            throw new IOException(UiText.BackupLink);
     }
 
     /// <summary>同一编号只能有一种原始动作。重试时可以复用完全一致的备份。</summary>
@@ -100,7 +100,7 @@ internal sealed partial class StartupRegistrations
         {
             if (UserDataMigration.IsLink(new FileInfo(path)) ||
                 new[] { ".lnk", ".task", ".run", ".expand" }.Any(ext => ext != Path.GetExtension(path) && File.Exists(Path.ChangeExtension(path, ext))))
-                throw new IOException("启动项备份存在冲突，已保留原登记。");
+                throw new IOException(UiText.BackupConflict);
         }
     }
 
@@ -115,7 +115,7 @@ internal sealed partial class StartupRegistrations
             finally { Retire(temp); }
         }
         if (!contents.AsSpan().SequenceEqual(File.ReadAllBytes(current)))
-            throw new IOException("新旧启动项备份内容不同，已保留原登记。");
+            throw new IOException(UiText.BackupMismatch);
     }
 
     /// <summary>断电可能发生在入口切换和删除旧备份之间。仅清理由当前登记确认并逐字节比对过的副本。</summary>

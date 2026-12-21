@@ -51,12 +51,12 @@ internal sealed class ParentRecovery(
         {
             var result = await recover(child, lifetime.Token);
             if (!lifetime.IsCancellationRequested)
-                report($"子会话 {child.Value}：{result.Detail}", result.InputReady ? LogLevel.Info : LogLevel.Warning);
+                report(string.Format(UiText.ChildMessage, child.Value, result.Detail), result.InputReady ? LogLevel.Info : LogLevel.Warning);
         }
         catch (Exception ex)
         {
             if (!lifetime.IsCancellationRequested)
-                report($"子会话 {child.Value} 未能自动接回主桌面：{ex.Message}", LogLevel.Warning);
+                report(string.Format(UiText.RecoveryError, child.Value, ex.Message), LogLevel.Warning);
         }
         finally { if (ReferenceEquals(_pending, lifetime)) _pending = null; }
     }

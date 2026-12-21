@@ -36,10 +36,10 @@ internal static class ProtectedStartupStore
             rights.AddAccessRule(new(writer, FileSystemRights.FullControl, descend, PropagationFlags.None, AccessControlType.Allow));
         rights.AddAccessRule(new(identity.User!, FileSystemRights.ReadAndExecute, descend, PropagationFlags.None, AccessControlType.Allow));
         if (create) folder.Create(rights);
-        if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("受保护的启动目录是重解析点。");
+        if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(UiText.ProtectedLink);
         var actual = folder.GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access);
         if (!Administrators.Equals(actual.GetOwner(typeof(SecurityIdentifier))) ||
             actual.GetSecurityDescriptorSddlForm(AccessControlSections.Access) != rights.GetSecurityDescriptorSddlForm(AccessControlSections.Access))
-            throw new UnauthorizedAccessException("受保护的启动目录权限与预期不符。");
+            throw new UnauthorizedAccessException(UiText.ProtectedPermissions);
     }
 }

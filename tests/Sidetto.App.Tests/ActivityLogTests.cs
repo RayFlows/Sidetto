@@ -32,7 +32,7 @@ public sealed class ActivityLogTests
         activity.Append("第二条", LogLevel.Error);
         Assert.HasCount(3, entries);
         Assert.AreEqual(LogLevel.Warning, entries[0].Level);
-        Assert.Contains("本机日志写入失败", entries[0].Line);
+        Assert.Contains(DisplayLanguage.IsEnglish ? "Couldn't write to the local log" : "本机日志写入失败", entries[0].Line);
         Assert.Contains("INFO  第一条", entries[1].Line);
         Assert.Contains("ERROR  第二条", entries[2].Line);
         File.Delete(path);
@@ -45,19 +45,19 @@ public sealed class ActivityLogTests
 
     /// <summary>同一数值在登录与断开事件中含义不同，进度、可重试的拒绝与终止错误须分别显示。</summary>
     [TestMethod]
-    [DataRow(RdpPreviewEvent.LogonNotice, -2, "Info", "继续登录")]
-    [DataRow(RdpPreviewEvent.LogonNotice, 0, "Warning", "未接受登录凭据")]
-    [DataRow(RdpPreviewEvent.LogonNotice, 1, "Warning", "更改密码")]
-    [DataRow(RdpPreviewEvent.LogonNotice, 45678, "Info", "登录通知")]
-    [DataRow(RdpPreviewEvent.Disconnected, 1, "Info", "本地断开")]
-    [DataRow(RdpPreviewEvent.Disconnected, 264, "Error", "超时")]
-    [DataRow(RdpPreviewEvent.FatalError, 100, "Error", "致命错误")]
-    public void RdpLogPreservesMeaningAndCode(RdpPreviewEvent kind, int code, string severity, string meaning)
+    [DataRow(RdpPreviewEvent.LogonNotice, -2, "Info", "继续登录", "signing you in")]
+    [DataRow(RdpPreviewEvent.LogonNotice, 0, "Warning", "未接受登录凭据", "didn't accept your credentials")]
+    [DataRow(RdpPreviewEvent.LogonNotice, 1, "Warning", "更改密码", "Change your password")]
+    [DataRow(RdpPreviewEvent.LogonNotice, 45678, "Info", "登录通知", "sign-in notification")]
+    [DataRow(RdpPreviewEvent.Disconnected, 1, "Info", "本地断开", "This PC ended the connection")]
+    [DataRow(RdpPreviewEvent.Disconnected, 264, "Error", "超时", "timed out")]
+    [DataRow(RdpPreviewEvent.FatalError, 100, "Error", "致命错误", "fatal error")]
+    public void RdpLogPreservesMeaningAndCode(RdpPreviewEvent kind, int code, string severity, string chinese, string english)
     {
         var entry = RdpActivityLog.Describe(new(kind, code));
         Assert.AreEqual(severity, entry.Level.ToString());
-        Assert.Contains(meaning, entry.Message);
-        Assert.Contains($" {code}）", entry.Message);
+        Assert.Contains(DisplayLanguage.IsEnglish ? english : chinese, entry.Message);
+        Assert.Contains(DisplayLanguage.IsEnglish ? $" {code})" : $" {code}）", entry.Message);
     }
 
     /// <summary>生成与首版完全相同的文件名，并设置确定的大小和历史写入时间。</summary>
@@ -122,7 +122,7 @@ public sealed class ActivityLogTests
         Assert.HasCount(3, files);
         var largest = files.MaxBy(file => file.Length)!;
         Assert.IsTrue(largest.Length <= ActivityLogStore.SegmentBytes);
-        Assert.EndsWith("（单条日志过长，已截断）" + Environment.NewLine, File.ReadAllText(largest.FullName, new UTF8Encoding(false, true)));
+        Assert.EndsWith(UiText.LogTruncated + Environment.NewLine, File.ReadAllText(largest.FullName, new UTF8Encoding(false, true)));
         store.Maintain(_now.AddDays(16));
         Assert.IsEmpty(_root.GetFiles());
     }

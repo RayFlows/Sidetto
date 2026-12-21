@@ -31,7 +31,7 @@ internal sealed class UpdateDownload
         IProgress<int> progress, CancellationToken cancel)
     {
         if (string.IsNullOrEmpty(publicKey) || !offer.Sources.Contains(source))
-            throw new InvalidDataException("此构建没有可信的更新来源或发布公钥。");
+            throw new InvalidDataException(UiText.UntrustedSource);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(TimeSpan.FromMinutes(12));
         var token = limit.Token;
@@ -40,13 +40,13 @@ internal sealed class UpdateDownload
         using RSA key = RSA.Create();
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
         if (!key.VerifyData(sums, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss))
-            throw new InvalidDataException("发布签名不正确，已停止更新。");
+            throw new InvalidDataException(UiText.SignatureInvalid);
         string line = Encoding.ASCII.GetString(sums);
         var match = Regex.Match(line, @"\A([0-9a-fA-F]{64})  " + Regex.Escape(offer.Installer) + @"(?:\r?\n)?\z");
-        if (!match.Success) throw new InvalidDataException("校验清单不属于所选版本。");
+        if (!match.Success) throw new InvalidDataException(UiText.WrongVersion);
         string hash = match.Groups[1].Value.ToLowerInvariant();
         if (offer.ExpectedHash != null && !string.Equals(hash, offer.ExpectedHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("该线路的安装包与检查更新时的发行记录不同。");
+            throw new InvalidDataException(UiText.InstallerChanged);
         RemoveExpiredCaches(hash);
         string directory = Directory.CreateDirectory(Path.Combine(_root, hash)).FullName;
         string final = Path.Combine(directory, offer.CacheInstaller);
@@ -61,7 +61,7 @@ internal sealed class UpdateDownload
         {
             using var response = await OpenAsync(new(source.Assets, offer.Installer), token).ConfigureAwait(false);
             long? length = response.Content.Headers.ContentLength;
-            if (length is 0 or > MaxPackage) throw new InvalidDataException("安装包大小不符合预期。");
+            if (length is 0 or > MaxPackage) throw new InvalidDataException(UiText.InstallerSize);
             await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
@@ -76,16 +76,16 @@ internal sealed class UpdateDownload
                     read = await ReadNetworkAsync(input, buffer, idle).ConfigureAwait(false);
                     if (read == 0) break;
                     total += read;
-                    if (total > MaxPackage) throw new InvalidDataException("安装包超过大小限制。");
+                    if (total > MaxPackage) throw new InvalidDataException(UiText.InstallerTooLarge);
                     digest.AppendData(buffer, 0, read);
                     await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
                     int value = length > 0 ? (int)Math.Min(99, total * 100 / length.Value) : -1;
                     if (value != last) { progress.Report(value); last = value; }
                 }
                 if (total == 0 || (length.HasValue && total != length))
-                    throw new HttpIOException(HttpRequestError.ResponseEnded, "安装包下载中断。");
+                    throw new HttpIOException(HttpRequestError.ResponseEnded, UiText.TransferInterrupted);
                 if (Convert.ToHexStringLower(digest.GetHashAndReset()) != hash)
-                    throw new InvalidDataException("安装包 SHA-256 不匹配，未安装。");
+                    throw new InvalidDataException(UiText.ChecksumMismatch);
             }
             File.Move(partial, final, true);
             progress.Report(100);
@@ -164,7 +164,7 @@ internal sealed class UpdateDownload
         }
         catch (IOException ex)
         {
-            throw new HttpRequestException("读取下载内容时连接中断。", ex);
+            throw new HttpRequestException(UiText.ReadInterrupted, ex);
         }
         finally { idle.CancelAfter(Timeout.InfiniteTimeSpan); }
     }
@@ -177,7 +177,7 @@ internal sealed class UpdateDownload
         byte[] small = new byte[8193];
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
         int count = await ReadNetworkAsync(input, small, idle, fill: true).ConfigureAwait(false);
-        if (count == 0 || count == small.Length) throw new InvalidDataException("发布清单或签名大小异常。");
+        if (count == 0 || count == small.Length) throw new InvalidDataException(UiText.ManifestSize);
         return small[..count];
     }
 
@@ -191,7 +191,7 @@ internal sealed class UpdateDownload
                   uri.Host.EndsWith(".githubusercontent.com", StringComparison.Ordinal) ||
                   uri.Host.EndsWith(".myqcloud.com", StringComparison.Ordinal) ||
                   uri.Host.EndsWith(".cnb.cool", StringComparison.Ordinal)))
-                throw new InvalidDataException("下载源返回了不受支持的跳转地址。");
+                throw new InvalidDataException(UiText.RedirectUnsupported);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.UserAgent.ParseAdd("Sidetto-Updater");
             using var headers = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -205,6 +205,6 @@ internal sealed class UpdateDownload
                 reply.EnsureSuccessStatusCode();
             }
         }
-        throw new InvalidDataException("下载源跳转次数过多。");
+        throw new InvalidDataException(UiText.RedirectLimit);
     }
 }

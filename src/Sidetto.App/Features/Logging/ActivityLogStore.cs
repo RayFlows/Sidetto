@@ -41,7 +41,7 @@ internal sealed class ActivityLogStore(string directory) : IDisposable
             return Encoding.UTF8.GetBytes(line + end);
 
         byte[] bytes = new byte[SegmentBytes];
-        byte[] suffix = Encoding.UTF8.GetBytes("…（单条日志过长，已截断）" + end);
+        byte[] suffix = Encoding.UTF8.GetBytes(UiText.LogTruncated + end);
         Encoding.UTF8.GetEncoder().Convert(line.AsSpan(), bytes.AsSpan(0, bytes.Length - suffix.Length),
             true, out _, out int written, out _);
         suffix.CopyTo(bytes, written);
@@ -54,7 +54,7 @@ internal sealed class ActivityLogStore(string directory) : IDisposable
         Dispose();
         var root = Directory.CreateDirectory(directory);
         if (root.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("日志目录是文件系统链接。");
+            throw new IOException(UiText.LogDirectoryLink);
         string stamp = utcNow.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         string path = Path.Combine(root.FullName, $"preview-{stamp}-{Guid.NewGuid():N}.log");
         using (var created = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read))

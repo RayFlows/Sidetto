@@ -13,6 +13,15 @@ dotnet build Sidetto.slnx -c Release
 
 想把本机窗口的测试都跑一遍，去掉 `-Case` 和后面的几个名字即可。[Test-Desktop.ps1](./Test-Desktop.ps1) 里的这些测试都不会登录子会话。
 
+## 怎么看英文界面？
+
+下面两条命令会分别打开英文和中文的测试窗口。截图都在 `artifacts/language` 里，可以对照着看首页、侧栏、助手、自动重连和更新窗口。测试会在临时设置里切换语言，分别点「稍后」和「立即重启」，检查重启提示、连接状态和重新打开后的界面语言。连接状态和快捷键冲突用的是模拟数据。
+
+```powershell
+dotnet run --project tests/Sidetto.App.FrameCheck -c Release --no-build -- --language en-US artifacts/language
+dotnet run --project tests/Sidetto.App.FrameCheck -c Release --no-build -- --language zh-CN artifacts/language
+```
+
 ## 其他几项是测什么的？
 
 1. **首页、侧栏和字号。** `home-layout`、`drawer-layout`、`dpi-cycle`。如果遇到某个字号才出现的问题，建议再把 Windows 调到对应的字号试一次。

@@ -45,7 +45,7 @@ internal sealed class PasswordVisibilityButton : Button
         int start = _field.SelectionStart, length = _field.SelectionLength;
         _field.PasswordChar = reveal ? '\0' : SmallDot;
         _field.Select(start, length);
-        AccessibleName = reveal ? "隐藏密码" : "显示密码";
+        AccessibleName = reveal ? UiText.HidePassword : UiText.ShowPassword;
         _hint.SetToolTip(this, AccessibleName);
         Invalidate();
     }

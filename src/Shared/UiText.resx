@@ -1,0 +1,3131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AboutActivityLog" xml:space="preserve">
+    <value>活动日志说明</value>
+  </data>
+  <data name="AboutMenu" xml:space="preserve">
+    <value>关于 {0}…</value>
+  </data>
+  <data name="AboutRecovery" xml:space="preserve">
+    <value>会话恢复说明</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>关于 {0}</value>
+  </data>
+  <data name="AccessChanged" xml:space="preserve">
+    <value>任务写入权限已变化，请重新扫描。</value>
+  </data>
+  <data name="AccessLevel" xml:space="preserve">
+    <value>运行权限</value>
+  </data>
+  <data name="AccountCheck" xml:space="preserve">
+    <value>未能确认父桌面和活动子会话均属于当前账户。</value>
+  </data>
+  <data name="AccountDisabled" xml:space="preserve">
+    <value>账户已被禁用。请联系管理员启用账户。</value>
+  </data>
+  <data name="AccountDomain" xml:space="preserve">
+    <value>账户所属域</value>
+  </data>
+  <data name="AccountExpired" xml:space="preserve">
+    <value>账户已过期。请联系管理员。</value>
+  </data>
+  <data name="AccountLocked" xml:space="preserve">
+    <value>账户已锁定。请等账户解锁后再试，或联系管理员。</value>
+  </data>
+  <data name="AccountMissing" xml:space="preserve">
+    <value>找不到这个 Windows 账户。请检查账户名，域账户还需要核对所属域。</value>
+  </data>
+  <data name="AccountName" xml:space="preserve">
+    <value>账户名</value>
+  </data>
+  <data name="AccountPassword" xml:space="preserve">
+    <value>账户密码</value>
+  </data>
+  <data name="AccountRestriction" xml:space="preserve">
+    <value>Windows 限制了此账户的登录方式。请检查账户的登录设置或联系管理员。</value>
+  </data>
+  <data name="Acknowledge" xml:space="preserve">
+    <value>我知道了</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>活动中</value>
+  </data>
+  <data name="ActiveUnknownLock" xml:space="preserve">
+    <value>活动中（锁定状态未知）</value>
+  </data>
+  <data name="ActiveXState" xml:space="preserve">
+    <value>RDP ActiveX 返回了未知连接状态 {0}。</value>
+  </data>
+  <data name="ActivityLog" xml:space="preserve">
+    <value>活动日志</value>
+  </data>
+  <data name="ActualSessionError" xml:space="preserve">
+    <value>无法读取目标进程 {0} 的真实 Windows 会话编号。</value>
+  </data>
+  <data name="ActualSize" xml:space="preserve">
+    <value>1:1 原像素</value>
+  </data>
+  <data name="ActualSizeHint" xml:space="preserve">
+    <value>1:1 按远端像素显示；分辨率需断开后更改。</value>
+  </data>
+  <data name="ActualSizeScroll" xml:space="preserve">
+    <value>1:1 按远端像素显示；画面超出预览区时可滚动查看。</value>
+  </data>
+  <data name="AdminActive" xml:space="preserve">
+    <value>{0} 正以管理员身份运行。会话恢复仍需本机控制台空闲。</value>
+  </data>
+  <data name="AdminCheckFailed" xml:space="preserve">
+    <value>无法确认管理员权限，本次已停用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。</value>
+  </data>
+  <data name="AdminHint" xml:space="preserve">
+    <value>建议开启，否则某些功能无法使用。</value>
+  </data>
+  <data name="AdminNoAccess" xml:space="preserve">
+    <value>任务权限不允许当前管理员写入</value>
+  </data>
+  <data name="AdminUnknown" xml:space="preserve">
+    <value>权限未知</value>
+  </data>
+  <data name="Administrator" xml:space="preserve">
+    <value>管理员</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>高级设置</value>
+  </data>
+  <data name="AdvancedMenu" xml:space="preserve">
+    <value>高级设置(&amp;P)</value>
+  </data>
+  <data name="AgentAccount" xml:space="preserve">
+    <value>无法确认会话代理的账户。</value>
+  </data>
+  <data name="AgentAuthentication" xml:space="preserve">
+    <value>会话代理认证令牌不匹配。</value>
+  </data>
+  <data name="AgentDirectoryError" xml:space="preserve">
+    <value>代理请求的目标工作目录不存在或不是绝对路径。</value>
+  </data>
+  <data name="AgentMissing" xml:space="preserve">
+    <value>未找到与宿主配套的会话代理。</value>
+  </data>
+  <data name="AgentMissingArgument" xml:space="preserve">
+    <value>代理参数 {0} 缺少值。</value>
+  </data>
+  <data name="AgentNotFound" xml:space="preserve">
+    <value>指定的会话代理不存在：{0}</value>
+  </data>
+  <data name="AgentOpenError" xml:space="preserve">
+    <value>无法打开会话内启动代理返回的目标进程 {0}。</value>
+  </data>
+  <data name="AgentPidInvalid" xml:space="preserve">
+    <value>会话内启动代理返回了无效目标 PID。</value>
+  </data>
+  <data name="AgentProcessError" xml:space="preserve">
+    <value>会话内启动代理无法创建或核验目标进程。</value>
+  </data>
+  <data name="AgentReportedSession" xml:space="preserve">
+    <value>会话内启动代理报告目标进程属于会话 {0}，预期为 {1}。</value>
+  </data>
+  <data name="AgentSearch" xml:space="preserve">
+    <value>未找到会话内启动代理：{0}。请将 Sidetto.SessionAgent.exe 部署到程序集目录，或设置 SIDETTO_SESSION_AGENT_PATH。</value>
+  </data>
+  <data name="AgentStartFailed" xml:space="preserve">
+    <value>会话内启动代理报告目标进程启动失败。</value>
+  </data>
+  <data name="AgentTargetError" xml:space="preserve">
+    <value>代理请求的目标可执行文件不存在或不是绝对路径。</value>
+  </data>
+  <data name="AgentTask" xml:space="preserve">
+    <value>Sidetto 临时子会话启动代理任务</value>
+  </data>
+  <data name="AgentWrongSession" xml:space="preserve">
+    <value>代理当前位于会话 {0}，但宿主预期会话为 {1}。</value>
+  </data>
+  <data name="AllowSwitch" xml:space="preserve">
+    <value>允许从子会话恢复主桌面</value>
+  </data>
+  <data name="AllowSwitchHint" xml:space="preserve">
+    <value>开启后，操作子会话的人可以通过助手将 UU 远程或 ToDesk 切回主桌面，也可以暂停自动恢复。恢复时会重新连接子会话，正在运行的脚本可能暂停。</value>
+  </data>
+  <data name="AlreadyConnected" xml:space="preserve">
+    <value>只有已断开的预览控件才能发起连接。</value>
+  </data>
+  <data name="AppDamaged" xml:space="preserve">
+    <value>主程序文件不完整，请从开始菜单打开 Sidetto 修复工具。</value>
+  </data>
+  <data name="AppStarted" xml:space="preserve">
+    <value>{0} {1} 已启动，Windows {2}，{3}。</value>
+  </data>
+  <data name="AppStillOpen" xml:space="preserve">
+    <value>原窗口没有退出，未开始安装。</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>装饰</value>
+  </data>
+  <data name="ApplySelected" xml:space="preserve">
+    <value>应用所选</value>
+  </data>
+  <data name="ApplyingAudio" xml:space="preserve">
+    <value>2 / 2　正在应用新的声音设置。</value>
+  </data>
+  <data name="ArtworkMissing" xml:space="preserve">
+    <value>缺少设置页图片 {0}。</value>
+  </data>
+  <data name="Assistant" xml:space="preserve">
+    <value>子会话助手</value>
+  </data>
+  <data name="AssistantAccess" xml:space="preserve">
+    <value>子会话助手权限提示</value>
+  </data>
+  <data name="AssistantEnded" xml:space="preserve">
+    <value>助手连接已结束。</value>
+  </data>
+  <data name="AssistantHint" xml:space="preserve">
+    <value>连接子会话时，助手会在桌面右下角展开。最小化后，点击系统托盘中的图标即可打开。</value>
+  </data>
+  <data name="AssistantIdentityError" xml:space="preserve">
+    <value>无法确认子会话助手的身份。</value>
+  </data>
+  <data name="AssistantNotShown" xml:space="preserve">
+    <value>未收到助手窗口的显示确认。</value>
+  </data>
+  <data name="AssistantPermission" xml:space="preserve">
+    <value>如需恢复主桌面，请在主桌面以管理员身份运行 Sidetto，并在「子会话助手」中允许恢复。</value>
+  </data>
+  <data name="AssistantReadFailed" xml:space="preserve">
+    <value>无法读取子会话助手设置，本次暂不启动助手。</value>
+  </data>
+  <data name="AssistantSaveFailed" xml:space="preserve">
+    <value>子会话助手设置在本次运行中已生效，但未能保存。</value>
+  </data>
+  <data name="AssistantShown" xml:space="preserve">
+    <value>子会话 {0} 的助手已展开。</value>
+  </data>
+  <data name="AssistantStarting" xml:space="preserve">
+    <value>正在启动子会话 {0} 的助手。</value>
+  </data>
+  <data name="AssistantSuffix" xml:space="preserve">
+    <value> 助手</value>
+  </data>
+  <data name="AssistantTimeout" xml:space="preserve">
+    <value>等待助手窗口响应超时。</value>
+  </data>
+  <data name="AssistantUnavailable" xml:space="preserve">
+    <value>子会话助手暂不可用。{0}{1}</value>
+  </data>
+  <data name="AssistantWarning" xml:space="preserve">
+    <value>通过助手恢复后，其他设备可以操作您的主桌面。</value>
+  </data>
+  <data name="AudioApplied" xml:space="preserve">
+    <value>音频切换完成，已重新连接原有子会话。</value>
+  </data>
+  <data name="AudioCanceled" xml:space="preserve">
+    <value>已取消音频设置的自动重连。</value>
+  </data>
+  <data name="AudioDisconnected" xml:space="preserve">
+    <value>音频重连已断开，RDP 原因码 {0}。</value>
+  </data>
+  <data name="AudioError" xml:space="preserve">
+    <value>无法更改子会话声音设置</value>
+  </data>
+  <data name="AudioForwarded" xml:space="preserve">
+    <value>子会话声音已设为转发到本机</value>
+  </data>
+  <data name="AudioLocal" xml:space="preserve">
+    <value>子会话声音已设为转发到本机。</value>
+  </data>
+  <data name="AudioMuted" xml:space="preserve">
+    <value>子会话声音已设为关闭</value>
+  </data>
+  <data name="AudioNext" xml:space="preserve">
+    <value>{0}；将在下次连接预览时生效。</value>
+  </data>
+  <data name="AudioNotSaved" xml:space="preserve">
+    <value>声音设置已应用，但保存失败。</value>
+  </data>
+  <data name="AudioPending" xml:space="preserve">
+    <value>2 / 2　声音设置尚未生效，稍后将再试一次。</value>
+  </data>
+  <data name="AudioReconnect" xml:space="preserve">
+    <value>{0}；正在重新连接预览，子会话不会注销。</value>
+  </data>
+  <data name="AudioReconnectError" xml:space="preserve">
+    <value>音频重连失败：{0}</value>
+  </data>
+  <data name="AudioReconnecting" xml:space="preserve">
+    <value>正在以新音频模式重连子会话 {0}（第 {1} 次）。</value>
+  </data>
+  <data name="AudioRetry" xml:space="preserve">
+    <value>2 / 2　正在重新应用子会话的声音设置。</value>
+  </data>
+  <data name="AudioSessionChanged" xml:space="preserve">
+    <value>原有子会话已结束或发生变化，已停止音频重连。</value>
+  </data>
+  <data name="AudioTimeout" xml:space="preserve">
+    <value>等待子会话切换声音超时，请检查登录界面或手动连接。</value>
+  </data>
+  <data name="AudioUnsupported" xml:space="preserve">
+    <value>不支持指定的子会话音频输出模式。</value>
+  </data>
+  <data name="AudioWaiting" xml:space="preserve">
+    <value>正在切换子会话声音，等待旧连接断开。</value>
+  </data>
+  <data name="AutoPaused" xml:space="preserve">
+    <value>已暂停自动恢复。</value>
+  </data>
+  <data name="AutoReconnectFailed" xml:space="preserve">
+    <value>自动重连失败，请手动连接</value>
+  </data>
+  <data name="AutoRecovery" xml:space="preserve">
+    <value>自动恢复</value>
+  </data>
+  <data name="AutoRestore" xml:space="preserve">
+    <value>运行期间自动恢复</value>
+  </data>
+  <data name="AutoRestoreExperimental" xml:space="preserve">
+    <value>运行期间自动恢复（实验版）</value>
+  </data>
+  <data name="AutoResumed" xml:space="preserve">
+    <value>已恢复自动处理。</value>
+  </data>
+  <data name="AwaitingReconnect" xml:space="preserve">
+    <value>等待重新连接</value>
+  </data>
+  <data name="AwaitingSignIn" xml:space="preserve">
+    <value>已确认子会话编号，等待 Windows 登录。登录提示可在预览内操作。</value>
+  </data>
+  <data name="BackAdvanced" xml:space="preserve">
+    <value>返回高级设置</value>
+  </data>
+  <data name="BackgroundDownload" xml:space="preserve">
+    <value>后台下载</value>
+  </data>
+  <data name="BackupConflict" xml:space="preserve">
+    <value>启动项备份存在冲突，已保留原登记。</value>
+  </data>
+  <data name="BackupLink" xml:space="preserve">
+    <value>启动项备份目录是文件系统链接。</value>
+  </data>
+  <data name="BackupMismatch" xml:space="preserve">
+    <value>新旧启动项备份内容不同，已保留原登记。</value>
+  </data>
+  <data name="BadCredentials" xml:space="preserve">
+    <value>账户名或密码有误。请检查账户名和密码的大小写。如果您刚才填的是 PIN，请改用 Windows 账户密码。</value>
+  </data>
+  <data name="BadElevationPreference" xml:space="preserve">
+    <value>启动权限设置值无效，本次以普通权限运行。</value>
+  </data>
+  <data name="BatchSummary" xml:space="preserve">
+    <value>{0}：成功 {1} 项，跳过 {2} 项，失败 {3} 项。</value>
+  </data>
+  <data name="BatchTitle" xml:space="preserve">
+    <value>{0}子会话启动项？</value>
+  </data>
+  <data name="BetaUpdates" xml:space="preserve">
+    <value>接受测试版更新推送</value>
+  </data>
+  <data name="BlockBatch" xml:space="preserve">
+    <value>下次登录子会话时将跳过 {0} 项，其余 {1} 项保持原样。主桌面的启动设置不变。</value>
+  </data>
+  <data name="BrassGear" xml:space="preserve">
+    <value>黄铜齿轮</value>
+  </data>
+  <data name="BrowserError" xml:space="preserve">
+    <value>无法打开浏览器</value>
+  </data>
+  <data name="ButtonStyle" xml:space="preserve">
+    <value>设置按钮样式</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="CancelDownload" xml:space="preserve">
+    <value>取消下载</value>
+  </data>
+  <data name="CancelReconnect" xml:space="preserve">
+    <value>取消重连</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>已取消。</value>
+  </data>
+  <data name="CannotConfirm" xml:space="preserve">
+    <value>无法确认</value>
+  </data>
+  <data name="CaptureBounds" xml:space="preserve">
+    <value>截图请求尺寸超出支持的远端桌面范围。</value>
+  </data>
+  <data name="CaptureEmpty" xml:space="preserve">
+    <value>子会话的桌面没有可捕获的区域。</value>
+  </data>
+  <data name="CaptureError" xml:space="preserve">
+    <value>子会话取图失败（{0}）。{1}</value>
+  </data>
+  <data name="ChangeDenied" xml:space="preserve">
+    <value>Windows 未允许当前账户修改「{0}」。</value>
+  </data>
+  <data name="ChangeFailed" xml:space="preserve">
+    <value>无法修改 {0}：{1}</value>
+  </data>
+  <data name="ChangePassword" xml:space="preserve">
+    <value>Windows 要求更改密码。请先在 Windows 中修改密码，再保存新密码。</value>
+  </data>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>「{0}」的快捷键不可用，请在「全局快捷键设置」中更换组合。</value>
+  </data>
+  <data name="ChangingAudio" xml:space="preserve">
+    <value>正在切换子会话声音</value>
+  </data>
+  <data name="CheckAccount" xml:space="preserve">
+    <value>在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。</value>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>重新检查</value>
+  </data>
+  <data name="CheckCredentialError" xml:space="preserve">
+    <value>Windows 未能验证登录凭据。</value>
+  </data>
+  <data name="CheckCredentials" xml:space="preserve">
+    <value>Windows 未接受登录凭据，请检查用户名和密码</value>
+  </data>
+  <data name="CheckFailed" xml:space="preserve">
+    <value>检查未完成</value>
+  </data>
+  <data name="CheckInProgress" xml:space="preserve">
+    <value>上一次验证还在进行，请稍后再保存。</value>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>立即检查更新</value>
+  </data>
+  <data name="CheckOnStartup" xml:space="preserve">
+    <value>启动时检查更新</value>
+  </data>
+  <data name="CheckRepair" xml:space="preserve">
+    <value>检查并修复</value>
+  </data>
+  <data name="CheckSignIn" xml:space="preserve">
+    <value>在电脑前按 Win + L 锁屏，进入登录界面。如果您正在远程操作或不方便解锁，可以等下次登录时再看。
+
+先看您平时用的输入框。提示「PIN」时，您用的是这台电脑的 PIN。提示「密码」时，您用的就是这里要填的账户密码。点「登录选项」可以切换登录方式。没有这个按钮时，也请以输入框的提示为准。</value>
+  </data>
+  <data name="CheckingFiles" xml:space="preserve">
+    <value>正在检查安装文件…</value>
+  </data>
+  <data name="CheckingUpdates" xml:space="preserve">
+    <value>正在检查更新…</value>
+  </data>
+  <data name="CheckingUu" xml:space="preserve">
+    <value>正在检查 UU 远程</value>
+  </data>
+  <data name="CheckingVersion" xml:space="preserve">
+    <value>正在核对版本…</value>
+  </data>
+  <data name="ChecksumMismatch" xml:space="preserve">
+    <value>安装包 SHA-256 不匹配，未安装。</value>
+  </data>
+  <data name="ChildConnectError" xml:space="preserve">
+    <value>无法连接子会话预览</value>
+  </data>
+  <data name="ChildDisconnected" xml:space="preserve">
+    <value>子会话预览未连接</value>
+  </data>
+  <data name="ChildMessage" xml:space="preserve">
+    <value>子会话 {0}：{1}</value>
+  </data>
+  <data name="ChildMissing" xml:space="preserve">
+    <value>RDP 控件已连接，但 Windows 未报告当前父会话存在子会话。</value>
+  </data>
+  <data name="ChildNotReady" xml:space="preserve">
+    <value>子会话尚未就绪，请检查登录画面或手动连接。</value>
+  </data>
+  <data name="ChildNotStarted" xml:space="preserve">
+    <value>子会话尚未建立</value>
+  </data>
+  <data name="ChildReconnected" xml:space="preserve">
+    <value>已连回子会话 {0}。</value>
+  </data>
+  <data name="ChildSession" xml:space="preserve">
+    <value>子会话</value>
+  </data>
+  <data name="ChildSessions" xml:space="preserve">
+    <value>子会话功能</value>
+  </data>
+  <data name="ChildShortcutUnavailable" xml:space="preserve">
+    <value>子会话中不可用</value>
+  </data>
+  <data name="ChildSignIn" xml:space="preserve">
+    <value>子会话登录</value>
+  </data>
+  <data name="ChildStatus" xml:space="preserve">
+    <value>子会话 {0}  ·  {1}</value>
+  </data>
+  <data name="ChildSummary" xml:space="preserve">
+    <value>子桌面为{0}。</value>
+  </data>
+  <data name="ChinaPreferred" xml:space="preserve">
+    <value>国内推荐</value>
+  </data>
+  <data name="CleanupAdmin" xml:space="preserve">
+    <value>清理受保护的启动代理需要管理员权限。</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="CloseFailed" xml:space="preserve">
+    <value>关闭窗口失败</value>
+  </data>
+  <data name="CloseOnly" xml:space="preserve">
+    <value>仅关闭窗口</value>
+  </data>
+  <data name="CloseOnlyBody" xml:space="preserve">
+    <value>关闭窗口后，子会话和其中的程序会保留在后台。&#xD;
+下次打开 {0} 时，点击「重新连接」即可返回。</value>
+  </data>
+  <data name="CloseSignOut" xml:space="preserve">
+    <value>注销子会话 {0} 并关闭窗口？&#xD;
+&#xD;
+子会话中的程序将全部结束，未保存的工作会丢失。</value>
+  </data>
+  <data name="CloseStateChanged" xml:space="preserve">
+    <value>连接状态或目标子会话已经变化，请重新关闭窗口并确认。</value>
+  </data>
+  <data name="CloseStatusError" xml:space="preserve">
+    <value>关闭窗口时无法确认子会话状态。{0}</value>
+  </data>
+  <data name="CloseTitle" xml:space="preserve">
+    <value>关闭 {0}</value>
+  </data>
+  <data name="CloseUnverified" xml:space="preserve">
+    <value>当前连接尚无可核验的注销目标。仅断开连接并关闭窗口，保留子会话？</value>
+  </data>
+  <data name="ClosingPreview" xml:space="preserve">
+    <value>正在断开预览连接。</value>
+  </data>
+  <data name="CnbSource" xml:space="preserve">
+    <value>CNB（国内推荐）</value>
+  </data>
+  <data name="Collapse" xml:space="preserve">
+    <value>收起侧栏</value>
+  </data>
+  <data name="CompositeTask" xml:space="preserve">
+    <value>复合计划任务</value>
+  </data>
+  <data name="ConfigureCredentials" xml:space="preserve">
+    <value>配置登录凭据</value>
+  </data>
+  <data name="ConfirmRemove" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="ConfirmUnverified" xml:space="preserve">
+    <value>{0}
+
+如果已有保存的凭据，继续保存会将其替换。下次连接时，Windows 可能会要求您重新输入密码。</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="ConnectAnyway" xml:space="preserve">
+    <value>直接连接</value>
+  </data>
+  <data name="ConnectChild" xml:space="preserve">
+    <value>连接子会话</value>
+  </data>
+  <data name="ConnectError" xml:space="preserve">
+    <value>无法连接子会话</value>
+  </data>
+  <data name="ConnectHint" xml:space="preserve">
+    <value>点击“连接预览”打开子会话</value>
+  </data>
+  <data name="ConnectLocalHint" xml:space="preserve">
+    <value>点击“连接预览”发起本机子会话连接</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="ConnectedFitHint" xml:space="preserve">
+    <value>分辨率需断开后更改；自适应缩放可即时切换。</value>
+  </data>
+  <data name="ConnectedSession" xml:space="preserve">
+    <value>已连接 · 会话 {0}</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>正在连接</value>
+  </data>
+  <data name="ConnectingChild" xml:space="preserve">
+    <value>正在连接子会话</value>
+  </data>
+  <data name="ConnectingLocal" xml:space="preserve">
+    <value>正在连接本机子会话</value>
+  </data>
+  <data name="ConnectingState" xml:space="preserve">
+    <value>连接中</value>
+  </data>
+  <data name="ConnectionFailed" xml:space="preserve">
+    <value>连接失败：{0}</value>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>子会话连接已断开。原因 {0}，扩展原因 {1}，致命错误 {2}。</value>
+  </data>
+  <data name="ConsoleChanged" xml:space="preserve">
+    <value>等待期间本机控制台已变化，已跳过接回。</value>
+  </data>
+  <data name="ConsoleCheck" xml:space="preserve">
+    <value>未能确认物理控制台无人登录。</value>
+  </data>
+  <data name="ConsoleOccupied" xml:space="preserve">
+    <value>本机控制台已有用户或状态未知。</value>
+  </data>
+  <data name="ControlAndMouse" xml:space="preserve">
+    <value>已恢复控制和游戏鼠标</value>
+  </data>
+  <data name="ControlBack" xml:space="preserve">
+    <value>已恢复控制</value>
+  </data>
+  <data name="ControlFailed" xml:space="preserve">
+    <value>RDP 控件准备失败。{0}</value>
+  </data>
+  <data name="ControlRestored" xml:space="preserve">
+    <value>已恢复控制。</value>
+  </data>
+  <data name="ControlUnknown" xml:space="preserve">
+    <value>恢复控制（状态未确认）</value>
+  </data>
+  <data name="ControllingChild" xml:space="preserve">
+    <value>已连入子会话</value>
+  </data>
+  <data name="ControllingMain" xml:space="preserve">
+    <value>已连入主桌面</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="CredentialLabel" xml:space="preserve">
+    <value>Sidetto 子会话登录凭据</value>
+  </data>
+  <data name="CredentialMigration" xml:space="preserve">
+    <value>旧版登录凭据暂时无法迁移，下次启动时会重试。</value>
+  </data>
+  <data name="Credentials" xml:space="preserve">
+    <value>登录凭据</value>
+  </data>
+  <data name="CredentialsBusy" xml:space="preserve">
+    <value>其他窗口正在更新登录凭据。</value>
+  </data>
+  <data name="CredentialsError" xml:space="preserve">
+    <value>凭据操作失败：{0}</value>
+  </data>
+  <data name="CredentialsNotSaved" xml:space="preserve">
+    <value>未保存登录凭据</value>
+  </data>
+  <data name="CredentialsPrivacy" xml:space="preserve">
+    <value>保存后由 Windows 按当前用户保护；连接时本机应用会读取凭据并交给 RDP。不会上传。</value>
+  </data>
+  <data name="CredentialsRemoved" xml:space="preserve">
+    <value>已删除保存项。</value>
+  </data>
+  <data name="CredentialsSuggested" xml:space="preserve">
+    <value>未保存 · 建议配置</value>
+  </data>
+  <data name="CredentialsUpdated" xml:space="preserve">
+    <value>已更新本机 Windows 凭据管理器中的子会话登录项。</value>
+  </data>
+  <data name="CurrentChild" xml:space="preserve">
+    <value>当前子会话</value>
+  </data>
+  <data name="CurrentSession" xml:space="preserve">
+    <value>当前会话</value>
+  </data>
+  <data name="CurrentUser" xml:space="preserve">
+    <value>当前 Windows 登录身份</value>
+  </data>
+  <data name="CurrentVersion" xml:space="preserve">
+    <value>当前 {0}   →   {1}</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自定义…</value>
+  </data>
+  <data name="CustomSize" xml:space="preserve">
+    <value>自定义尺寸…</value>
+  </data>
+  <data name="DataMigration" xml:space="preserve">
+    <value>暂时无法迁移旧版数据，下次启动时会重试。</value>
+  </data>
+  <data name="DefinitionChanged" xml:space="preserve">
+    <value>任务定义已变化</value>
+  </data>
+  <data name="DeleteCredentialError" xml:space="preserve">
+    <value>删除 Windows 子会话凭据失败。</value>
+  </data>
+  <data name="DeleteCredentialsPrompt" xml:space="preserve">
+    <value>删除此应用保存的本机登录凭据？</value>
+  </data>
+  <data name="DeleteSavedCredentials" xml:space="preserve">
+    <value>删除已保存的凭据</value>
+  </data>
+  <data name="DeletedLocally" xml:space="preserve">
+    <value>已删除本机登录凭据。</value>
+  </data>
+  <data name="DesktopLaunchError" xml:space="preserve">
+    <value>当前桌面无法按此用户的普通启动流程打开应用。</value>
+  </data>
+  <data name="DesktopRestored" xml:space="preserve">
+    <value>3 / 3　{0} 已切回主桌面。</value>
+  </data>
+  <data name="DesktopSize" xml:space="preserve">
+    <value>子会话的桌面尺寸为 {0}×{1}，预期为 {2}×{3}。</value>
+  </data>
+  <data name="DesktopUnconfirmed" xml:space="preserve">
+    <value>3 / 3　未能确认 {0} 是否已切回主桌面。</value>
+  </data>
+  <data name="DevBuild" xml:space="preserve">
+    <value>开发版</value>
+  </data>
+  <data name="DeviceRestriction" xml:space="preserve">
+    <value>此账户无法在这台电脑上登录。请核对账户或联系管理员。</value>
+  </data>
+  <data name="DimensionRange" xml:space="preserve">
+    <value>请输入 200 至 8192 之间的整数。</value>
+  </data>
+  <data name="DirectoryMissing" xml:space="preserve">
+    <value>目标工作目录不存在：{0}</value>
+  </data>
+  <data name="DisableAll" xml:space="preserve">
+    <value>全部关闭</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>未启用</value>
+  </data>
+  <data name="DisabledByWindows" xml:space="preserve">
+    <value>登录入口已由 Windows 禁用</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>断开连接</value>
+  </data>
+  <data name="DisconnectAudio" xml:space="preserve">
+    <value>1 / 2　暂时断开连接，已打开的程序会保留。</value>
+  </data>
+  <data name="DisconnectAudioMode" xml:space="preserve">
+    <value>请先断开预览，再更改子会话音频模式。</value>
+  </data>
+  <data name="DisconnectClose" xml:space="preserve">
+    <value>断开并关闭</value>
+  </data>
+  <data name="DisconnectDenied" xml:space="preserve">
+    <value>Windows 提示断开请求被拒绝</value>
+  </data>
+  <data name="DisconnectError" xml:space="preserve">
+    <value>无法断开子会话预览</value>
+  </data>
+  <data name="DisconnectFailed" xml:space="preserve">
+    <value>断开预览失败：{0}</value>
+  </data>
+  <data name="DisconnectRepair" xml:space="preserve">
+    <value>断开并修复</value>
+  </data>
+  <data name="DisconnectRepairBody" xml:space="preserve">
+    <value>修复需要断开当前 RDP 连接。子会话及其中的程序会继续运行。</value>
+  </data>
+  <data name="DisconnectRepairPrompt" xml:space="preserve">
+    <value>断开连接并修复？</value>
+  </data>
+  <data name="DisconnectResolution" xml:space="preserve">
+    <value>远端分辨率只在建立连接时生效；请先断开预览，再更改分辨率。</value>
+  </data>
+  <data name="DisconnectUnknown" xml:space="preserve">
+    <value>未能确认原子会话已断开，已跳过本次远控恢复。</value>
+  </data>
+  <data name="DisconnectUpdate" xml:space="preserve">
+    <value>断开并更新</value>
+  </data>
+  <data name="DisconnectUpdateBody" xml:space="preserve">
+    <value>安装更新需要断开当前 RDP 连接。子会话及其中的程序会继续运行。</value>
+  </data>
+  <data name="DisconnectUpdatePrompt" xml:space="preserve">
+    <value>断开连接并更新？</value>
+  </data>
+  <data name="Disconnected" xml:space="preserve">
+    <value>已断开</value>
+  </data>
+  <data name="Disconnecting" xml:space="preserve">
+    <value>正在断开连接</value>
+  </data>
+  <data name="DisplayAudio" xml:space="preserve">
+    <value>画面与声音</value>
+  </data>
+  <data name="DisplayBusy" xml:space="preserve">
+    <value>连接建立期间不能修改显示设置。</value>
+  </data>
+  <data name="DisplayChangeError" xml:space="preserve">
+    <value>无法更改画面设置</value>
+  </data>
+  <data name="DisplayDetails" xml:space="preserve">
+    <value>预览设置：远端 {0}，{1}，{2}。</value>
+  </data>
+  <data name="DisplayError" xml:space="preserve">
+    <value>无法更改预览显示设置</value>
+  </data>
+  <data name="DisplayHint" xml:space="preserve">
+    <value>缩放、宽高比和游戏鼠标模式可在连接中切换。切换静音会自动重连，更改分辨率需先断开。</value>
+  </data>
+  <data name="DisplayNotSaved" xml:space="preserve">
+    <value>画面设置已应用，但保存失败。</value>
+  </data>
+  <data name="DisplaySettings" xml:space="preserve">
+    <value>画面设置：{0}，{1}，{2}。</value>
+  </data>
+  <data name="Domain" xml:space="preserve">
+    <value>所属域</value>
+  </data>
+  <data name="DomainCollapse" xml:space="preserve">
+    <value>高级选项（域账号才需要） -</value>
+  </data>
+  <data name="DomainDuplicate" xml:space="preserve">
+    <value>账户名已包含域，请清空高级选项里的所属域。</value>
+  </data>
+  <data name="DomainExpand" xml:space="preserve">
+    <value>高级选项（域账号才需要） +</value>
+  </data>
+  <data name="DomainHint" xml:space="preserve">
+    <value>本机账户留空。只有使用公司或学校的域账户时才填写，例如 ACME\user 中的 ACME。</value>
+  </data>
+  <data name="DomainOptions" xml:space="preserve">
+    <value>高级选项（域账户）</value>
+  </data>
+  <data name="DomainPlaceholder" xml:space="preserve">
+    <value>本机账户留空</value>
+  </data>
+  <data name="DomainSyntax" xml:space="preserve">
+    <value>请按「域\账户名」填写，或在高级选项里单独填写所属域。</value>
+  </data>
+  <data name="DomainUnavailable" xml:space="preserve">
+    <value>找不到指定的域，或暂时无法连接。请核对所属域和网络连接。本机账户的所属域留空即可。</value>
+  </data>
+  <data name="DontAsk" xml:space="preserve">
+    <value>不再提示</value>
+  </data>
+  <data name="DownloadAgain" xml:space="preserve">
+    <value>安装包复核失败，请重新下载。</value>
+  </data>
+  <data name="DownloadCanceled" xml:space="preserve">
+    <value>已取消下载。</value>
+  </data>
+  <data name="DownloadFailed" xml:space="preserve">
+    <value>下载未完成，请检查网络连接后重试。</value>
+  </data>
+  <data name="DownloadRepair" xml:space="preserve">
+    <value>下载修复包</value>
+  </data>
+  <data name="DownloadSource" xml:space="preserve">
+    <value>下载来源</value>
+  </data>
+  <data name="DownloadUpdate" xml:space="preserve">
+    <value>下载更新</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>下载中</value>
+  </data>
+  <data name="DownloadingInstaller" xml:space="preserve">
+    <value>正在下载安装包…</value>
+  </data>
+  <data name="DownloadingRepair" xml:space="preserve">
+    <value>正在下载修复包…</value>
+  </data>
+  <data name="DuplicatePipe" xml:space="preserve">
+    <value>代理参数 --pipe-name 重复。</value>
+  </data>
+  <data name="DuplicateShortcut" xml:space="preserve">
+    <value>已用于其他操作</value>
+  </data>
+  <data name="DuplicateToken" xml:space="preserve">
+    <value>代理参数 --authentication-token 重复。</value>
+  </data>
+  <data name="EditionUnknown" xml:space="preserve">
+    <value>Windows（版本未识别）</value>
+  </data>
+  <data name="ElevatedTask" xml:space="preserve">
+    <value>管理员权限任务</value>
+  </data>
+  <data name="ElevationCanceled" xml:space="preserve">
+    <value>已取消 Windows 管理员授权，本次以普通权限运行。</value>
+  </data>
+  <data name="ElevationFailed" xml:space="preserve">
+    <value>未能启动 Windows 授权窗口。</value>
+  </data>
+  <data name="ElevationMissing" xml:space="preserve">
+    <value>Windows 没有返回管理员窗口进程，本次以普通权限运行。</value>
+  </data>
+  <data name="ElevationReadError" xml:space="preserve">
+    <value>无法读取启动权限设置，本次以普通权限运行。{0}</value>
+  </data>
+  <data name="ElevationSaveError" xml:space="preserve">
+    <value>无法保存启动权限设置</value>
+  </data>
+  <data name="ElevationStartError" xml:space="preserve">
+    <value>Windows 未能启动管理员窗口（错误 {0}）：{1}。本次以普通权限运行。</value>
+  </data>
+  <data name="ElevationWrongUser" xml:space="preserve">
+    <value>授权窗口未取得当前用户的管理员权限，本次以普通权限运行。</value>
+  </data>
+  <data name="EmptyProcess" xml:space="preserve">
+    <value>Windows 启动后端返回了空进程对象。</value>
+  </data>
+  <data name="EmptyScan" xml:space="preserve">
+    <value>扫描结果为空。</value>
+  </data>
+  <data name="EmptyValue" xml:space="preserve">
+    <value>(空)</value>
+  </data>
+  <data name="Enable" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="EnableAll" xml:space="preserve">
+    <value>全部打开</value>
+  </data>
+  <data name="EnableAssistant" xml:space="preserve">
+    <value>启用子会话助手</value>
+  </data>
+  <data name="EnableCanceled" xml:space="preserve">
+    <value>已取消启用子会话。</value>
+  </data>
+  <data name="EnableChild" xml:space="preserve">
+    <value>启用子会话</value>
+  </data>
+  <data name="EnableError" xml:space="preserve">
+    <value>无法启用子会话</value>
+  </data>
+  <data name="EnableFirst" xml:space="preserve">
+    <value>Windows 子会话功能尚未启用。请通过独立的系统设置流程显式启用后重试。</value>
+  </data>
+  <data name="EnableRejected" xml:space="preserve">
+    <value>Windows 已处理启用请求，但子会话开关仍然关闭。</value>
+  </data>
+  <data name="EnableToConnect" xml:space="preserve">
+    <value>启用子会话功能后才能连接预览</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="EnterPassword" xml:space="preserve">
+    <value>请输入 Windows 账户密码。</value>
+  </data>
+  <data name="EnterUsername" xml:space="preserve">
+    <value>请输入 Windows 账户名。</value>
+  </data>
+  <data name="EntryChanged" xml:space="preserve">
+    <value>启动登记已变化或此项只读，请重新查看。</value>
+  </data>
+  <data name="EntryRestored" xml:space="preserve">
+    <value>已恢复原启动项</value>
+  </data>
+  <data name="ExecutableMissing" xml:space="preserve">
+    <value>目标可执行文件不存在：{0}</value>
+  </data>
+  <data name="ExecutablePathError" xml:space="preserve">
+    <value>目标进程 {0} 的可执行文件路径无法确认为请求路径。</value>
+  </data>
+  <data name="ExitSignalError" xml:space="preserve">
+    <value>无法将主窗口的退出通知交给更新器。</value>
+  </data>
+  <data name="ExitWatchFirst" xml:space="preserve">
+    <value>请先退出观看模式</value>
+  </data>
+  <data name="ExplorerMissing" xml:space="preserve">
+    <value>未找到当前桌面的资源管理器。</value>
+  </data>
+  <data name="FetchingManifest" xml:space="preserve">
+    <value>正在获取当前版本的安装文件清单，并核对程序、字体和许可文件。</value>
+  </data>
+  <data name="FileCheckFailed" xml:space="preserve">
+    <value>无法检查安装文件占用，请重试。{0}</value>
+  </data>
+  <data name="FileMismatch" xml:space="preserve">
+    <value>内容不符　{0}</value>
+  </data>
+  <data name="FilesChanging" xml:space="preserve">
+    <value>安装目录的占用情况正在变化，请稍后重试。</value>
+  </data>
+  <data name="FilesInUse" xml:space="preserve">
+    <value>程序文件仍被占用（PID {0}）。请关闭其他 Sidetto 窗口或等待相关任务结束后重试。如需保留子会话，请先断开连接再关闭窗口。</value>
+  </data>
+  <data name="FilesIntact" xml:space="preserve">
+    <value>安装文件完整</value>
+  </data>
+  <data name="FilesMigration" xml:space="preserve">
+    <value>部分旧版文件正在使用或无法移动，下次启动时会重试。</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>铺满</value>
+  </data>
+  <data name="FindPassword" xml:space="preserve">
+    <value>去哪里找账户密码？</value>
+  </data>
+  <data name="FitAspect" xml:space="preserve">
+    <value>保持比例</value>
+  </data>
+  <data name="FitHint" xml:space="preserve">
+    <value>分辨率在连接时生效；自适应可保持比例留边，或铺满并拉伸。</value>
+  </data>
+  <data name="FitWindow" xml:space="preserve">
+    <value>自适应</value>
+  </data>
+  <data name="FixTaskPrompt" xml:space="preserve">
+    <value>「{0}」的登录任务引用了 Windows 无法识别的账户「{1}」。
+
+将登录用户修复为「{2}」并应用这次开关设置？恢复开关后，任务仍使用修复后的账户。</value>
+  </data>
+  <data name="FixedResolutionError" xml:space="preserve">
+    <value>无法将 RDP ActiveX 配置为固定分辨率的本机子会话预览。</value>
+  </data>
+  <data name="FontCredit" xml:space="preserve">
+    <value>本程序使用 HarmonyOS Sans SC 字体。
+Copyright 2021 Huawei Device Co., Ltd.</value>
+  </data>
+  <data name="FontMissing" xml:space="preserve">
+    <value>无法加载预览字体：{0}</value>
+  </data>
+  <data name="FrameGeneration" xml:space="preserve">
+    <value>开启帧生成（如 DLSS 帧生成）可能会增加转动视角时的延迟。如果镜头不跟手，建议在游戏的画面设置中关闭帧生成。</value>
+  </data>
+  <data name="GameMouse" xml:space="preserve">
+    <value>游戏鼠标模式（实验版）</value>
+  </data>
+  <data name="GameMouseHelp" xml:space="preserve">
+    <value>游戏鼠标模式说明</value>
+  </data>
+  <data name="GameMouseStopped" xml:space="preserve">
+    <value>游戏鼠标已停止</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="GlobalShortcuts" xml:space="preserve">
+    <value>全局快捷键设置</value>
+  </data>
+  <data name="GotIt" xml:space="preserve">
+    <value>知道了</value>
+  </data>
+  <data name="GuideReadError" xml:space="preserve">
+    <value>暂时无法读取登录凭据引导进度。</value>
+  </data>
+  <data name="GuideWriteError" xml:space="preserve">
+    <value>登录凭据引导的选择未能保存到下次启动。</value>
+  </data>
+  <data name="HandoffError" xml:space="preserve">
+    <value>更新器未能复核安装包或识别当前进程，尚未退出 Sidetto。</value>
+  </data>
+  <data name="HandshakeMismatch" xml:space="preserve">
+    <value>会话代理握手标识不匹配。</value>
+  </data>
+  <data name="HandshakeTimeout" xml:space="preserve">
+    <value>等待子会话代理握手超时。</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>高度</value>
+  </data>
+  <data name="HeightRange" xml:space="preserve">
+    <value>远端桌面高度必须介于 {0} 和 {1} 像素之间。</value>
+  </data>
+  <data name="HeightShort" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="HelperInUse" xml:space="preserve">
+    <value>{0} 仍引用启动代理，{1}。</value>
+  </data>
+  <data name="HelperMismatch" xml:space="preserve">
+    <value>启动代理版本或文件内容不匹配。</value>
+  </data>
+  <data name="HiddenUntilVerified" xml:space="preserve">
+    <value>目标确认前，预览画面保持隐藏</value>
+  </data>
+  <data name="HidePassword" xml:space="preserve">
+    <value>隐藏密码</value>
+  </data>
+  <data name="HideReadOnly" xml:space="preserve">
+    <value>收起只读项目</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>活动记录</value>
+  </data>
+  <data name="HomeCompatibility" xml:space="preserve">
+    <value>家庭版兼容性提示</value>
+  </data>
+  <data name="HomeSupport" xml:space="preserve">
+    <value>家庭版不能接收来自其他电脑的远程桌面连接。{0} 连接的是本机子会话，仍可尝试，能否登录以实际连接为准。</value>
+  </data>
+  <data name="HookModeMismatch" xml:space="preserve">
+    <value>KeyboardHookMode 读回 {0}，期望 {1}。</value>
+  </data>
+  <data name="HostEdition" xml:space="preserve">
+    <value>远程桌面主机版本</value>
+  </data>
+  <data name="IconMissing" xml:space="preserve">
+    <value>缺少 {0} 应用图标。</value>
+  </data>
+  <data name="IdentityChanged" xml:space="preserve">
+    <value>连接期间子会话身份发生变化。</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>空闲</value>
+  </data>
+  <data name="InactiveSession" xml:space="preserve">
+    <value>子会话 {0} 当前状态为 {1}，不是活动状态。</value>
+  </data>
+  <data name="Incomplete" xml:space="preserve">
+    <value>未完成：{0}</value>
+  </data>
+  <data name="IncompleteScan" xml:space="preserve">
+    <value>Windows 返回的启动项列表不完整。</value>
+  </data>
+  <data name="IndependentSessionError" xml:space="preserve">
+    <value>RDP 控件连接目标无法确认为独立子会话（父会话：{0}，目标：{1}）。</value>
+  </data>
+  <data name="InputBounds" xml:space="preserve">
+    <value>远端坐标必须位于 {0} 画布内。</value>
+  </data>
+  <data name="InputCheckFailed" xml:space="preserve">
+    <value>父桌面已接回，但原有子会话输入复检未通过。</value>
+  </data>
+  <data name="InputCheckPending" xml:space="preserve">
+    <value>Windows 已接受接回请求，子会话输入复检未完成。{0}</value>
+  </data>
+  <data name="InputConflict" xml:space="preserve">
+    <value>输入测试不能与截图或启动程序合并。</value>
+  </data>
+  <data name="InputDisconnected" xml:space="preserve">
+    <value>预览未连接，拒绝发送子会话输入。</value>
+  </data>
+  <data name="InputFocus" xml:space="preserve">
+    <value>解除拦截后未能把键盘焦点交还 RDP 输入窗口。</value>
+  </data>
+  <data name="InputReadback" xml:space="preserve">
+    <value>未能读回 RDP 输入窗口的目标状态。</value>
+  </data>
+  <data name="InputUnknown" xml:space="preserve">
+    <value>无法确认 RDP 输入窗口状态。</value>
+  </data>
+  <data name="InputWindowMissing" xml:space="preserve">
+    <value>未找到 RDP 输入窗口，无法确认当前输入状态。</value>
+  </data>
+  <data name="InputWorking" xml:space="preserve">
+    <value>原有子会话输入正常，已保留当前会话状态。</value>
+  </data>
+  <data name="InstallBadge" xml:space="preserve">
+    <value>设置 · 待安装</value>
+  </data>
+  <data name="InstallLater" xml:space="preserve">
+    <value>尚未安装，可稍后继续。</value>
+  </data>
+  <data name="InstallRestart" xml:space="preserve">
+    <value>安装并重启</value>
+  </data>
+  <data name="InstallationRecordError" xml:space="preserve">
+    <value>无法读取更新后的安装记录。</value>
+  </data>
+  <data name="Installed" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="InstalledVersion" xml:space="preserve">
+    <value>当前版本：{0}</value>
+  </data>
+  <data name="InstallerChanged" xml:space="preserve">
+    <value>该线路的安装包与检查更新时的发行记录不同。</value>
+  </data>
+  <data name="InstallerExit" xml:space="preserve">
+    <value>安装未完成（退出码 {0}）。请查看：
+{1}</value>
+  </data>
+  <data name="InstallerFailed" xml:space="preserve">
+    <value>无法启动安装器。</value>
+  </data>
+  <data name="InstallerPercent" xml:space="preserve">
+    <value>正在下载安装包：{0}%</value>
+  </data>
+  <data name="InstallerSize" xml:space="preserve">
+    <value>安装包大小不符合预期。</value>
+  </data>
+  <data name="InstallerTooLarge" xml:space="preserve">
+    <value>安装包超过大小限制。</value>
+  </data>
+  <data name="InvalidArgument" xml:space="preserve">
+    <value>参数列表的第 {0} 项包含 Windows 命令行不支持的空字符。</value>
+  </data>
+  <data name="InvalidDimensions" xml:space="preserve">
+    <value>远端桌面尺寸必须大于零。</value>
+  </data>
+  <data name="InvalidFrame" xml:space="preserve">
+    <value>内部启动协议帧长度 {0} 超出允许范围。</value>
+  </data>
+  <data name="InvalidLockPoint" xml:space="preserve">
+    <value>子会话返回了桌面以外的鼠标锁点。</value>
+  </data>
+  <data name="InvalidLockReply" xml:space="preserve">
+    <value>鼠标锁点响应长度无效。</value>
+  </data>
+  <data name="InvalidLogonUser" xml:space="preserve">
+    <value>登录触发器中的账户名称已失效。</value>
+  </data>
+  <data name="InvalidMessage" xml:space="preserve">
+    <value>内部启动协议帧没有包含有效消息。</value>
+  </data>
+  <data name="InvalidPasswordData" xml:space="preserve">
+    <value>Windows 子会话凭据中的密码数据格式无效。</value>
+  </data>
+  <data name="InvalidPngHeader" xml:space="preserve">
+    <value>子会话 PNG 缺少有效的 IHDR 图像头。</value>
+  </data>
+  <data name="InvalidPngLength" xml:space="preserve">
+    <value>子会话返回的 PNG 长度无效。</value>
+  </data>
+  <data name="InvalidPngSize" xml:space="preserve">
+    <value>子会话 PNG 尺寸为 {0}×{1}，预期 {2}×{3}。</value>
+  </data>
+  <data name="InvalidSessionBuffer" xml:space="preserve">
+    <value>{0} 返回了无效会话状态缓冲区（字节数：{1}）。</value>
+  </data>
+  <data name="InvalidSessionId" xml:space="preserve">
+    <value>{0} 返回了无效会话编号 0xFFFFFFFF。</value>
+  </data>
+  <data name="InvalidShortcut" xml:space="preserve">
+    <value>组合不可用，请换一组</value>
+  </data>
+  <data name="InvalidShortcutNotice" xml:space="preserve">
+    <value>子会话快捷键通知无效。</value>
+  </data>
+  <data name="InvalidShortcutReply" xml:space="preserve">
+    <value>快捷键注册回执无效。</value>
+  </data>
+  <data name="InvalidStateBuffer" xml:space="preserve">
+    <value>Windows 返回的基础连接状态缓冲区无效。</value>
+  </data>
+  <data name="InvalidTaskPath" xml:space="preserve">
+    <value>任务路径无效。</value>
+  </data>
+  <data name="KeepAspect" xml:space="preserve">
+    <value>保持宽高比</value>
+  </data>
+  <data name="KeepSession" xml:space="preserve">
+    <value>断开连接，保留子会话和其中的程序。</value>
+  </data>
+  <data name="KeepUu" xml:space="preserve">
+    <value>保持 UU 远程连接主桌面</value>
+  </data>
+  <data name="KeptCredentials" xml:space="preserve">
+    <value>本次未保存，原有凭据已保留。</value>
+  </data>
+  <data name="LastScan" xml:space="preserve">
+    <value>上次扫描 {0:yyyy-MM-dd HH:mm:ss}，共 {1} 条。</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>稍后</value>
+  </data>
+  <data name="LaunchInactive" xml:space="preserve">
+    <value>拒绝启动进程：子会话 {0} 当前状态为 {1}，不是活动状态。</value>
+  </data>
+  <data name="LaunchLockUnknown" xml:space="preserve">
+    <value>无法确认子会话 {0} 已解锁。</value>
+  </data>
+  <data name="LaunchLocked" xml:space="preserve">
+    <value>子会话 {0} 已锁定，请在子会话预览中完成 Windows 解锁。</value>
+  </data>
+  <data name="LaunchRejected" xml:space="preserve">
+    <value>Windows 没有接受启动请求。</value>
+  </data>
+  <data name="LaunchUnverified" xml:space="preserve">
+    <value>拒绝启动进程：会话 {0} 未通过子会话查询路径确认。</value>
+  </data>
+  <data name="LaunchWrongChild" xml:space="preserve">
+    <value>拒绝启动进程：请求会话 {0} 不是当前活动子会话 {1}。</value>
+  </data>
+  <data name="LeaveOn" xml:space="preserve">
+    <value>如果您不知道这是在干什么，请保持开启按钮。</value>
+  </data>
+  <data name="ListenError" xml:space="preserve">
+    <value>无法监听远程断开，会话恢复不可用（Windows {0}）。</value>
+  </data>
+  <data name="Listening" xml:space="preserve">
+    <value>正在侦听</value>
+  </data>
+  <data name="LiveView" xml:space="preserve">
+    <value>实时预览</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>正在读取…</value>
+  </data>
+  <data name="LocalAccount" xml:space="preserve">
+    <value>本地账户</value>
+  </data>
+  <data name="LocalAccountHelp" xml:space="preserve">
+    <value>填写您为这台电脑上的账户设置的密码。如果忘了，在登录界面选择「密码」，点输入框旁的箭头，再点「确定」和「重置密码」，回答之前设置的安全问题。</value>
+  </data>
+  <data name="LocalBuild" xml:space="preserve">
+    <value>本地试装版未连接发布仓库。</value>
+  </data>
+  <data name="LocalConnectionError" xml:space="preserve">
+    <value>无法将 RDP ActiveX 安全配置为本机子会话连接；连接请求已中止。</value>
+  </data>
+  <data name="LocalDisconnect" xml:space="preserve">
+    <value>RDP 已确认本地断开（原因码 1）。</value>
+  </data>
+  <data name="LocalShortcutOnly" xml:space="preserve">
+    <value>仅支持指向本机 EXE、CMD 或 BAT 文件的快捷方式</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>已锁定</value>
+  </data>
+  <data name="LockedSession" xml:space="preserve">
+    <value>子会话 {0} 已锁定，请在预览内解锁。</value>
+  </data>
+  <data name="LockoutWarning" xml:space="preserve">
+    <value>每次保存都会验证一次。连续输错可能会锁定账户，请先确认密码，避免反复尝试。</value>
+  </data>
+  <data name="LogDirectoryLink" xml:space="preserve">
+    <value>日志目录是文件系统链接。</value>
+  </data>
+  <data name="LogOpenError" xml:space="preserve">
+    <value>无法打开日志文件夹：{0}</value>
+  </data>
+  <data name="LogRetention" xml:space="preserve">
+    <value>这里显示最近 {0} 条记录。文件保留 {1} 天，超过 {2} MiB 或 {3} 个文件时优先清理最早的记录。</value>
+  </data>
+  <data name="LogTruncated" xml:space="preserve">
+    <value>…（单条日志过长，已截断）</value>
+  </data>
+  <data name="LogWriteError" xml:space="preserve">
+    <value>[{0:HH:mm:ss}] WARNING  本机日志写入失败：{1}</value>
+  </data>
+  <data name="LoginPending" xml:space="preserve">
+    <value>子会话尚未完成登录。</value>
+  </data>
+  <data name="LogonFailure" xml:space="preserve">
+    <value>RDP 因登录失败而断开（原因码 2055）。</value>
+  </data>
+  <data name="MachineRun" xml:space="preserve">
+    <value>全机登录项</value>
+  </data>
+  <data name="MainDesktop" xml:space="preserve">
+    <value>主桌面</value>
+  </data>
+  <data name="MainResolutionError" xml:space="preserve">
+    <value>未能读取主屏分辨率，本次仅恢复 UU 串流（0x{0:X8}）。</value>
+  </data>
+  <data name="ManageCredentialsError" xml:space="preserve">
+    <value>无法管理本机登录凭据</value>
+  </data>
+  <data name="ManagedByPolicy" xml:space="preserve">
+    <value>由系统策略管理</value>
+  </data>
+  <data name="ManagedSessionChanged" xml:space="preserve">
+    <value>受管进程 {0} 已不在目标子会话 {1} 中，当前会话为 {2}。</value>
+  </data>
+  <data name="ManagedSessionError" xml:space="preserve">
+    <value>无法读取受管进程 {0} 的当前会话编号。</value>
+  </data>
+  <data name="ManifestInvalid" xml:space="preserve">
+    <value>无法验证当前版本的安装文件清单，已停止检查。</value>
+  </data>
+  <data name="ManifestSize" xml:space="preserve">
+    <value>发布清单或签名大小异常。</value>
+  </data>
+  <data name="ManifestUnavailable" xml:space="preserve">
+    <value>未能取得此版本的安装文件清单，请检查网络连接，稍后再试。</value>
+  </data>
+  <data name="ManualSignIn" xml:space="preserve">
+    <value>Windows 要求手动输入凭据，RDP 已断开（原因码 8455）。</value>
+  </data>
+  <data name="Maximize" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="MicrosoftAccount" xml:space="preserve">
+    <value>Microsoft 账户</value>
+  </data>
+  <data name="MicrosoftAccountHelp" xml:space="preserve">
+    <value>填写登录这台电脑所用的 Microsoft 账户密码。如果忘了，可以去微软官网验证身份并重置。</value>
+  </data>
+  <data name="MicrosoftMaintenance" xml:space="preserve">
+    <value>Microsoft 产品维护</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="MinimizeTray" xml:space="preserve">
+    <value>最小化到系统托盘</value>
+  </data>
+  <data name="MissingArguments" xml:space="preserve">
+    <value>代理必须同时收到 --pipe-name 和 --authentication-token。</value>
+  </data>
+  <data name="MissingEntryBackup" xml:space="preserve">
+    <value>原始登记备份缺失</value>
+  </data>
+  <data name="MissingFile" xml:space="preserve">
+    <value>文件缺失　{0}</value>
+  </data>
+  <data name="MissingFrame" xml:space="preserve">
+    <value>缺少首页浅金内框。</value>
+  </data>
+  <data name="MissingInputReply" xml:space="preserve">
+    <value>子会话代理没有返回输入测试结果。</value>
+  </data>
+  <data name="MissingLoop" xml:space="preserve">
+    <value>需要运行中的 UI 消息循环，且不能重复建立连接。</value>
+  </data>
+  <data name="MissingPng" xml:space="preserve">
+    <value>子会话未返回 PNG 图像。</value>
+  </data>
+  <data name="MissingShortcutBackup" xml:space="preserve">
+    <value>原始快捷方式备份缺失</value>
+  </data>
+  <data name="MissingTarget" xml:space="preserve">
+    <value>目标文件不可用</value>
+  </data>
+  <data name="MissingUsername" xml:space="preserve">
+    <value>Windows 凭据条目没有账户名。</value>
+  </data>
+  <data name="MouseAdmin" xml:space="preserve">
+    <value>子会话前台程序以管理员权限运行，请以管理员身份启动 Sidetto 后再开启鼠标模式。</value>
+  </data>
+  <data name="MouseButton" xml:space="preserve">
+    <value>只支持左键、右键和中键。</value>
+  </data>
+  <data name="MouseDisabledTip" xml:space="preserve">
+    <value>退出观看模式后可使用游戏鼠标。</value>
+  </data>
+  <data name="MouseElevation" xml:space="preserve">
+    <value>高权限鼠标代理需要同一账户下已提升的宿主。</value>
+  </data>
+  <data name="MouseNotReady" xml:space="preserve">
+    <value>子会话桌面暂时不能接收鼠标。</value>
+  </data>
+  <data name="MouseNotReceived" xml:space="preserve">
+    <value>子会话没有接收鼠标位移。</value>
+  </data>
+  <data name="MouseOff" xml:space="preserve">
+    <value>游戏鼠标已关闭</value>
+  </data>
+  <data name="MouseOn" xml:space="preserve">
+    <value>游戏鼠标已开启</value>
+  </data>
+  <data name="MouseOnly" xml:space="preserve">
+    <value>高权限代理只接受鼠标移动请求。</value>
+  </data>
+  <data name="MousePauseHint" xml:space="preserve">
+    <value>观看模式下会自动暂停游戏鼠标，退出观看模式后将自动恢复。</value>
+  </data>
+  <data name="MousePaused" xml:space="preserve">
+    <value>游戏鼠标已暂停</value>
+  </data>
+  <data name="MouseReady" xml:space="preserve">
+    <value>鼠标转发已就绪，游戏鼠标模式已开启。</value>
+  </data>
+  <data name="MouseRejected" xml:space="preserve">
+    <value>Windows RDP 控件未接受游戏鼠标模式。</value>
+  </data>
+  <data name="MouseSaveError" xml:space="preserve">
+    <value>游戏鼠标设置已更改，本次修改未能保存。</value>
+  </data>
+  <data name="MouseSettingsMissing" xml:space="preserve">
+    <value>RDP 控件没有返回鼠标设置。</value>
+  </data>
+  <data name="MouseStopped" xml:space="preserve">
+    <value>游戏鼠标模式已关闭。{0}</value>
+  </data>
+  <data name="MouseTip" xml:space="preserve">
+    <value>转视角时跟随游戏锁定鼠标，打开菜单后可自由移动。按住 Alt 可移出画面。</value>
+  </data>
+  <data name="MultipleToDesk" xml:space="preserve">
+    <value>检测到多个 ToDesk 远控进程，本次保留当前连接。</value>
+  </data>
+  <data name="MustChangePassword" xml:space="preserve">
+    <value>Windows 要求更改密码后再登录</value>
+  </data>
+  <data name="Mute" xml:space="preserve">
+    <value>静音子会话</value>
+  </data>
+  <data name="MuteTip" xml:space="preserve">
+    <value>勾选时不播放子会话声音；取消勾选会将声音转发到本机。连接中也可切换，会短暂重连预览但不会注销子会话；若凭据未保存，可能需要重新登录。</value>
+  </data>
+  <data name="NativeMouse" xml:space="preserve">
+    <value>原生鼠标模式需在连接前配置。连接期间请使用 ChildMouseRelay。</value>
+  </data>
+  <data name="NetworkInterrupted" xml:space="preserve">
+    <value>网络连接中断，请稍后重试。</value>
+  </data>
+  <data name="NetworkRetry" xml:space="preserve">
+    <value>网络连接中断，正在重试…</value>
+  </data>
+  <data name="NoActionBackup" xml:space="preserve">
+    <value>原始任务动作备份缺失。</value>
+  </data>
+  <data name="NoChild" xml:space="preserve">
+    <value>当前无子会话。</value>
+  </data>
+  <data name="NoChildSession" xml:space="preserve">
+    <value>无子会话</value>
+  </data>
+  <data name="NoCredentialTip" xml:space="preserve">
+    <value>保存后连接时会自动填写 Windows 账户密码，也可以在连接时手动填写。</value>
+  </data>
+  <data name="NoEditableItems" xml:space="preserve">
+    <value>当前没有可单独调整的个人启动项。</value>
+  </data>
+  <data name="NoLogonServers" xml:space="preserve">
+    <value>Windows 暂时无法连接登录服务器。请检查公司或学校的网络连接。</value>
+  </data>
+  <data name="NoMessageLoop" xml:space="preserve">
+    <value>没有可用的窗口消息循环。</value>
+  </data>
+  <data name="NoOriginalSession" xml:space="preserve">
+    <value>原子会话已结束或被替换，已取消重连。</value>
+  </data>
+  <data name="NoReleaseNotes" xml:space="preserve">
+    <value>此版本未提供更新说明。</value>
+  </data>
+  <data name="NoReleases" xml:space="preserve">
+    <value>发布列表为空响应。</value>
+  </data>
+  <data name="NoRemote" xml:space="preserve">
+    <value>暂未检测到远控</value>
+  </data>
+  <data name="NoRemoteHistory" xml:space="preserve">
+    <value>暂无远程连接记录。</value>
+  </data>
+  <data name="NoRepair" xml:space="preserve">
+    <value>此版本未配置在线修复。</value>
+  </data>
+  <data name="NoRepository" xml:space="preserve">
+    <value>此版本未配置公开发布仓库。</value>
+  </data>
+  <data name="NoSession" xml:space="preserve">
+    <value>未建立</value>
+  </data>
+  <data name="NoSignOutTarget" xml:space="preserve">
+    <value>当前没有可注销的子会话。</value>
+  </data>
+  <data name="NoStream" xml:space="preserve">
+    <value>暂未检测到串流</value>
+  </data>
+  <data name="NotConfirmed" xml:space="preserve">
+    <value>状态未确认</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="NotConnectedHere" xml:space="preserve">
+    <value>本窗口未连接</value>
+  </data>
+  <data name="NotConnectedPreview" xml:space="preserve">
+    <value>预览控件当前未连接。</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="NotReceived" xml:space="preserve">
+    <value>未收到</value>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>本次未保存。</value>
+  </data>
+  <data name="NoticeDate" xml:space="preserve">
+    <value>yyyy 年 M 月 d 日</value>
+  </data>
+  <data name="NoticeStateError" xml:space="preserve">
+    <value>无法读写项目公告的已读记录。</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>项目公告   ·   {0}</value>
+  </data>
+  <data name="NullArgument" xml:space="preserve">
+    <value>参数列表的第 {0} 项为 null。</value>
+  </data>
+  <data name="ObserverMissing" xml:space="preserve">
+    <value>会话观察器工厂返回了 null，已中止连接操作。</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="OnlineRepairMissing" xml:space="preserve">
+    <value>此版本未配置在线修复，请使用同版本安装包重新安装。</value>
+  </data>
+  <data name="OpenAdvanced" xml:space="preserve">
+    <value>打开高级设置</value>
+  </data>
+  <data name="OpenIssueError" xml:space="preserve">
+    <value>无法打开 Issue #5：{0}</value>
+  </data>
+  <data name="OpenLogs" xml:space="preserve">
+    <value>打开完整日志文件夹</value>
+  </data>
+  <data name="Os" xml:space="preserve">
+    <value>操作系统</value>
+  </data>
+  <data name="OtherSessions" xml:space="preserve">
+    <value>还有其他活动或正在连接的会话。</value>
+  </data>
+  <data name="OtherTask" xml:space="preserve">
+    <value>其他账户或共享任务</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>会话概览</value>
+  </data>
+  <data name="PackageStartup" xml:space="preserve">
+    <value>应用包启动项</value>
+  </data>
+  <data name="PaperClip" xml:space="preserve">
+    <value>回形针</value>
+  </data>
+  <data name="ParentEqualsChild" xml:space="preserve">
+    <value>拒绝启动进程：Windows 报告的子会话 {0} 与父会话相同。</value>
+  </data>
+  <data name="ParentRestored" xml:space="preserve">
+    <value>父桌面已接回本机控制台，原有子会话输入复检通过。</value>
+  </data>
+  <data name="ParentSession" xml:space="preserve">
+    <value>父会话</value>
+  </data>
+  <data name="ParentSignOutBlocked" xml:space="preserve">
+    <value>拒绝注销会话 {0}：它与当前父会话编号相同。</value>
+  </data>
+  <data name="ParentTimeout" xml:space="preserve">
+    <value>Windows 已接受接回请求，等待超时，尚未确认父桌面和原有子会话均已就绪。</value>
+  </data>
+  <data name="ParentWithoutChild" xml:space="preserve">
+    <value>拒绝启动进程：当前父会话 {0} 没有已建立的子会话。</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="PasswordHelp" xml:space="preserve">
+    <value>怎么区分 PIN 和密码？忘了密码怎么办？</value>
+  </data>
+  <data name="PasswordHint" xml:space="preserve">
+    <value>请填写 Windows 账户密码，不要填写 PIN。</value>
+  </data>
+  <data name="PasswordRequired" xml:space="preserve">
+    <value>Windows 账户密码不能为空。</value>
+  </data>
+  <data name="PasswordTooLong" xml:space="preserve">
+    <value>账户密码超过 Windows 凭据库的容量上限。</value>
+  </data>
+  <data name="Pause15" xml:space="preserve">
+    <value>暂停 15 分钟</value>
+  </data>
+  <data name="Pause30" xml:space="preserve">
+    <value>暂停 30 分钟</value>
+  </data>
+  <data name="PauseHour" xml:space="preserve">
+    <value>暂停 1 小时</value>
+  </data>
+  <data name="PauseRemaining" xml:space="preserve">
+    <value>自动恢复已暂停，剩余 {0} 分钟。</value>
+  </data>
+  <data name="PauseUntilSignOut" xml:space="preserve">
+    <value>暂停至注销</value>
+  </data>
+  <data name="PausedUntilSignOut" xml:space="preserve">
+    <value>自动恢复已暂停至本次子会话注销。</value>
+  </data>
+  <data name="PipeIdentityError" xml:space="preserve">
+    <value>命名管道客户端不是目标会话中的指定启动代理。</value>
+  </data>
+  <data name="PipeQueryError" xml:space="preserve">
+    <value>无法读取命名管道客户端 PID（Win32 {0}）。</value>
+  </data>
+  <data name="PreferenceNotSaved" xml:space="preserve">
+    <value>本次选择未能保存。</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>正在准备</value>
+  </data>
+  <data name="PreparingConnection" xml:space="preserve">
+    <value>准备连接子会话，使用{0}，请求分辨率 {1}。</value>
+  </data>
+  <data name="PreparingInstall" xml:space="preserve">
+    <value>正在准备安装，完成后将打开 {0}…</value>
+  </data>
+  <data name="PreparingReconnect" xml:space="preserve">
+    <value>正在准备重连</value>
+  </data>
+  <data name="PreparingRepair" xml:space="preserve">
+    <value>正在准备修复…</value>
+  </data>
+  <data name="PressShortcut" xml:space="preserve">
+    <value>请按下新快捷键</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>预览</value>
+  </data>
+  <data name="PreviewBusy" xml:space="preserve">
+    <value>RDP 连接建立期间不能修改预览设置。</value>
+  </data>
+  <data name="PreviewChanged" xml:space="preserve">
+    <value>原来的预览目标已变化。</value>
+  </data>
+  <data name="PreviewRegion" xml:space="preserve">
+    <value>无法更新预览窗口的圆角裁切区域。</value>
+  </data>
+  <data name="PreviewScale" xml:space="preserve">
+    <value>预览缩放</value>
+  </data>
+  <data name="PreviewUnavailable" xml:space="preserve">
+    <value>预览控件不可用</value>
+  </data>
+  <data name="ProcessPathError" xml:space="preserve">
+    <value>目标进程 {0} 的完整路径无法确认为请求路径。</value>
+  </data>
+  <data name="ProcessStartTime" xml:space="preserve">
+    <value>无法读取目标进程 {0} 的启动时间。</value>
+  </data>
+  <data name="ProcessingStartup" xml:space="preserve">
+    <value>正在处理 {0} 个启动项…</value>
+  </data>
+  <data name="ProtectedAction" xml:space="preserve">
+    <value>需要核对受保护的原动作</value>
+  </data>
+  <data name="ProtectedLink" xml:space="preserve">
+    <value>受保护的启动目录是重解析点。</value>
+  </data>
+  <data name="ProtectedPermissions" xml:space="preserve">
+    <value>受保护的启动目录权限与预期不符。</value>
+  </data>
+  <data name="ProtectedTask" xml:space="preserve">
+    <value>管理员任务只能使用固定的受保护目录。</value>
+  </data>
+  <data name="ProtocolVersion" xml:space="preserve">
+    <value>代理不支持协议版本 {0}。</value>
+  </data>
+  <data name="QueryFailed" xml:space="preserve">
+    <value>查询失败</value>
+  </data>
+  <data name="RdpAdvanced" xml:space="preserve">
+    <value>RDP ActiveX 没有提供 AdvancedSettings9 接口。</value>
+  </data>
+  <data name="RdpConnected" xml:space="preserve">
+    <value>RDP 连接已建立，等待 Windows 登录结果。</value>
+  </data>
+  <data name="RdpConnecting" xml:space="preserve">
+    <value>RDP 正在建立本机连接。</value>
+  </data>
+  <data name="RdpConnection" xml:space="preserve">
+    <value>RDP 连接</value>
+  </data>
+  <data name="RdpDisconnectError" xml:space="preserve">
+    <value>无法断开 RDP 连接</value>
+  </data>
+  <data name="RdpDisconnected" xml:space="preserve">
+    <value>RDP 连接已断开（原因码 {0}）。</value>
+  </data>
+  <data name="RdpDisposed" xml:space="preserve">
+    <value>RDP 控件句柄已释放。</value>
+  </data>
+  <data name="RdpFatal" xml:space="preserve">
+    <value>RDP 控件报告致命错误（错误码 {0}）。</value>
+  </data>
+  <data name="RdpNotCreated" xml:space="preserve">
+    <value>RDP ActiveX 尚未创建，不能读取或调用其 COM 接口。</value>
+  </data>
+  <data name="RdpPropertyUnconfirmed" xml:space="preserve">
+    <value>RDP ActiveX 未能确认扩展属性 {0} 已启用。</value>
+  </data>
+  <data name="RdpRecoveryHelp" xml:space="preserve">
+    <value>从其他设备通过 Windows 远程桌面登录本机后，断开这条连接可能导致子会话无法接收键鼠输入。此时，{0} 会尝试将主桌面接回空闲的本机控制台，再检查子会话输入。主动锁屏会保留锁定状态。此功能需要管理员权限。</value>
+  </data>
+  <data name="RdpRefused" xml:space="preserve">
+    <value>RDP 拒绝断开预览（0x{0:X8}）。</value>
+  </data>
+  <data name="RdpSignedIn" xml:space="preserve">
+    <value>RDP 已确认 Windows 登录完成。</value>
+  </data>
+  <data name="RdpSta" xml:space="preserve">
+    <value>RDP ActiveX 控件必须在 STA UI 线程中调用。</value>
+  </data>
+  <data name="RdpStringMismatch" xml:space="preserve">
+    <value>RDP ActiveX 属性 {0} 读回值为“{1}”，预期为“{2}”。</value>
+  </data>
+  <data name="RdpThread" xml:space="preserve">
+    <value>RDP ActiveX 控件只能由创建该控件的 UI 线程调用。</value>
+  </data>
+  <data name="RdpTimeout" xml:space="preserve">
+    <value>建立 RDP 连接超时（原因码 264）。</value>
+  </data>
+  <data name="RdpUnknown" xml:space="preserve">
+    <value>收到未识别的 RDP 事件（{0}，代码 {1}）。</value>
+  </data>
+  <data name="RdpUnknownState" xml:space="preserve">
+    <value>RDP 状态未确认</value>
+  </data>
+  <data name="RdpValueMismatch" xml:space="preserve">
+    <value>RDP ActiveX 属性 {0} 读回值为 {1}，预期为 {2}。</value>
+  </data>
+  <data name="ReadCredentialError" xml:space="preserve">
+    <value>读取 Windows 子会话凭据失败。</value>
+  </data>
+  <data name="ReadFailed" xml:space="preserve">
+    <value>读取失败</value>
+  </data>
+  <data name="ReadInterrupted" xml:space="preserve">
+    <value>读取下载内容时连接中断。</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>只读</value>
+  </data>
+  <data name="ReadStartupError" xml:space="preserve">
+    <value>读取启动登记失败：{0}</value>
+  </data>
+  <data name="ReadStartupFailed" xml:space="preserve">
+    <value>读取启动登记失败，请重新扫描。</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>读取中</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>服务和控件就绪</value>
+  </data>
+  <data name="ReadyToInstall" xml:space="preserve">
+    <value>{0} 已下载，等待安装。</value>
+  </data>
+  <data name="Reconnect" xml:space="preserve">
+    <value>重新连接</value>
+  </data>
+  <data name="ReconnectAfterSwitch" xml:space="preserve">
+    <value>2 / 3　稍后将自动重连子会话，已打开的程序会保留。</value>
+  </data>
+  <data name="ReconnectCanceled" xml:space="preserve">
+    <value>原子会话状态发生变化，已取消自动重连。</value>
+  </data>
+  <data name="ReconnectError" xml:space="preserve">
+    <value>未能连回原子会话。{0}</value>
+  </data>
+  <data name="ReconnectOptions" xml:space="preserve">
+    <value>Windows 正在显示重新连接选项</value>
+  </data>
+  <data name="ReconnectingChild" xml:space="preserve">
+    <value>正在重新连接子会话</value>
+  </data>
+  <data name="RecoveryAction" xml:space="preserve">
+    <value>处理方式</value>
+  </data>
+  <data name="RecoveryChanged" xml:space="preserve">
+    <value>父桌面未断开，或原来的子会话已变化或锁定。</value>
+  </data>
+  <data name="RecoveryError" xml:space="preserve">
+    <value>子会话 {0} 未能自动接回主桌面：{1}</value>
+  </data>
+  <data name="RecoveryOff" xml:space="preserve">
+    <value>未开启主桌面恢复</value>
+  </data>
+  <data name="RecoveryPermission" xml:space="preserve">
+    <value>主桌面恢复权限提示</value>
+  </data>
+  <data name="RecoveryReadError" xml:space="preserve">
+    <value>无法读取会话恢复设置，本次启动已关闭自动接回。</value>
+  </data>
+  <data name="RedirectLimit" xml:space="preserve">
+    <value>下载源跳转次数过多。</value>
+  </data>
+  <data name="RedirectUnsupported" xml:space="preserve">
+    <value>下载源返回了不受支持的跳转地址。</value>
+  </data>
+  <data name="ReleaseListLimit" xml:space="preserve">
+    <value>发布列表过长，未能完整检查。</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="ReleasePaused" xml:space="preserve">
+    <value>当前版本已暂停安装，请检查更新或稍后重试。</value>
+  </data>
+  <data name="RemindLater" xml:space="preserve">
+    <value>稍后处理</value>
+  </data>
+  <data name="ReminderSaveError" xml:space="preserve">
+    <value>未能保存「不再提示」的选择。</value>
+  </data>
+  <data name="RemoteAccess" xml:space="preserve">
+    <value>远程连接与主桌面</value>
+  </data>
+  <data name="RemoteCheckFailed" xml:space="preserve">
+    <value>远程连接检查未完成，请查看主桌面的活动日志。</value>
+  </data>
+  <data name="RemoteConnections" xml:space="preserve">
+    <value>远程连接</value>
+  </data>
+  <data name="RemoteControlActive" xml:space="preserve">
+    <value>远程控制中</value>
+  </data>
+  <data name="RemoteDesktop" xml:space="preserve">
+    <value>本机远程桌面</value>
+  </data>
+  <data name="RemoteDisconnect" xml:space="preserve">
+    <value>RDP 已确认远端用户断开连接（原因码 2）。</value>
+  </data>
+  <data name="RemoteInChild" xml:space="preserve">
+    <value>{0} · 远控位于子会话</value>
+  </data>
+  <data name="RemoteResolution" xml:space="preserve">
+    <value>远端分辨率</value>
+  </data>
+  <data name="RemoveCredentials" xml:space="preserve">
+    <value>删除凭据</value>
+  </data>
+  <data name="RemoveCredentialsDetail" xml:space="preserve">
+    <value>将移除 {0} 保存的子会话登录凭据。您的 Windows 账户会保留。</value>
+  </data>
+  <data name="RemoveCredentialsError" xml:space="preserve">
+    <value>无法删除已保存凭据</value>
+  </data>
+  <data name="RemoveCredentialsQuestion" xml:space="preserve">
+    <value>删除本机登录凭据？</value>
+  </data>
+  <data name="RemoveSaved" xml:space="preserve">
+    <value>删除保存项</value>
+  </data>
+  <data name="RepairApply" xml:space="preserve">
+    <value>修复并应用</value>
+  </data>
+  <data name="RepairCanceled" xml:space="preserve">
+    <value>已取消修复，当前连接已保留。</value>
+  </data>
+  <data name="RepairCount" xml:space="preserve">
+    <value>发现 {0} 个异常文件</value>
+  </data>
+  <data name="RepairDamaged" xml:space="preserve">
+    <value>修复工具文件不完整，请从 Sidetto 高级设置里修复。</value>
+  </data>
+  <data name="RepairDetail" xml:space="preserve">
+    <value>将下载同版本安装包（{0:0.#} MB）。修复后会保留您的设置和登录凭据。</value>
+  </data>
+  <data name="RepairEntryError" xml:space="preserve">
+    <value>无法确认修复入口。</value>
+  </data>
+  <data name="RepairFailed" xml:space="preserve">
+    <value>Sidetto 修复未完成</value>
+  </data>
+  <data name="RepairIncomplete" xml:space="preserve">
+    <value>修复未完成</value>
+  </data>
+  <data name="RepairLink" xml:space="preserve">
+    <value>安装目录包含链接，已停止修复。请检查 {0}</value>
+  </data>
+  <data name="RepairLocation" xml:space="preserve">
+    <value>未找到与当前目录和版本一致的安装记录。请从开始菜单打开 Sidetto 修复工具。</value>
+  </data>
+  <data name="RepairMismatch" xml:space="preserve">
+    <value>修复后仍有文件与发行清单不符，请重新下载安装包。</value>
+  </data>
+  <data name="RepairOffline" xml:space="preserve">
+    <value>此版本未配置在线修复。请使用同版本安装包重新安装。</value>
+  </data>
+  <data name="RepairPercent" xml:space="preserve">
+    <value>正在下载修复包　{0}%</value>
+  </data>
+  <data name="RepairProgress" xml:space="preserve">
+    <value>修复进度</value>
+  </data>
+  <data name="RepairReady" xml:space="preserve">
+    <value>安装包已校验。修复会替换同版本的程序文件，完成后重新打开 Sidetto。</value>
+  </data>
+  <data name="RepairRestart" xml:space="preserve">
+    <value>修复并重启</value>
+  </data>
+  <data name="RepairTasks" xml:space="preserve">
+    <value>修复登录任务</value>
+  </data>
+  <data name="RepairTasksHint" xml:space="preserve">
+    <value>勾选要修复的任务。恢复启动开关后，任务仍使用新账户。</value>
+  </data>
+  <data name="RepairTitle" xml:space="preserve">
+    <value>Sidetto 修复工具</value>
+  </data>
+  <data name="RepeatPolicyUnknown" xml:space="preserve">
+    <value>任务重复触发规则未知。</value>
+  </data>
+  <data name="RepeatUnknown" xml:space="preserve">
+    <value>应用自身是否允许重复启动未知。</value>
+  </data>
+  <data name="RequestDisconnect" xml:space="preserve">
+    <value>正在请求断开 RDP 连接，保留子会话。</value>
+  </data>
+  <data name="RequiresAdmin" xml:space="preserve">
+    <value>未获取管理员权限，无法启用</value>
+  </data>
+  <data name="Rescan" xml:space="preserve">
+    <value>请重新扫描以获取实际状态。{0}</value>
+  </data>
+  <data name="ReservedSessionId" xml:space="preserve">
+    <value>0xFFFFFFFF 是 Windows 的无效会话哨兵值，不能作为有效会话编号。</value>
+  </data>
+  <data name="ResetAtSignIn" xml:space="preserve">
+    <value>请在 Windows 登录界面选择「密码」，再点「我忘记了密码」。</value>
+  </data>
+  <data name="ResetMicrosoft" xml:space="preserve">
+    <value>前往微软官网重置密码</value>
+  </data>
+  <data name="Resetting" xml:space="preserve">
+    <value>正在重置</value>
+  </data>
+  <data name="ResolutionBeforeRecovery" xml:space="preserve">
+    <value>恢复 UU 前，主屏为 {0} × {1}，子会话为 {2} × {3}。</value>
+  </data>
+  <data name="ResolutionCheckError" xml:space="preserve">
+    <value>未能核实 UU 恢复后的主屏设置（0x{0:X8}）。</value>
+  </data>
+  <data name="ResolutionInvalid" xml:space="preserve">
+    <value>远端桌面分辨率必须通过 RemoteDesktopResolution 的宽高范围校验。</value>
+  </data>
+  <data name="ResolutionKept" xml:space="preserve">
+    <value>UU 恢复后主屏已变化，保留当前的 {0} × {1}。</value>
+  </data>
+  <data name="ResolutionRestored" xml:space="preserve">
+    <value>UU 恢复后主屏变为 {0} × {1}，已还原至 {2}。</value>
+  </data>
+  <data name="ResolutionUnconfirmed" xml:space="preserve">
+    <value>未能确认主屏已还原至 {0}，请检查 Windows 显示设置。</value>
+  </data>
+  <data name="ResponseMismatch" xml:space="preserve">
+    <value>代理响应的会话编号不匹配。</value>
+  </data>
+  <data name="RestartFailed" xml:space="preserve">
+    <value>Sidetto 未能自动重启</value>
+  </data>
+  <data name="RestartFallback" xml:space="preserve">
+    <value>无法通过桌面重启，将按当前用户的启动设置继续。{0}</value>
+  </data>
+  <data name="RestartManually" xml:space="preserve">
+    <value>新版已安装。请从开始菜单打开新版本。
+
+{0}</value>
+  </data>
+  <data name="AssistantRestarting" xml:space="preserve">
+    <value>正在重新启动子会话 {0} 的助手。</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>还原</value>
+  </data>
+  <data name="RestoreAfterDisconnect" xml:space="preserve">
+    <value>远程断开后接回主桌面</value>
+  </data>
+  <data name="RestoreBatch" xml:space="preserve">
+    <value>将撤销 {0} 项子会话跳过规则，沿用 Windows 的启动设置。其余 {1} 项保持原样。</value>
+  </data>
+  <data name="RestoreDesktop" xml:space="preserve">
+    <value>恢复主桌面…</value>
+  </data>
+  <data name="RestoreInputHint" xml:space="preserve">
+    <value>从其他设备断开远程桌面后，尝试恢复子会话的键鼠输入。本机屏幕可能直接显示您的主桌面。</value>
+  </data>
+  <data name="RestoreKeyboard" xml:space="preserve">
+    <value>无法恢复登录页的键盘输入。{0}</value>
+  </data>
+  <data name="RestoreNow" xml:space="preserve">
+    <value>立即恢复</value>
+  </data>
+  <data name="RestoreOnly" xml:space="preserve">
+    <value>仅可恢复</value>
+  </data>
+  <data name="RestoreReminder" xml:space="preserve">
+    <value>恢复 UU 远程提醒</value>
+  </data>
+  <data name="RestoreStream" xml:space="preserve">
+    <value>恢复主桌面串流…</value>
+  </data>
+  <data name="RestoreUuBody" xml:space="preserve">
+    <value>UU 远程的串流位于子会话。恢复时，UU 远程会短暂断开，正在运行的脚本可能暂停。&#xD;
+&#xD;
+您也可以稍后在「远程连接与主桌面」里恢复。</value>
+  </data>
+  <data name="RestoreUuTitle" xml:space="preserve">
+    <value>将 UU 远程切回主桌面？</value>
+  </data>
+  <data name="RetryDownload" xml:space="preserve">
+    <value>重新下载</value>
+  </data>
+  <data name="RetryOnce" xml:space="preserve">
+    <value>稍后将重试一次。</value>
+  </data>
+  <data name="Retrying" xml:space="preserve">
+    <value>正在重试连接</value>
+  </data>
+  <data name="RunAsAdmin" xml:space="preserve">
+    <value>启动时请求管理员权限</value>
+  </data>
+  <data name="RunPathLimit" xml:space="preserve">
+    <value>登录入口路径超过 Windows Run 长度限制。</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>正常运行</value>
+  </data>
+  <data name="RuntimeParameters" xml:space="preserve">
+    <value>运行时传参任务</value>
+  </data>
+  <data name="SaveAnyway" xml:space="preserve">
+    <value>仍然保存</value>
+  </data>
+  <data name="SaveCredentialError" xml:space="preserve">
+    <value>保存 Windows 子会话凭据失败。</value>
+  </data>
+  <data name="SaveCredentials" xml:space="preserve">
+    <value>保存凭据</value>
+  </data>
+  <data name="SaveCredentialsPrivacy" xml:space="preserve">
+    <value>保存后，下次连接可自动登录。凭据仅保存在本机 Windows 凭据管理器，不会上传。</value>
+  </data>
+  <data name="SaveCredentialsPrompt" xml:space="preserve">
+    <value>建议配置登录凭据</value>
+  </data>
+  <data name="SaveCredentialsReason" xml:space="preserve">
+    <value>使用 Windows 账户密码连接子会话通常更稳定。如果您平时使用 PIN 登录，选择「直接连接」时，Windows 可能会要求您重新登录。</value>
+  </data>
+  <data name="SaveRecoveryError" xml:space="preserve">
+    <value>会话恢复开关在本次运行中已生效，但未能保存。</value>
+  </data>
+  <data name="SaveUuError" xml:space="preserve">
+    <value>UU 远程设置在本次运行中已生效，但未能保存。</value>
+  </data>
+  <data name="SavedCredentialTip" xml:space="preserve">
+    <value>连接时将使用本机 Windows 凭据管理器中的保存项。</value>
+  </data>
+  <data name="SavedCredentials" xml:space="preserve">
+    <value>本机保存的凭据</value>
+  </data>
+  <data name="SavedLocally" xml:space="preserve">
+    <value>已保存到本机</value>
+  </data>
+  <data name="SavedLocallyUpdated" xml:space="preserve">
+    <value>已更新本机登录凭据。</value>
+  </data>
+  <data name="SavedSignIn" xml:space="preserve">
+    <value>准备使用本机保存的凭据连接子会话。</value>
+  </data>
+  <data name="Scaling" xml:space="preserve">
+    <value>画面缩放</value>
+  </data>
+  <data name="ScalingHint" xml:space="preserve">
+    <value>分辨率在连接时生效；自适应可按比例留边或铺满。</value>
+  </data>
+  <data name="ScalingInvalid" xml:space="preserve">
+    <value>不支持指定的预览缩放模式。</value>
+  </data>
+  <data name="ScanComplete" xml:space="preserve">
+    <value>启动项扫描完成，共 {0} 条，耗时 {1:F1} 秒。</value>
+  </data>
+  <data name="ScanError" xml:space="preserve">
+    <value>启动项扫描失败：{0}</value>
+  </data>
+  <data name="ScanNow" xml:space="preserve">
+    <value>立即扫描</value>
+  </data>
+  <data name="ScanOnStartup" xml:space="preserve">
+    <value>启动时自动扫描</value>
+  </data>
+  <data name="ScanRetry" xml:space="preserve">
+    <value>扫描失败，可手动重试。</value>
+  </data>
+  <data name="ScanSaveError" xml:space="preserve">
+    <value>无法保存扫描设置。</value>
+  </data>
+  <data name="ScanSettings" xml:space="preserve">
+    <value>扫描设置</value>
+  </data>
+  <data name="ScanTimeout" xml:space="preserve">
+    <value>扫描超时。</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>正在扫描启动项…</value>
+  </data>
+  <data name="ScheduledLogon" xml:space="preserve">
+    <value>登录计划任务</value>
+  </data>
+  <data name="SchedulerAction" xml:space="preserve">
+    <value>无法配置交互式 Task Scheduler 启动代理动作。</value>
+  </data>
+  <data name="SchedulerConnect" xml:space="preserve">
+    <value>无法连接本机 Windows Task Scheduler 服务。</value>
+  </data>
+  <data name="SchedulerDenied" xml:space="preserve">
+    <value>Task Scheduler 拒绝在会话 {0} 中运行临时启动代理。</value>
+  </data>
+  <data name="SchedulerMethod" xml:space="preserve">
+    <value>Task Scheduler COM 方法 {0} 返回了 null。</value>
+  </data>
+  <data name="SchedulerNull" xml:space="preserve">
+    <value>Schedule.Service COM 对象创建后返回 null。</value>
+  </data>
+  <data name="SchedulerProperty" xml:space="preserve">
+    <value>Task Scheduler COM 属性 {0} 返回 null。</value>
+  </data>
+  <data name="SchedulerRange" xml:space="preserve">
+    <value>目标会话编号 {0} 超出 Task Scheduler 支持的范围。</value>
+  </data>
+  <data name="SchedulerUnavailable" xml:space="preserve">
+    <value>当前 Windows 未注册 Schedule.Service，无法在指定子会话中启动进程。</value>
+  </data>
+  <data name="SecuredSettingsMissing" xml:space="preserve">
+    <value>RDP ActiveX 没有提供 SecuredSettings2 接口。</value>
+  </data>
+  <data name="SecurityNotification" xml:space="preserve">
+    <value>Windows 安全通知</value>
+  </data>
+  <data name="SeeSignIn" xml:space="preserve">
+    <value>请查看 Windows 登录界面中的提示</value>
+  </data>
+  <data name="SelectionSaveError" xml:space="preserve">
+    <value>本次选择未能保存，下次启动将沿用原设置。</value>
+  </data>
+  <data name="ServerDisconnect" xml:space="preserve">
+    <value>RDP 服务端已关闭连接（原因码 3）。</value>
+  </data>
+  <data name="ServiceError" xml:space="preserve">
+    <value>服务查询失败</value>
+  </data>
+  <data name="ServicePaused" xml:space="preserve">
+    <value>服务已暂停</value>
+  </data>
+  <data name="ServicePausing" xml:space="preserve">
+    <value>服务正在暂停</value>
+  </data>
+  <data name="ServiceReadError" xml:space="preserve">
+    <value>无法查询本机远程桌面服务（TermService）。{0}</value>
+  </data>
+  <data name="ServiceResuming" xml:space="preserve">
+    <value>服务正在恢复</value>
+  </data>
+  <data name="ServiceStarting" xml:space="preserve">
+    <value>服务正在启动</value>
+  </data>
+  <data name="ServiceStopped" xml:space="preserve">
+    <value>服务已停止</value>
+  </data>
+  <data name="ServiceStopping" xml:space="preserve">
+    <value>服务正在停止</value>
+  </data>
+  <data name="ServiceSummary" xml:space="preserve">
+    <value>本机远程桌面服务（TermService）：{0}。RDP 预览控件已就绪。</value>
+  </data>
+  <data name="ServiceUnknown" xml:space="preserve">
+    <value>服务状态未知</value>
+  </data>
+  <data name="SessionConflict" xml:space="preserve">
+    <value>Windows 正在提示会话冲突</value>
+  </data>
+  <data name="SessionDetails" xml:space="preserve">
+    <value>父会话 {0} {1}；子会话功能 {2}；子会话 {3}；预览 {4}</value>
+  </data>
+  <data name="SessionIdChanged" xml:space="preserve">
+    <value>确认期间子会话编号已变化，请重新确认。</value>
+  </data>
+  <data name="SessionIdError" xml:space="preserve">
+    <value>无法读取目标进程 {0} 的会话编号。</value>
+  </data>
+  <data name="SessionMismatch" xml:space="preserve">
+    <value>目标进程 {0} 的真实会话不是 {1}。</value>
+  </data>
+  <data name="SessionMuted" xml:space="preserve">
+    <value>子会话声音已设为关闭。</value>
+  </data>
+  <data name="SessionReadError" xml:space="preserve">
+    <value>无法读取会话状态：{0}</value>
+  </data>
+  <data name="SessionReplaced" xml:space="preserve">
+    <value>原子会话已结束或被替换，拒绝建立新的替代会话。</value>
+  </data>
+  <data name="SessionSummary" xml:space="preserve">
+    <value>Windows 子会话功能{0}，主桌面为{1}，</value>
+  </data>
+  <data name="SessionTimeout" xml:space="preserve">
+    <value>等待活动子会话超过 30 秒，预览状态：{0}，目标会话：{1}{2}。桌面锁定：{3}，RDP 登录完成通知：{4}，登录通知码：{5}。</value>
+  </data>
+  <data name="SessionsEnabled" xml:space="preserve">
+    <value>Windows 子会话功能已启用。</value>
+  </data>
+  <data name="SessionsOff" xml:space="preserve">
+    <value>Windows 子会话功能未启用</value>
+  </data>
+  <data name="SettingsMigration" xml:space="preserve">
+    <value>部分旧版设置未能迁移，下次启动时会重试。</value>
+  </data>
+  <data name="SetupTask" xml:space="preserve">
+    <value>一次性安装或维护</value>
+  </data>
+  <data name="SharedEntry" xml:space="preserve">
+    <value>全机共享登记</value>
+  </data>
+  <data name="SharedStartup" xml:space="preserve">
+    <value>公共启动文件夹</value>
+  </data>
+  <data name="ShortcutConflict" xml:space="preserve">
+    <value>子会话内的快捷键已被占用，请更换组合。</value>
+  </data>
+  <data name="ShortcutFormat" xml:space="preserve">
+    <value>请用 Ctrl/Alt 组合或 F1–F11</value>
+  </data>
+  <data name="ShortcutInUse" xml:space="preserve">
+    <value>子会话中已有程序占用了 {0}。</value>
+  </data>
+  <data name="ShortcutInvalid" xml:space="preserve">
+    <value>快捷键请求无效。</value>
+  </data>
+  <data name="ShortcutKeys" xml:space="preserve">
+    <value>请提供一至三个互不重复的组合键。</value>
+  </data>
+  <data name="ShortcutNoticeError" xml:space="preserve">
+    <value>快捷键提示无法显示：{0}</value>
+  </data>
+  <data name="ShortcutOnly" xml:space="preserve">
+    <value>仅支持普通快捷方式</value>
+  </data>
+  <data name="ShortcutSaveError" xml:space="preserve">
+    <value>新的快捷键已生效，本次修改未能保存。</value>
+  </data>
+  <data name="ShortcutSuffix" xml:space="preserve">
+    <value>的快捷键</value>
+  </data>
+  <data name="ShortcutTaken" xml:space="preserve">
+    <value>本机组合已被占用</value>
+  </data>
+  <data name="ShortcutTakenHint" xml:space="preserve">
+    <value>本机已有程序占用了这个快捷键，请换一组。</value>
+  </data>
+  <data name="ShortcutTip" xml:space="preserve">
+    <value>点击更改快捷键。按 Esc 取消，按 Delete 清除。</value>
+  </data>
+  <data name="ShortcutUnavailable" xml:space="preserve">
+    <value>远程画面内的快捷键不可用。{0}</value>
+  </data>
+  <data name="ShortcutUnreadable" xml:space="preserve">
+    <value>无法读取快捷方式</value>
+  </data>
+  <data name="ShowAssistant" xml:space="preserve">
+    <value>展开助手</value>
+  </data>
+  <data name="ShowPassword" xml:space="preserve">
+    <value>显示密码</value>
+  </data>
+  <data name="ShowReadOnly" xml:space="preserve">
+    <value>查看只读项目（{0}）</value>
+  </data>
+  <data name="SignInCode" xml:space="preserve">
+    <value>{0}（登录通知码 {1}）。</value>
+  </data>
+  <data name="SignInContinuing" xml:space="preserve">
+    <value>Windows 正在继续登录</value>
+  </data>
+  <data name="SignInDenied" xml:space="preserve">
+    <value>Windows 报告登录权限不足</value>
+  </data>
+  <data name="SignInEnding" xml:space="preserve">
+    <value>Windows 正在结束本次登录流程</value>
+  </data>
+  <data name="SignInFailed" xml:space="preserve">
+    <value>Windows 遇到登录问题，已显示登录界面</value>
+  </data>
+  <data name="SignInFirst" xml:space="preserve">
+    <value>请先登录子会话</value>
+  </data>
+  <data name="SignInHours" xml:space="preserve">
+    <value>当前时间不在此账户允许登录的时段内。请稍后再试。</value>
+  </data>
+  <data name="SignInNotice" xml:space="preserve">
+    <value>收到 Windows 登录通知</value>
+  </data>
+  <data name="SignInProperty" xml:space="preserve">
+    <value>RDP ActiveX 未接受登录属性 {0}。</value>
+  </data>
+  <data name="SignInRestricted" xml:space="preserve">
+    <value>Windows 账户限制阻止了登录</value>
+  </data>
+  <data name="SignOutAccepted" xml:space="preserve">
+    <value>Windows 已接受子会话 {0} 的注销请求。</value>
+  </data>
+  <data name="SignOutAction" xml:space="preserve">
+    <value>注销子会话…</value>
+  </data>
+  <data name="SignOutChild" xml:space="preserve">
+    <value>注销子会话</value>
+  </data>
+  <data name="SignOutClose" xml:space="preserve">
+    <value>注销并关闭</value>
+  </data>
+  <data name="SignOutDetail" xml:space="preserve">
+    <value>子会话中的程序将全部结束，未保存的工作会丢失。</value>
+  </data>
+  <data name="SignOutError" xml:space="preserve">
+    <value>无法注销子会话</value>
+  </data>
+  <data name="SignOutFailed" xml:space="preserve">
+    <value>注销失败：{0}</value>
+  </data>
+  <data name="SignOutId" xml:space="preserve">
+    <value>注销子会话 {0}？</value>
+  </data>
+  <data name="SignOutPrompt" xml:space="preserve">
+    <value>注销子会话？</value>
+  </data>
+  <data name="SignOutRequested" xml:space="preserve">
+    <value>Windows 已接受子会话注销请求。</value>
+  </data>
+  <data name="SignOutSystemError" xml:space="preserve">
+    <value>{0} 注销 {1} 失败（Win32 {2}）：{3}</value>
+  </data>
+  <data name="SignOutUnknown" xml:space="preserve">
+    <value>无法确认子会话 {0} 的状态（Win32 {1}），已取消注销。</value>
+  </data>
+  <data name="SignatureInvalid" xml:space="preserve">
+    <value>发布签名不正确，已停止更新。</value>
+  </data>
+  <data name="SkipAll" xml:space="preserve">
+    <value>全部跳过</value>
+  </data>
+  <data name="SkipCredentialReminder" xml:space="preserve">
+    <value>不再提示（以后直接连接）</value>
+  </data>
+  <data name="SkipNext" xml:space="preserve">
+    <value>下次登录子会话时跳过</value>
+  </data>
+  <data name="SkipSaveError" xml:space="preserve">
+    <value>本次已跳过，未能保存到下次启动。</value>
+  </data>
+  <data name="SkipVersion" xml:space="preserve">
+    <value>跳过此版本</value>
+  </data>
+  <data name="SourceIconMissing" xml:space="preserve">
+    <value>缺少下载源图标：{0}</value>
+  </data>
+  <data name="SourceSaveError" xml:space="preserve">
+    <value>下载来源已更改，本次选择未能保存。</value>
+  </data>
+  <data name="SourceSwitched" xml:space="preserve">
+    <value>下载中断，已切换至 {0}。</value>
+  </data>
+  <data name="StandardActive" xml:space="preserve">
+    <value>可正常连接子会话。请以管理员身份运行，以启用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。</value>
+  </data>
+  <data name="StandardIcon" xml:space="preserve">
+    <value>通用图标</value>
+  </data>
+  <data name="StandardRestore" xml:space="preserve">
+    <value>个人目录的原动作只允许由普通权限恢复</value>
+  </data>
+  <data name="StandardTask" xml:space="preserve">
+    <value>请按普通用户任务处理</value>
+  </data>
+  <data name="StandardUser" xml:space="preserve">
+    <value>普通权限</value>
+  </data>
+  <data name="StartNull" xml:space="preserve">
+    <value>Process.Start 返回了 null。</value>
+  </data>
+  <data name="StartOnSignIn" xml:space="preserve">
+    <value>子会话登录时启动</value>
+  </data>
+  <data name="StartRepairError" xml:space="preserve">
+    <value>修复未能开始，请重新打开修复工具。</value>
+  </data>
+  <data name="StartupAccess" xml:space="preserve">
+    <value>启动项权限提示</value>
+  </data>
+  <data name="StartupApps" xml:space="preserve">
+    <value>子会话启动项</value>
+  </data>
+  <data name="StartupBusy" xml:space="preserve">
+    <value>其他窗口正在修改启动项。</value>
+  </data>
+  <data name="StartupFolder" xml:space="preserve">
+    <value>启动文件夹</value>
+  </data>
+  <data name="StartupHint" xml:space="preserve">
+    <value>关闭开关后，下次登录子会话时会跳过该入口。应用自身是否允许重复启动未知。</value>
+  </data>
+  <data name="StartupMigration" xml:space="preserve">
+    <value>部分启动项仍沿用旧版登记，下次启动时会重试（{0} 项）。</value>
+  </data>
+  <data name="StartupMigrationFailed" xml:space="preserve">
+    <value>暂时无法迁移旧版启动项，下次启动时会重试。</value>
+  </data>
+  <data name="StartupOwner" xml:space="preserve">
+    <value>无法确认启动项所属账户。</value>
+  </data>
+  <data name="StartupPending" xml:space="preserve">
+    <value>正在处理子会话启动项，完成后即可关闭窗口。</value>
+  </data>
+  <data name="StartupQueryError" xml:space="preserve">
+    <value>无法启动系统查询。</value>
+  </data>
+  <data name="StartupReadError" xml:space="preserve">
+    <value>Windows 未能读取完整的启动项列表。</value>
+  </data>
+  <data name="StateUnknown" xml:space="preserve">
+    <value>状态未知</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>会话 {0} · {1}</value>
+  </data>
+  <data name="StatusError" xml:space="preserve">
+    <value>状态读取失败：{0}</value>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>状态读取失败</value>
+  </data>
+  <data name="StatusPending" xml:space="preserve">
+    <value>会话 {0} · 状态待确认（{1}）</value>
+  </data>
+  <data name="StatusSuffix" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="StatusUnavailable" xml:space="preserve">
+    <value>会话状态不可用&#xD;
+{0}</value>
+  </data>
+  <data name="StillSignedIn" xml:space="preserve">
+    <value>子会话 {0} 尚未注销</value>
+  </data>
+  <data name="StopsExisting" xml:space="preserve">
+    <value>再次触发会先停止旧任务</value>
+  </data>
+  <data name="StreamingChild" xml:space="preserve">
+    <value>串流位于子会话</value>
+  </data>
+  <data name="StreamingMain" xml:space="preserve">
+    <value>串流位于主桌面</value>
+  </data>
+  <data name="Stretch" xml:space="preserve">
+    <value>铺满区域</value>
+  </data>
+  <data name="StyleSaveError" xml:space="preserve">
+    <value>设置按钮样式已更换，本次修改未能保存。</value>
+  </data>
+  <data name="Sunlogin" xml:space="preserve">
+    <value>向日葵</value>
+  </data>
+  <data name="SunloginHint" xml:space="preserve">
+    <value>向日葵连接的是主桌面。您可以在主桌面打开 {0}，操作已连接的子会话。</value>
+  </data>
+  <data name="SwitchDetail" xml:space="preserve">
+    <value>恢复后，其他设备可以看到并操作您的主桌面。&#xD;
+&#xD;
+{0}&#xD;
+&#xD;
+子会话中的程序会保留，脚本可能暂停。</value>
+  </data>
+  <data name="SwitchTitle" xml:space="preserve">
+    <value>将 {0} 切回主桌面？</value>
+  </data>
+  <data name="SwitchingDesktop" xml:space="preserve">
+    <value>1 / 3　暂时断开子会话，让 {0} 切回主桌面。</value>
+  </data>
+  <data name="SwitchingSource" xml:space="preserve">
+    <value>下载中断，正在切换下载来源…</value>
+  </data>
+  <data name="SwitchingUu" xml:space="preserve">
+    <value>正在将 UU 远程切回主桌面</value>
+  </data>
+  <data name="SystemCallError" xml:space="preserve">
+    <value>{0} 调用失败（Win32 {1}）：{2}</value>
+  </data>
+  <data name="SystemCheck" xml:space="preserve">
+    <value>环境检查</value>
+  </data>
+  <data name="SystemFolder" xml:space="preserve">
+    <value>系统或驱动目录</value>
+  </data>
+  <data name="TakeControl" xml:space="preserve">
+    <value>恢复控制</value>
+  </data>
+  <data name="TargetChanged" xml:space="preserve">
+    <value>连接的子会话已变化，请重新核对。</value>
+  </data>
+  <data name="TargetVerified" xml:space="preserve">
+    <value>已核验目标子会话 {0}</value>
+  </data>
+  <data name="TaskAccessUnknown" xml:space="preserve">
+    <value>无法确认此计划任务的写入权限</value>
+  </data>
+  <data name="TaskAdmin" xml:space="preserve">
+    <value>需要管理员权限修改此个人任务</value>
+  </data>
+  <data name="TaskAdminRequired" xml:space="preserve">
+    <value>需要管理员权限修改此个人任务。</value>
+  </data>
+  <data name="TaskBackupMissing" xml:space="preserve">
+    <value>原始任务动作备份缺失</value>
+  </data>
+  <data name="TaskChanged" xml:space="preserve">
+    <value>计划任务已改变。</value>
+  </data>
+  <data name="TaskIgnore" xml:space="preserve">
+    <value>任务运行中再次触发时，跳过本次启动。</value>
+  </data>
+  <data name="TaskLaunchFailed" xml:space="preserve">
+    <value>Windows 任务计划程序或会话代理未能完成子会话进程启动。</value>
+  </data>
+  <data name="TaskNotFound" xml:space="preserve">
+    <value>找不到原任务的位置。</value>
+  </data>
+  <data name="TaskParallel" xml:space="preserve">
+    <value>任务运行中再次触发时，同时运行新实例。</value>
+  </data>
+  <data name="TaskQueue" xml:space="preserve">
+    <value>任务运行中再次触发时，排队等候执行。</value>
+  </data>
+  <data name="TaskStop" xml:space="preserve">
+    <value>任务运行中再次触发时，先停止旧实例。</value>
+  </data>
+  <data name="TaskUnreadable" xml:space="preserve">
+    <value>无法读取任务定义</value>
+  </data>
+  <data name="TasksNeedingRepair" xml:space="preserve">
+    <value>需要修复的登录任务</value>
+  </data>
+  <data name="TimedOut" xml:space="preserve">
+    <value>操作超时，请稍后重试。</value>
+  </data>
+  <data name="Timeout" xml:space="preserve">
+    <value>操作已超时，请稍后重试。</value>
+  </data>
+  <data name="ToDeskAuto" xml:space="preserve">
+    <value>ToDesk 运行期间自动恢复</value>
+  </data>
+  <data name="ToDeskBrief" xml:space="preserve">
+    <value>ToDesk 每次都会连入子会话，开启后 {0} 会尝试恢复主桌面。</value>
+  </data>
+  <data name="ToDeskCheckError" xml:space="preserve">
+    <value>检查 ToDesk 未完成。{0}</value>
+  </data>
+  <data name="ToDeskDetails" xml:space="preserve">
+    <value>每次 ToDesk 连入子会话时，{0} 会暂时断开 RDP，等 ToDesk 切回主桌面后再尝试连回原来的子会话。&#xD;
+&#xD;
+其他设备将能操作您的主桌面。子会话中的程序会保留，正在运行的脚本可能暂停。之后恢复时不会再次询问。</value>
+  </data>
+  <data name="ToDeskDetected" xml:space="preserve">
+    <value>已在主桌面检测到新的 ToDesk 远控进程，正在连回子会话。</value>
+  </data>
+  <data name="ToDeskDisabled" xml:space="preserve">
+    <value>已关闭 ToDesk 自动恢复。</value>
+  </data>
+  <data name="ToDeskDisconnect" xml:space="preserve">
+    <value>检测到 ToDesk 连入子会话，正在临时断开 RDP，保留子会话。</value>
+  </data>
+  <data name="ToDeskEffect" xml:space="preserve">
+    <value>{0} 会先断开子会话，等 ToDesk 自行切回主桌面后，再尝试连回原来的子会话。</value>
+  </data>
+  <data name="ToDeskEnabled" xml:space="preserve">
+    <value>已开启 ToDesk 自动恢复，检测到远控连入子会话时将临时断开并重连。</value>
+  </data>
+  <data name="ToDeskHelp" xml:space="preserve">
+    <value>从其他设备通过 ToDesk 连接本机时，ToDesk 每次都会连入子会话。开启后，{0} 会在检测到这种情况时尝试将 ToDesk 切回主桌面，再重新连接当前子会话。恢复过程中，其他设备上的远程画面可能短暂中断。</value>
+  </data>
+  <data name="ToDeskMissing" xml:space="preserve">
+    <value>未安装 ToDesk，无法启用</value>
+  </data>
+  <data name="ToDeskPath" xml:space="preserve">
+    <value>无法核实 ToDesk 服务路径。</value>
+  </data>
+  <data name="ToDeskPermission" xml:space="preserve">
+    <value>ToDesk 权限提示</value>
+  </data>
+  <data name="ToDeskProcess" xml:space="preserve">
+    <value>无法核实 ToDesk 远控进程。</value>
+  </data>
+  <data name="ToDeskPrompt" xml:space="preserve">
+    <value>开启 ToDesk 自动恢复？</value>
+  </data>
+  <data name="ToDeskReadError" xml:space="preserve">
+    <value>无法读取 ToDesk 设置，本次保持关闭。</value>
+  </data>
+  <data name="ToDeskSaveError" xml:space="preserve">
+    <value>ToDesk 自动恢复设置在本次运行中已生效，但未能保存。</value>
+  </data>
+  <data name="ToDeskSignature" xml:space="preserve">
+    <value>无法核实 ToDesk 的数字签名。</value>
+  </data>
+  <data name="ToDeskTimeout" xml:space="preserve">
+    <value>检查 ToDesk 超时。</value>
+  </data>
+  <data name="ToDeskUnconfirmed" xml:space="preserve">
+    <value>未能确认 ToDesk 已回到主桌面，请检查远端画面。</value>
+  </data>
+  <data name="ToDeskUnknown" xml:space="preserve">
+    <value>无法核实 ToDesk 远控状态（0x{0:X8}）。</value>
+  </data>
+  <data name="ToggleGameMouse" xml:space="preserve">
+    <value>切换游戏鼠标</value>
+  </data>
+  <data name="ToggleWatch" xml:space="preserve">
+    <value>切换观看模式</value>
+  </data>
+  <data name="TransferInterrupted" xml:space="preserve">
+    <value>安装包下载中断。</value>
+  </data>
+  <data name="TryAdmin" xml:space="preserve">
+    <value>可尝试以管理员身份启动 Sidetto。</value>
+  </data>
+  <data name="TryControl" xml:space="preserve">
+    <value>{0}
+请在「当前会话」中重试恢复控制。</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="UnassignedId" xml:space="preserve">
+    <value>未分配</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="UnknownArgument" xml:space="preserve">
+    <value>代理收到未知参数 {0}。</value>
+  </data>
+  <data name="UnknownCompatibility" xml:space="preserve">
+    <value>系统兼容性待确认</value>
+  </data>
+  <data name="UnknownLock" xml:space="preserve">
+    <value>子会话 {0} 的解锁状态未知。</value>
+  </data>
+  <data name="UnknownOriginal" xml:space="preserve">
+    <value>无法识别原程序。</value>
+  </data>
+  <data name="UnknownStartupState" xml:space="preserve">
+    <value>无法确认登录入口状态</value>
+  </data>
+  <data name="UnknownState" xml:space="preserve">
+    <value>状态待确认</value>
+  </data>
+  <data name="UnknownTaskPolicy" xml:space="preserve">
+    <value>无法识别任务的重复触发规则</value>
+  </data>
+  <data name="UnlockChild" xml:space="preserve">
+    <value>请在预览内解锁子会话。</value>
+  </data>
+  <data name="UnlockRemote" xml:space="preserve">
+    <value>请在远程桌面中解锁。</value>
+  </data>
+  <data name="UntrustedSource" xml:space="preserve">
+    <value>此构建没有可信的更新来源或发布公钥。</value>
+  </data>
+  <data name="Unverified" xml:space="preserve">
+    <value>待核验</value>
+  </data>
+  <data name="UnverifiedId" xml:space="preserve">
+    <value>编号 {0}，状态待确认 ({1})</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>未发现可用的新版本。</value>
+  </data>
+  <data name="UpdateAvailable" xml:space="preserve">
+    <value>发现 {0} 新版本</value>
+  </data>
+  <data name="UpdateBadge" xml:space="preserve">
+    <value>设置 · 有更新</value>
+  </data>
+  <data name="UpdateChanged" xml:space="preserve">
+    <value>此更新已暂停或变更，请重新检查更新。</value>
+  </data>
+  <data name="UpdateChangedTitle" xml:space="preserve">
+    <value>更新已变更</value>
+  </data>
+  <data name="UpdateCheckError" xml:space="preserve">
+    <value>未能完成检查，请稍后重试。</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>Sidetto 更新未完成</value>
+  </data>
+  <data name="UpdateLocation" xml:space="preserve">
+    <value>此窗口不在登记的安装目录中。请从开始菜单打开已安装的 Sidetto 后更新。</value>
+  </data>
+  <data name="UpdateProgress" xml:space="preserve">
+    <value>更新下载进度</value>
+  </data>
+  <data name="UpdateReady" xml:space="preserve">
+    <value>下载完成，安装包已校验。安装后将打开 {0}。</value>
+  </data>
+  <data name="UpdateRequester" xml:space="preserve">
+    <value>无法确认发起更新的主程序。</value>
+  </data>
+  <data name="UpdateStartError" xml:space="preserve">
+    <value>未能开始更新</value>
+  </data>
+  <data name="UpdateTitle" xml:space="preserve">
+    <value>{0} 更新</value>
+  </data>
+  <data name="UpdaterExited" xml:space="preserve">
+    <value>更新器提前退出。请重新打开 {0} 后重试。</value>
+  </data>
+  <data name="UpdaterLaunchError" xml:space="preserve">
+    <value>无法启动独立更新器。</value>
+  </data>
+  <data name="UpdaterUserError" xml:space="preserve">
+    <value>Windows 无法为当前账户启动更新器。</value>
+  </data>
+  <data name="UpdaterVerification" xml:space="preserve">
+    <value>更新器身份核对失败，尚未退出 Sidetto。</value>
+  </data>
+  <data name="UserAccessError" xml:space="preserve">
+    <value>无法核实当前账户的个人操作权限。</value>
+  </data>
+  <data name="UserNoAccess" xml:space="preserve">
+    <value>当前账户没有此计划任务的写入权限</value>
+  </data>
+  <data name="UserRun" xml:space="preserve">
+    <value>个人登录项</value>
+  </data>
+  <data name="UserStartup" xml:space="preserve">
+    <value>个人启动文件夹</value>
+  </data>
+  <data name="UserUnknown" xml:space="preserve">
+    <value>无法识别当前 Windows 用户。</value>
+  </data>
+  <data name="UsernameSyntax" xml:space="preserve">
+    <value>请检查 Windows 账户名和所属域的格式。</value>
+  </data>
+  <data name="UuAsk" xml:space="preserve">
+    <value>已启用 UU 主桌面串流恢复，运行期间将先询问。</value>
+  </data>
+  <data name="UuAutoBrief" xml:space="preserve">
+    <value>开启后，上述操作将自动帮您执行。</value>
+  </data>
+  <data name="UuAutoHelp" xml:space="preserve">
+    <value>开启后，{0} 会在运行期间发现 UU 重新连入子会话时，自动执行恢复主桌面的操作。恢复时会暂时断开并重新连接当前子会话，子会话中的程序会继续保留。</value>
+  </data>
+  <data name="UuAutoOn" xml:space="preserve">
+    <value>已启用 UU 主桌面串流恢复，运行期间允许自动重连。</value>
+  </data>
+  <data name="UuBriefDisconnect" xml:space="preserve">
+    <value>2 / 3　UU 远程会短暂断开，稍后将自动重连子会话。</value>
+  </data>
+  <data name="UuChanged" xml:space="preserve">
+    <value>UU 串流实例已变化，本次保留现有串流。</value>
+  </data>
+  <data name="UuCheckError" xml:space="preserve">
+    <value>UU 远程检查未完成。{0}</value>
+  </data>
+  <data name="UuConfirm" xml:space="preserve">
+    <value>恢复时，UU 远程会短暂断开，{0} 会重新连接原来的子会话。子会话中的程序会保留，正在运行的脚本可能暂停。</value>
+  </data>
+  <data name="UuDesktopError" xml:space="preserve">
+    <value>无法确认主桌面，已跳过 UU 串流恢复。{0}</value>
+  </data>
+  <data name="UuDisconnect" xml:space="preserve">
+    <value>UU 串流位于子会话，正在临时断开 RDP，保留子会话。</value>
+  </data>
+  <data name="UuEffect" xml:space="preserve">
+    <value>UU 远程会短暂断开，您可能需要重新连接。&#xD;
+{0} 会断开并尝试连回原来的子会话。</value>
+  </data>
+  <data name="UuLater" xml:space="preserve">
+    <value>已保留当前连接。稍后可在「高级设置」的「远程连接与主桌面」里恢复 UU 主桌面串流。</value>
+  </data>
+  <data name="UuMainBrief" xml:space="preserve">
+    <value>连接子会话时，{0} 会防止 UU 远程直接连到子会话中。</value>
+  </data>
+  <data name="UuMainHelp" xml:space="preserve">
+    <value>连接子会话时，{0} 会检查 UU 远程当前连接的是主桌面还是子会话。UU 重启或更新后重新连入子会话时，{1} 会提醒您恢复主桌面控制。恢复过程中会暂时重新连接当前子会话。
+如果您使用 UU 且不清楚这个功能，请保持开启。</value>
+  </data>
+  <data name="UuMissing" xml:space="preserve">
+    <value>未安装 UU 远程，无法启用</value>
+  </data>
+  <data name="UuMultiple" xml:space="preserve">
+    <value>检测到多个 UU 串流进程，暂时保留现状。</value>
+  </data>
+  <data name="UuName" xml:space="preserve">
+    <value>UU 远程</value>
+  </data>
+  <data name="UuOff" xml:space="preserve">
+    <value>已关闭 UU 主桌面串流恢复。</value>
+  </data>
+  <data name="UuOwner" xml:space="preserve">
+    <value>无法确认 UU 服务和串流进程的归属，本次保留现有串流。</value>
+  </data>
+  <data name="UuPermission" xml:space="preserve">
+    <value>UU 远程权限提示</value>
+  </data>
+  <data name="UuPreferenceError" xml:space="preserve">
+    <value>无法读取 UU 远程提醒偏好，本次仍会提醒。</value>
+  </data>
+  <data name="UuReadError" xml:space="preserve">
+    <value>无法读取 UU 远程设置，本次保持关闭。</value>
+  </data>
+  <data name="UuReminderError" xml:space="preserve">
+    <value>UU 远程提醒偏好仅在本次运行中生效。</value>
+  </data>
+  <data name="UuSessionChanged" xml:space="preserve">
+    <value>子会话已变化或重新连接，已取消本次串流恢复。</value>
+  </data>
+  <data name="UuStarted" xml:space="preserve">
+    <value>UU 串流已在主桌面重新启动。</value>
+  </data>
+  <data name="UuStopped" xml:space="preserve">
+    <value>UU 串流未回到主桌面，已停止本次自动恢复。</value>
+  </data>
+  <data name="UuStreamTimeout" xml:space="preserve">
+    <value>等待 UU 串流恢复超时，请检查 UU 远程是否正常运行。</value>
+  </data>
+  <data name="UuTarget" xml:space="preserve">
+    <value>无法确认 UU 串流目标或管理员权限。</value>
+  </data>
+  <data name="UuTimeout" xml:space="preserve">
+    <value>检查 UU 远程超时，已停止本次恢复。</value>
+  </data>
+  <data name="UuUnknown" xml:space="preserve">
+    <value>无法核实 UU 串流状态，本次已跳过恢复（0x{0:X8}）。</value>
+  </data>
+  <data name="UuWaiting" xml:space="preserve">
+    <value>已请求结束子会话里的 UU 串流，等待 UU 服务重新选择桌面。</value>
+  </data>
+  <data name="VerificationError" xml:space="preserve">
+    <value>Windows 暂时无法验证登录凭据（错误码 {0}）。请稍后再试。</value>
+  </data>
+  <data name="VerificationRestricted" xml:space="preserve">
+    <value>此账户的登录策略限制了本次验证。您可以在连接子会话时再由 Windows 检查。</value>
+  </data>
+  <data name="VerificationUnavailable" xml:space="preserve">
+    <value>暂时无法验证登录凭据</value>
+  </data>
+  <data name="VerifiedFiles" xml:space="preserve">
+    <value>已核对 {0} 个文件，均与当前版本一致。无需修复。</value>
+  </data>
+  <data name="VerifyActionError" xml:space="preserve">
+    <value>未能核实计划任务的实际动作，已保留备份。</value>
+  </data>
+  <data name="VerifyAfterConnect" xml:space="preserve">
+    <value>RDP 预览控件尚未进入 Connected 状态，不能确认子会话身份。</value>
+  </data>
+  <data name="VerifyBackupError" xml:space="preserve">
+    <value>迁移后无法核实任务备份。</value>
+  </data>
+  <data name="VerifyCommandError" xml:space="preserve">
+    <value>未能核实恢复后的启动命令，已保留备份。</value>
+  </data>
+  <data name="VerifyCredentialsError" xml:space="preserve">
+    <value>未能核实新版凭据，已保留旧版凭据。</value>
+  </data>
+  <data name="VerifyShortcutError" xml:space="preserve">
+    <value>未能核实恢复后的快捷方式，已保留备份。</value>
+  </data>
+  <data name="Verifying" xml:space="preserve">
+    <value>正在验证…</value>
+  </data>
+  <data name="VerifyingSession" xml:space="preserve">
+    <value>正在核验</value>
+  </data>
+  <data name="VerifyingTarget" xml:space="preserve">
+    <value>正在核验预览目标</value>
+  </data>
+  <data name="VerifyingUpdate" xml:space="preserve">
+    <value>正在校验更新包信息…</value>
+  </data>
+  <data name="VersionAvailable" xml:space="preserve">
+    <value>可更新至 {0}。</value>
+  </data>
+  <data name="VersionError" xml:space="preserve">
+    <value>无法读取 Windows 版本：{0}</value>
+  </data>
+  <data name="VersionFound" xml:space="preserve">
+    <value>发现 {0} {1}。</value>
+  </data>
+  <data name="VersionSkipped" xml:space="preserve">
+    <value>已跳过 {0}。</value>
+  </data>
+  <data name="ViewIssue" xml:space="preserve">
+    <value>查看 Issue #5</value>
+  </data>
+  <data name="ViewPending" xml:space="preserve">
+    <value>查看待安装更新</value>
+  </data>
+  <data name="ViewUpdate" xml:space="preserve">
+    <value>查看可用更新</value>
+  </data>
+  <data name="VirtualKey" xml:space="preserve">
+    <value>无效的 Windows 虚拟键值。</value>
+  </data>
+  <data name="WaitingConnection" xml:space="preserve">
+    <value>等待连接</value>
+  </data>
+  <data name="WaitingForStatus" xml:space="preserve">
+    <value>等待 Windows 返回会话状态</value>
+  </data>
+  <data name="WaitingForToDesk" xml:space="preserve">
+    <value>正在等待 ToDesk 切回主桌面</value>
+  </data>
+  <data name="WaitingForWindows" xml:space="preserve">
+    <value>已确认子会话编号，等待 Windows 登录。</value>
+  </data>
+  <data name="WaitingSignIn" xml:space="preserve">
+    <value>等待子会话登录</value>
+  </data>
+  <data name="WaitingToRetry" xml:space="preserve">
+    <value>正在等待重试</value>
+  </data>
+  <data name="WaitingUnlock" xml:space="preserve">
+    <value>等待子会话解锁</value>
+  </data>
+  <data name="WaitingVerification" xml:space="preserve">
+    <value>等待子会话核验：{0}</value>
+  </data>
+  <data name="WatchError" xml:space="preserve">
+    <value>切换观看模式失败。{0}</value>
+  </data>
+  <data name="WatchExit" xml:space="preserve">
+    <value>在高级设置中关闭观看模式</value>
+  </data>
+  <data name="WatchExitShortcut" xml:space="preserve">
+    <value>在高级设置中关闭观看模式，或按 {0} 恢复控制</value>
+  </data>
+  <data name="WatchExplanation" xml:space="preserve">
+    <value>您的键盘和鼠标操作不会传递至子会话。
+
+您可以{0}。</value>
+  </data>
+  <data name="WatchFailed" xml:space="preserve">
+    <value>切换观看模式失败</value>
+  </data>
+  <data name="WatchMode" xml:space="preserve">
+    <value>观看模式</value>
+  </data>
+  <data name="WatchOn" xml:space="preserve">
+    <value>已开启观看模式</value>
+  </data>
+  <data name="WatchSaveError" xml:space="preserve">
+    <value>本次观看模式已生效，无法保存到下次连接。</value>
+  </data>
+  <data name="WatchStarted" xml:space="preserve">
+    <value>已开启观看模式，暂停传递本机键鼠输入。</value>
+  </data>
+  <data name="WatchTip" xml:space="preserve">
+    <value>保持画面刷新，暂停向子会话传递本机键盘和鼠标操作。</value>
+  </data>
+  <data name="Watching" xml:space="preserve">
+    <value>当前处于观看模式</value>
+  </data>
+  <data name="WhichPassword" xml:space="preserve">
+    <value>我平时用的是 PIN 还是密码？</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>宽度</value>
+  </data>
+  <data name="WidthRange" xml:space="preserve">
+    <value>远端桌面宽度必须介于 {0} 和 {1} 像素之间。</value>
+  </data>
+  <data name="WidthShort" xml:space="preserve">
+    <value>宽</value>
+  </data>
+  <data name="WindowBusy" xml:space="preserve">
+    <value>窗口未退出，已取消更新。</value>
+  </data>
+  <data name="WindowMinimized" xml:space="preserve">
+    <value>预览窗口已转入后台，保留 RDP 连接。</value>
+  </data>
+  <data name="WindowRestored" xml:space="preserve">
+    <value>预览窗口已从后台还原。</value>
+  </data>
+  <data name="WindowsCredentials" xml:space="preserve">
+    <value>Windows 登录凭据</value>
+  </data>
+  <data name="WindowsDisabled" xml:space="preserve">
+    <value>Windows 已禁用</value>
+  </data>
+  <data name="WindowsEnabled" xml:space="preserve">
+    <value>Windows 已启用</value>
+  </data>
+  <data name="WindowsMaintenance" xml:space="preserve">
+    <value>Windows 维护任务</value>
+  </data>
+  <data name="WindowsManaged" xml:space="preserve">
+    <value>启动命令由 Windows 管理</value>
+  </data>
+  <data name="WindowsPassword" xml:space="preserve">
+    <value>Windows 账户密码</value>
+  </data>
+  <data name="WindowsRdp" xml:space="preserve">
+    <value>Windows 远程桌面（RDP）</value>
+  </data>
+  <data name="WindowsSignIn" xml:space="preserve">
+    <value>准备使用当前 Windows 登录身份连接子会话。</value>
+  </data>
+  <data name="WindowsStatusError" xml:space="preserve">
+    <value>无法读取 Windows 会话状态&#xD;
+{0}</value>
+  </data>
+  <data name="WindowsUnknown" xml:space="preserve">
+    <value>Windows 启用状态未知</value>
+  </data>
+  <data name="WindowsUser" xml:space="preserve">
+    <value>Windows 账户名</value>
+  </data>
+  <data name="WorkAccount" xml:space="preserve">
+    <value>工作或学校账户</value>
+  </data>
+  <data name="WorkAccountHelp" xml:space="preserve">
+    <value>填写单位或学校的账户密码。如果忘了，请联系管理员。</value>
+  </data>
+  <data name="WrongProcessSession" xml:space="preserve">
+    <value>目标进程 {0} 的会话编号为 {1}，预期为 {2}。</value>
+  </data>
+  <data name="WrongReconnect" xml:space="preserve">
+    <value>期望重连 {0}，Windows 为连接分配了 {1}。</value>
+  </data>
+  <data name="WrongSessionData" xml:space="preserve">
+    <value>WTSInfoEx 的级别或返回的会话编号与请求不符。</value>
+  </data>
+  <data name="WrongSessionStopped" xml:space="preserve">
+    <value>目标进程 {0} 的会话编号为 {1}，预期为 {2}；已拒绝继续管理该进程。</value>
+  </data>
+  <data name="WrongVersion" xml:space="preserve">
+    <value>校验清单不属于所选版本。</value>
+  </data>
+  <data name="WrongViewport" xml:space="preserve">
+    <value>视口必须包含传入的滚动面板。</value>
+  </data>
+  <data name="WtsError" xml:space="preserve">
+    <value>，WTS 状态查询错误：{0}</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言 / Language</value>
+  </data>
+  <data name="WindowsLanguage" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="LanguageRestartTitle" xml:space="preserve">
+    <value>现在重启 Sidetto 吗？</value>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>立即重启</value>
+  </data>
+  <data name="LanguageNextLaunch" xml:space="preserve">
+    <value>重启后将使用新语言。选「稍后」的话，下次打开时生效。</value>
+  </data>
+  <data name="LanguageRestartConnected" xml:space="preserve">
+    <value>重启会断开连接，保留子会话。点「重新连接」即可返回。
+如果正在运行脚本，建议选「稍后」。</value>
+  </data>
+  <data name="LanguageBusy" xml:space="preserve">
+    <value>Sidetto 正在处理其他操作。语言选择已保存，下次打开时生效。</value>
+  </data>
+  <data name="LanguageRetry" xml:space="preserve">
+    <value>语言选择已保存。请稍后手动重新打开 Sidetto。</value>
+  </data>
+  <data name="LanguageSaveError" xml:space="preserve">
+    <value>未能保存语言设置，请重试。</value>
+  </data>
+  <data name="Detail" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="PackageManaged" xml:space="preserve">
+    <value>由应用包管理</value>
+  </data>
+</root>

@@ -7,10 +7,12 @@
     <ApplicationIcon>../../assets/branding/Sidetto.ico</ApplicationIcon>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <SatelliteResourceLanguages>zh-Hans;zh-Hant</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;en</SatelliteResourceLanguages>
     <DesktopSource>../Sidetto.App</DesktopSource>
   </PropertyGroup>
+  <Import Project="../Shared/UiText.targets" />
   <ItemGroup>
+    <Compile Include="../Shared/DisplayLanguage.cs" Link="Settings/DisplayLanguage.cs" />
     <AssemblyMetadata Include="Sidetto.UpdateRepository" Value="$(SidettoUpdateRepository)" />
     <AssemblyMetadata Include="Sidetto.CnbRepository" Value="$(SidettoCnbRepository)" />
     <AssemblyMetadata Include="Sidetto.UpdatePublicKey" Value="$(SidettoUpdatePublicKey)" />

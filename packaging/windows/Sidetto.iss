@@ -48,8 +48,9 @@ CloseApplications=no
 RestartApplications=no
 
 [Languages]
-Name: "zhcn"; MessagesFile: "{#ChineseMessages}"
+; Windows 显示语言没有匹配项时，向导选用列表中的第一种语言。
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "zhcn"; MessagesFile: "{#ChineseMessages}"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
@@ -323,7 +324,7 @@ function GetFileAttributesW(Path: String): Cardinal;
   external 'GetFileAttributesW@kernel32.dll stdcall';
 
 { 快捷方式可能被用户改过。仅清理仍指向本次旧安装且没有额外参数的入口。 }
-procedure RetireShortcut(const Path, OldApp: String);
+procedure RetireShortcut(const Path, OldApp, Arguments: String);
 var
   Shell, Link: Variant;
 begin
@@ -331,7 +332,7 @@ begin
   try
     Shell := CreateOleObject('WScript.Shell');
     Link := Shell.CreateShortcut(Path);
-    if (CompareText(Link.TargetPath, OldApp) = 0) and (Link.Arguments = '') then
+    if (CompareText(Link.TargetPath, OldApp) = 0) and (Link.Arguments = Arguments) then
       if not DeleteFile(Path) then Log('保留无法删除的旧快捷方式：' + Path);
   except
     Log('保留无法核对的旧快捷方式：' + Path);
@@ -360,9 +361,9 @@ begin
   App := AddBackslash(Root) + 'SideStage.exe';
   if not MatchesPreviousBuild(App) then exit;
   if LegacyShortcutName and FileExists(ExpandConstant('{userprograms}\Sidetto.lnk')) then
-    RetireShortcut(ExpandConstant('{userprograms}\SideStage.lnk'), App);
+    RetireShortcut(ExpandConstant('{userprograms}\SideStage.lnk'), App, '');
   if LegacyShortcutName and FileExists(ExpandConstant('{userdesktop}\Sidetto.lnk')) then
-    RetireShortcut(ExpandConstant('{userdesktop}\SideStage.lnk'), App);
+    RetireShortcut(ExpandConstant('{userdesktop}\SideStage.lnk'), App, '');
   Agent := AddBackslash(Root) + 'SideStage.SessionAgent.exe';
   Updater := AddBackslash(Root) + 'SideStage.Updater.exe';
   if MatchesPreviousBuild(Agent) and not DeleteFile(Agent) then Log('保留无法删除的旧代理：' + Agent);
@@ -406,7 +407,13 @@ var
   Rows: TArrayOfString;
   I: Integer;
 begin
-  if (CurStep <> ssPostInstall) or (InstalledDir = '') then exit;
+  if CurStep <> ssPostInstall then exit;
+  { 首次安装的语言随本次安装登记。用户已有偏好时仍以应用里的设置为准。 }
+  if InstalledDir = '' then begin
+    if not RegWriteStringValue(HKCU, UninstallKey, 'SidettoInitialLanguage', ActiveLanguage) then
+      Log('Sidetto: could not record setup language');
+    exit;
+  end;
   { 只有应用内升级才需要脱离更新器的受限启动环境。新版主程序领取后立即删除标记。
     使用本安装的卸载项，不碰用户偏好；手动安装由完成页直接从正常桌面启动。 }
   if IsAppUpdate then
@@ -415,6 +422,15 @@ begin
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if (CompareText(RemoveBackslashUnlessRoot(InstalledDir), Root) <> 0) or
      ((GetFileAttributesW(Root) and $400) <> 0) then exit;
+#ifdef EnableRepair
+  { 切换语言后沿用一个修复入口，只清理仍指向本次安装的旧语言快捷方式。 }
+  if FileExists(ExpandConstant('{userprograms}\{#ProductName} {cm:RepairTool}.lnk')) then begin
+    if ActiveLanguage = 'en' then
+      RetireShortcut(ExpandConstant('{userprograms}\{#ProductName} 修复工具.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair')
+    else
+      RetireShortcut(ExpandConstant('{userprograms}\{#ProductName} Repair Tool.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair');
+  end;
+#endif
   RetireSideStage(Root);
   { v0.3.0 及之前的原版许可证。早期 Sidetto 试装包也用过旧文件名。 }
   if ('{#FilePrefix}' = 'Sidetto') and FileExists(AddBackslash(Root) + 'Licenses\Sidetto-LICENSE.txt') then

@@ -99,7 +99,7 @@ internal sealed class SettingsActionRow : Button
     {
         _value = value;
         _valueColor = color;
-        AccessibleDescription = $"{value}。{hint}";
+        AccessibleDescription = string.Format(UiText.Detail, value, hint);
         Invalidate();
     }
 
@@ -142,7 +142,6 @@ internal sealed class SettingsSwitch : CheckBox
         Text = caption;
         Font = font;
         AutoSize = false;
-        DrawerMetrics.Bind(this, () => Height = DrawerMetrics.RowHeight(this, 36));
         BackColor = PaperFieldSurface.Paper;
         Cursor = Cursors.Hand;
         DoubleBuffered = true;
@@ -152,27 +151,34 @@ internal sealed class SettingsSwitch : CheckBox
             info.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             info.BackColor = BackColor;
             Controls.Add(info);
-            // 首次展开时，行宽可能已经由抽屉分配完毕，此处还需在创建实际句柄后补排一次。
-            DrawerMetrics.Bind(this, PositionInfo);
-            SizeChanged += (_, _) => PositionInfo();
-            info.SizeChanged += (_, _) => PositionInfo();
+            info.SizeChanged += (_, _) => ArrangeCaption();
         }
+        DrawerMetrics.Bind(this, ArrangeCaption);
+        SizeChanged += (_, _) => ArrangeCaption();
+        TextChanged += (_, _) => ArrangeCaption();
     }
 
-    /// <summary>按实际字体宽度排列名称和说明，给右侧滑块保留固定空间。</summary>
-    private void PositionInfo()
+    private const TextFormatFlags CaptionFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+        TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter;
+
+    /// <summary>保留滑块和说明按钮的位置。较长的名称在两者左侧换行，按实际行数撑开分组。</summary>
+    private void ArrangeCaption()
     {
-        if (_info == null || !IsHandleCreated) return;
+        int minimum = DrawerMetrics.RowHeight(this, 36);
         Rectangle text = PaperFieldSurface.Content(this);
-        // 使用当前窗口的 DPI 测量完整名称。省略号只用于绘制，不能参与宽度测量。
+        int available = text.Width - LogicalToDeviceUnits(44) - (_info?.Width ?? 0);
+        if (!IsHandleCreated || available < LogicalToDeviceUnits(50))
+        {
+            Height = minimum;
+            return;
+        }
         using var graphics = CreateGraphics();
-        int labelWidth = TextRenderer.MeasureText(graphics, Text, Font, Size.Empty,
-            PaperFieldSurface.RowText & ~TextFormatFlags.EndEllipsis).Width;
-        int latestLeft = text.Right - LogicalToDeviceUnits(44) - _info.Width;
+        var size = TextRenderer.MeasureText(graphics, Text, Font, new Size(available, 0), CaptionFlags);
+        Height = Math.Max(minimum, size.Height + LogicalToDeviceUnits(10));
+        if (_info == null) return;
         // 信息字形的圆心比按钮中心略高，补偿字形留白，使圆心与同一行的开关对齐。
         int top = (Height - _info.Height) / 2 + LogicalToDeviceUnits(2);
-        _info.Location = new Point(Math.Max(text.Left, Math.Min(text.Left + labelWidth + LogicalToDeviceUnits(2), latestLeft)),
-            top);
+        _info.Location = new Point(text.Left + Math.Min(available, size.Width + LogicalToDeviceUnits(2)), top);
     }
 
     /// <summary>用滑块位置和轨道颜色共同表示状态，键盘焦点仍然可见。</summary>
@@ -189,8 +195,7 @@ internal sealed class SettingsSwitch : CheckBox
         Rectangle text = PaperFieldSurface.Content(this);
         int right = text.Right;
         text.Width = Math.Max(0, (_info?.Left ?? right - LogicalToDeviceUnits(44)) - text.Left);
-        TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? PaperFieldSurface.Ink : SystemColors.GrayText,
-            PaperFieldSurface.RowText);
+        TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? PaperFieldSurface.Ink : SystemColors.GrayText, CaptionFlags);
         DrawTrack(e.Graphics, this, right, Checked);
     }
 

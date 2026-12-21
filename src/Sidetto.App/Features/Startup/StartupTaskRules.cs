@@ -27,7 +27,7 @@ internal sealed class StartupTaskRules : IDisposable
     internal StartupTaskRules(string directory, bool protectedStore = false, string? legacyDirectory = null)
     {
         if (protectedStore && !directory.Equals(ProtectedStartupStore.Location, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("管理员任务只能使用固定的受保护目录。");
+            throw new ArgumentException(UiText.ProtectedTask);
         _protectedStore = protectedStore;
         _directory = directory;
         _legacyDirectory = protectedStore ? ProtectedStartupStore.LegacyLocation : legacyDirectory ??
@@ -46,7 +46,7 @@ internal sealed class StartupTaskRules : IDisposable
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or System.Xml.XmlException)
         {
             return seed with { Fingerprint = null, WindowsEnabled = null, RepeatPolicy = StartupRepeatPolicy.Unknown,
-                ReadOnlyReason = IsProtected(seed.Detail) ? MaintenanceReason(seed.Detail) : "无法读取任务定义" };
+                ReadOnlyReason = IsProtected(seed.Detail) ? MaintenanceReason(seed.Detail) : UiText.TaskUnreadable };
         }
     }
 
@@ -62,18 +62,18 @@ internal sealed class StartupTaskRules : IDisposable
             bool ordinary = StartupTaskAccess.CanWrite(acl);
             if (_protectedStore)
             {
-                if (ordinary && !entry.Blocked) return entry with { ReadOnlyReason = "请按普通用户任务处理", Fingerprint = null };
-                if (!StartupElevation.IsAdministrator()) return entry with { ReadOnlyReason = "需要管理员权限修改此个人任务", Fingerprint = null };
+                if (ordinary && !entry.Blocked) return entry with { ReadOnlyReason = UiText.StandardTask, Fingerprint = null };
+                if (!StartupElevation.IsAdministrator()) return entry with { ReadOnlyReason = UiText.TaskAdmin, Fingerprint = null };
                 return StartupTaskAccess.CanWrite(acl, ordinary: false) ? entry
-                    : entry with { ReadOnlyReason = "任务权限不允许当前管理员写入", Fingerprint = null };
+                    : entry with { ReadOnlyReason = UiText.AdminNoAccess, Fingerprint = null };
             }
             if (ordinary && !entry.RequiresAdmin) return entry;
-            return entry with { ReadOnlyReason = "当前账户没有此计划任务的写入权限", Fingerprint = null,
+            return entry with { ReadOnlyReason = UiText.UserNoAccess, Fingerprint = null,
                 RequiresAdmin = !entry.Blocked };
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or COMException or System.ComponentModel.Win32Exception
             or ArgumentException or System.Security.SecurityException)
-        { return entry with { ReadOnlyReason = "无法确认此计划任务的写入权限", Fingerprint = null }; }
+        { return entry with { ReadOnlyReason = UiText.TaskAccessUnknown, Fingerprint = null }; }
     }
 
     /// <summary>只有单次登录触发、单个普通 EXE 动作、当前交互用户三者同时成立时才允许托管。</summary>
@@ -101,18 +101,18 @@ internal sealed class StartupTaskRules : IDisposable
         var actions = root.Element(Ns + "Actions")?.Elements().ToArray() ?? [];
         var exec = actions.Length == 1 && actions[0].Name == Ns + "Exec" ? actions[0] : null;
         var user = (string?)principal?.Element(Ns + "UserId");
-        string? reason = (string?)principal?.Element(Ns + "RunLevel") == "HighestAvailable" ? "管理员权限任务"
+        string? reason = (string?)principal?.Element(Ns + "RunLevel") == "HighestAvailable" ? UiText.ElevatedTask
             : !string.Equals(user, _sid, StringComparison.OrdinalIgnoreCase) && !string.Equals(user, _account, StringComparison.OrdinalIgnoreCase)
-                || (string?)principal?.Element(Ns + "LogonType") != "InteractiveToken" ? "其他账户或共享任务"
-            : triggers.Length != 1 || triggers[0].Name != Ns + "LogonTrigger" || exec == null ? "复合计划任务" : null;
+                || (string?)principal?.Element(Ns + "LogonType") != "InteractiveToken" ? UiText.OtherTask
+            : triggers.Length != 1 || triggers[0].Name != Ns + "LogonTrigger" || exec == null ? UiText.CompositeTask : null;
         string target = ((string?)exec?.Element(Ns + "Command") ?? "").Trim('"');
         string args = (string?)exec?.Element(Ns + "Arguments") ?? "";
         if (!_protectedStore && (target.Equals(Path.Combine(ProtectedStartupStore.Location, StartupRegistrations.GateName), StringComparison.OrdinalIgnoreCase) ||
             target.Equals(Path.Combine(ProtectedStartupStore.LegacyLocation, StartupRegistrations.LegacyGateName), StringComparison.OrdinalIgnoreCase)))
-            return seed with { RequiresAdmin = true, ReadOnlyReason = "需要核对受保护的原动作", Fingerprint = null };
+            return seed with { RequiresAdmin = true, ReadOnlyReason = UiText.ProtectedAction, Fingerprint = null };
         if (_protectedStore && (target.Equals(Path.Combine(StartupRegistrations.DefaultGateDirectory, StartupRegistrations.GateName), StringComparison.OrdinalIgnoreCase) ||
             target.Equals(Path.Combine(StartupRegistrations.LegacyGateDirectory, StartupRegistrations.LegacyGateName), StringComparison.OrdinalIgnoreCase)))
-            return seed with { ReadOnlyReason = "个人目录的原动作只允许由普通权限恢复", Fingerprint = null };
+            return seed with { ReadOnlyReason = UiText.StandardRestore, Fingerprint = null };
         bool legacy = target.Equals(PreviousGate, StringComparison.OrdinalIgnoreCase);
         bool managed = reason == null && (legacy || target.Equals(Gate, StringComparison.OrdinalIgnoreCase)) && Guid.TryParseExact(args, "N", out _);
         if (managed)
@@ -120,17 +120,17 @@ internal sealed class StartupTaskRules : IDisposable
             seed = seed with { LegacyGate = legacy };
             if (_protectedStore) ProtectedStartupStore.Validate(false, legacy);
             var backup = ReadBackup(args, seed);
-            if (backup == null) return seed with { Blocked = true, Fingerprint = null, ReadOnlyReason = "原始任务动作备份缺失" };
+            if (backup == null) return seed with { Blocked = true, Fingerprint = null, ReadOnlyReason = UiText.TaskBackupMissing };
             target = ((string?)backup.Element(Ns + "Command") ?? "").Trim('"');
         }
         // Windows 在启动代理前已处理旧实例。已托管的旧登记仍允许还原原动作。
         if (policy == StartupRepeatPolicy.StopExisting)
-            reason ??= "再次触发会先停止旧任务";
-        if (policy == StartupRepeatPolicy.Unknown) reason ??= "无法识别任务的重复触发规则";
+            reason ??= UiText.StopsExisting;
+        if (policy == StartupRepeatPolicy.Unknown) reason ??= UiText.UnknownTaskPolicy;
         target = Environment.ExpandEnvironmentVariables(target);
         reason ??= StartupRegistrations.TargetReason(target, Dispatcher.LocalPath(target) && target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
-        if (exec?.Value.Contains("$(", StringComparison.Ordinal) == true) reason ??= "运行时传参任务";
-        if (!loginEnabled) reason ??= "登录入口已由 Windows 禁用";
+        if (exec?.Value.Contains("$(", StringComparison.Ordinal) == true) reason ??= UiText.RuntimeParameters;
+        if (!loginEnabled) reason ??= UiText.DisabledByWindows;
         return seed with { IconPath = Dispatcher.LocalPath(target) ? target : seed.IconPath, Blocked = managed, ReadOnlyReason = reason,
             Fingerprint = StartupRegistrations.Hash(doc.ToString(SaveOptions.DisableFormatting)),
             DisplayName = reason == null && seed.Name.Length > 20 ? StartupRegistrations.ProductName(target) : null };
@@ -146,13 +146,13 @@ internal sealed class StartupTaskRules : IDisposable
             var doc = XDocument.Parse(raw);
             StartupEntry live = ReadTask(snapshot, task, doc);
             StartupRegistrations.Verify(snapshot, live, allowed);
-            if (_protectedStore != live.RequiresAdmin) throw new IOException("任务写入权限已变化，请重新扫描。");
+            if (_protectedStore != live.RequiresAdmin) throw new IOException(UiText.AccessChanged);
             if (!migrate) ApplyTriggerRepair(doc, confirmedTriggerUser);
             var action = doc.Root!.Element(Ns + "Actions")!.Element(Ns + "Exec")!;
             string id;
             if (migrate)
             {
-                if (!live.LegacyGate || !allowed) throw new IOException("计划任务已改变。");
+                if (!live.LegacyGate || !allowed) throw new IOException(UiText.TaskChanged);
                 id = action.Element(Ns + "Arguments")!.Value;
                 _ = prepare();
                 StartupRegistrations.CopyBackup(BackupPath(id, true), BackupPath(id));
@@ -161,7 +161,7 @@ internal sealed class StartupTaskRules : IDisposable
             else if (allowed)
             {
                 id = action.Element(Ns + "Arguments")!.Value;
-                action.ReplaceWith(ReadBackup(id, snapshot) ?? throw new IOException("原始任务动作备份缺失。"));
+                action.ReplaceWith(ReadBackup(id, snapshot) ?? throw new IOException(UiText.NoActionBackup));
             }
             else
             {
@@ -185,11 +185,11 @@ internal sealed class StartupTaskRules : IDisposable
             {
                 var actual = XDocument.Parse((string)updated.Xml);
                 if (!XNode.DeepEquals(ActionContent(actual), ActionContent(doc)))
-                    throw new IOException("未能核实计划任务的实际动作，已保留备份。");
+                    throw new IOException(UiText.VerifyActionError);
                 return ReadTask(snapshot, updated, actual);
             });
             if (migrate && (!result.Blocked || result.LegacyGate || result.Fingerprint == null))
-                throw new IOException("迁移后无法核实任务备份。");
+                throw new IOException(UiText.VerifyBackupError);
             if (allowed && !migrate) StartupRegistrations.Retire(BackupPath(id, snapshot.LegacyGate));
             return result;
         });
@@ -237,13 +237,13 @@ internal sealed class StartupTaskRules : IDisposable
             {
                 var backup = XElement.Load(file);
                 if ((string?)backup.Attribute("Name") is not { } name || (string?)backup.Attribute("Folder") is not { } folder)
-                    throw new InvalidDataException("找不到原任务的位置。");
+                    throw new InvalidDataException(UiText.TaskNotFound);
                 var seed = new StartupEntry("Task", name, folder);
                 WithTask(seed, (_, task) => { Check(seed, task); return true; });
             }
             catch (Exception error) when (error.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003))
             { /* 原任务已被应用移除。 */ }
-            catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add($"{Path.GetFileName(file)}：{error.Message}"); }
+            catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add(string.Format(UiText.Detail, Path.GetFileName(file), error.Message)); }
         }
         bool complete = true;
         dynamic root = _service.GetFolder(@"\");
@@ -262,7 +262,7 @@ internal sealed class StartupTaskRules : IDisposable
                 e.Value.Trim('"').Equals(Gate, StringComparison.OrdinalIgnoreCase)))) return;
             var item = ReadTask(seed, task, doc);
             if (!item.Blocked || item.Fingerprint == null)
-                throw new IOException($"{path} 仍引用启动代理，{item.ReadOnlyReason ?? "任务定义已变化"}。");
+                throw new IOException(string.Format(UiText.HelperInUse, path, item.ReadOnlyReason ?? UiText.DefinitionChanged));
             if (matches) restore(item);
             if (confirmed != null && Guid.TryParseExact((string?)doc.Root?.Element(Ns + "Actions")?.Element(Ns + "Exec")?
                 .Element(Ns + "Arguments"), "N", out var id)) confirmed.Add(id.ToString("N") + ".task");
@@ -333,12 +333,12 @@ internal sealed class StartupTaskRules : IDisposable
 
     /// <summary>区分 Windows 系统维护与 Office 等微软产品的维护任务。</summary>
     private static string MaintenanceReason(string folder) => folder.StartsWith(@"\Microsoft\Windows\", StringComparison.OrdinalIgnoreCase)
-        ? "Windows 维护任务" : "Microsoft 产品维护";
+        ? UiText.WindowsMaintenance : UiText.MicrosoftMaintenance;
 
     /// <summary>以本机任务文件夹和单个登记名打开任务，使用结束立即释放这次查询的 COM 引用。</summary>
     private T WithTask<T>(StartupEntry item, Func<dynamic, dynamic, T> work)
     {
-        if (!item.Detail.StartsWith('\\') || item.Detail.Contains("..") || item.Name.IndexOfAny(['\\', '/']) >= 0) throw new IOException("任务路径无效。");
+        if (!item.Detail.StartsWith('\\') || item.Detail.Contains("..") || item.Name.IndexOfAny(['\\', '/']) >= 0) throw new IOException(UiText.InvalidTaskPath);
         // PowerShell 返回带尾分隔符的目录；计划任务 COM 接口只在根目录接受这个分隔符。
         string folderPath = item.Detail == @"\" ? item.Detail : item.Detail.TrimEnd('\\');
         dynamic folder = _service.GetFolder(folderPath);
@@ -356,7 +356,7 @@ internal sealed class StartupTaskRules : IDisposable
 }
 
 /// <summary>通知界面旧登录用户无法解析，必须取得用户对本次账户修复的明确同意。</summary>
-internal sealed class StartupTriggerRepairRequired(string previous, string current) : IOException("登录触发器中的账户名称已失效。")
+internal sealed class StartupTriggerRepairRequired(string previous, string current) : IOException(UiText.InvalidLogonUser)
 {
     internal string Previous { get; } = previous;
     internal string Current { get; } = current;

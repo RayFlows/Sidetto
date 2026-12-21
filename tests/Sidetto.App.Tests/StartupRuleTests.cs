@@ -342,7 +342,7 @@ public sealed class StartupRuleTests
         var rows = Rules.ReadEntries().ToArray();
         var system = rows.Single(row => row.Name == "系统项");
         Assert.AreEqual(false, system.WindowsEnabled);
-        Assert.AreEqual("系统或驱动目录", system.ReadOnlyReason);
+        Assert.AreEqual(UiText.SystemFolder, system.ReadOnlyReason);
         Assert.AreEqual(true, rows.Single(row => row.Name == "配置 A").WindowsEnabled);
         Assert.AreEqual(false, rows.Single(row => row.Name == "配置 B").WindowsEnabled);
         foreach (var row in rows.Where(x => x.Name != "配置 A"))
@@ -380,13 +380,13 @@ public sealed class StartupRuleTests
         var disabled = tasks.Describe(seed, doc, true);
         Assert.AreEqual(false, disabled.WindowsEnabled);
         Assert.AreEqual(expected, disabled.RepeatPolicy.ToString());
-        Assert.AreEqual("Windows 维护任务", disabled.ReadOnlyReason);
+        Assert.AreEqual(UiText.WindowsMaintenance, disabled.ReadOnlyReason);
         Assert.IsNull(disabled.Fingerprint);
 
         // 两个登录触发器中有一个启用时，该登录登记可用；关闭任务总开关时两者一并失效。
         doc.Root.Element(ns + "Triggers")!.Add(new XElement(ns + "LogonTrigger"));
         var admin = tasks.Describe(seed with { Detail = @"\" }, doc, true);
-        Assert.AreEqual("管理员权限任务", admin.ReadOnlyReason);
+        Assert.AreEqual(UiText.ElevatedTask, admin.ReadOnlyReason);
         Assert.AreEqual(expected, admin.RepeatPolicy.ToString());
         Assert.AreEqual(true, admin.WindowsEnabled);
         Assert.AreEqual(false, tasks.Describe(seed, doc, false).WindowsEnabled);
@@ -572,14 +572,14 @@ public sealed class StartupRuleTests
                     Assert.AreEqual(initial.Fingerprint, tasks.Inspect(initial).Fingerprint);
                     // Windows 系统目录以及提权的任务在相同动作下仍须保持只读。
                     doc.Descendants(ns + "RunLevel").Single().Value = "HighestAvailable";
-                    Assert.AreEqual("管理员权限任务", tasks.Describe(initial, doc, true).ReadOnlyReason);
+                    Assert.AreEqual(UiText.ElevatedTask, tasks.Describe(initial, doc, true).ReadOnlyReason);
                     // 普通任务改为先停旧实例后，旧快照和新的只读快照均不能用来接管该任务。
                     doc.Descendants(ns + "RunLevel").Single().Value = "LeastPrivilege";
                     doc.Descendants(ns + "Settings").Single().AddFirst(new XElement(ns + "MultipleInstancesPolicy", "StopExisting"));
                     object updated = folder.RegisterTask(name, doc.ToString(), 4 | preserveAcl, sid, null, 3, null);
                     Marshal.FinalReleaseComObject(updated);
                     var stopExisting = tasks.Inspect(initial);
-                    Assert.AreEqual("再次触发会先停止旧任务", stopExisting.ReadOnlyReason);
+                    Assert.AreEqual(UiText.StopsExisting, stopExisting.ReadOnlyReason);
                     Assert.ThrowsExactly<IOException>(() => Rules.SetAllowed(initial, false));
                     Assert.ThrowsExactly<IOException>(() => Rules.SetAllowed(stopExisting, false));
                     Assert.AreEqual(stopExisting.Fingerprint, tasks.Inspect(initial).Fingerprint);

@@ -36,31 +36,31 @@ internal sealed partial class ParchmentPreviewForm
         var content = StartupStack();
         content.SuspendLayout();
         page.SetPageContent(content);
-        content.Controls.Add(SectionHeading("扫描设置", compact: true));
+        content.Controls.Add(SectionHeading(UiText.ScanSettings, compact: true));
         var manual = new SettingsList();
-        _scanNow = new SettingsActionRow("立即扫描", _bodyFont, async (_, _) => await ScanStartupItemsAsync());
+        _scanNow = new SettingsActionRow(UiText.ScanNow, _bodyFont, async (_, _) => await ScanStartupItemsAsync());
         manual.AddRow(_scanNow);
         content.Controls.Add(manual);
         _startupScanStatus = SettingsCaption.Footnote("", _labelFont);
         content.Controls.Add(_startupScanStatus);
         var automatic = new SettingsList();
-        var toggle = new SettingsSwitch("启动时自动扫描", _bodyFont) { Checked = preferences.OnLaunch };
+        var toggle = new SettingsSwitch(UiText.ScanOnStartup, _bodyFont) { Checked = preferences.OnLaunch };
         automatic.AddRow(toggle);
         toggle.CheckedChanged += (_, _) =>
         {
             try { _startupInventory.SavePreferences(new(toggle.Checked)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _startupScanNotice = "无法保存扫描设置。";
+                _startupScanNotice = UiText.ScanSaveError;
                 UpdateStartupScanStatus();
             }
         };
         content.Controls.Add(automatic);
-        content.Controls.Add(SectionHeading("子会话登录时启动"));
-        content.Controls.Add(SettingsCaption.Footnote("关闭开关后，下次登录子会话时会跳过该入口。应用自身是否允许重复启动未知。", _labelFont));
+        content.Controls.Add(SectionHeading(UiText.StartOnSignIn));
+        content.Controls.Add(SettingsCaption.Footnote(UiText.StartupHint, _labelFont));
         var bulk = new SettingsList();
-        _openAllStartup = new SettingsActionRow("全部打开", _bodyFont, async (_, _) => await SetAllStartupAsync(true));
-        _closeAllStartup = new SettingsActionRow("全部关闭", _bodyFont, async (_, _) => await SetAllStartupAsync(false));
+        _openAllStartup = new SettingsActionRow(UiText.EnableAll, _bodyFont, async (_, _) => await SetAllStartupAsync(true));
+        _closeAllStartup = new SettingsActionRow(UiText.DisableAll, _bodyFont, async (_, _) => await SetAllStartupAsync(false));
         bulk.AddRow(_openAllStartup);
         bulk.AddRow(_closeAllStartup);
         content.Controls.Add(bulk);
@@ -93,7 +93,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_administrator != true || StartupItemsBusy) return;
         _startupSnapshot ??= _startupInventory.Cached();
         _scanningStartupItems = true;
-        _startupScanNotice = "正在扫描启动项…";
+        _startupScanNotice = UiText.Scanning;
         UpdateStartupScanStatus();
         var lifetime = _updateLifetime.Token;
         var elapsed = Stopwatch.StartNew();
@@ -104,15 +104,15 @@ internal sealed partial class ParchmentPreviewForm
             _startupSnapshot = result;
             _startupScanNotice = completedNotice;
             RenderStartupItems();
-            AppendLog($"启动项扫描完成，共 {result.Items.Count()} 条，耗时 {elapsed.Elapsed.TotalSeconds:F1} 秒。");
+            AppendLog(string.Format(UiText.ScanComplete, result.Items.Count(), elapsed.Elapsed.TotalSeconds));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
             or TimeoutException or System.ComponentModel.Win32Exception or InvalidDataException)
         {
             if (lifetime.IsCancellationRequested) return;
-            _startupScanNotice = "扫描失败，可手动重试。";
-            AppendLog($"启动项扫描失败：{ex.Message}", LogLevel.Warning);
+            _startupScanNotice = UiText.ScanRetry;
+            AppendLog(string.Format(UiText.ScanError, ex.Message), LogLevel.Warning);
         }
         finally
         {
@@ -130,7 +130,7 @@ internal sealed partial class ParchmentPreviewForm
         _startupEntries!.Enabled = idle;
         _openAllStartup!.Enabled = idle && _startupSnapshot != null && new StartupRuleBatch(_startupSnapshot.Items, true).Candidates.Length > 0;
         _closeAllStartup!.Enabled = idle && _startupSnapshot != null && new StartupRuleBatch(_startupSnapshot.Items, false).Candidates.Length > 0;
-        var previous = _startupSnapshot == null ? "" : $"上次扫描 {_startupSnapshot.Completed.LocalDateTime:yyyy-MM-dd HH:mm:ss}，共 {_startupSnapshot.Items.Count()} 条。";
+        var previous = _startupSnapshot == null ? "" : string.Format(UiText.LastScan, _startupSnapshot.Completed.LocalDateTime, _startupSnapshot.Items.Count());
         _startupScanStatus!.Text = string.Join(Environment.NewLine, new[] { _startupScanNotice, previous }.Where(s => !string.IsNullOrEmpty(s)));
     }
 
@@ -140,12 +140,11 @@ internal sealed partial class ParchmentPreviewForm
         if (_administrator != true || _startupSnapshot == null || StartupItemsBusy) return;
         var batch = new StartupRuleBatch(_startupSnapshot.Items, allowed);
         if (batch.Candidates.Length == 0) return;
-        string title = allowed ? "全部打开" : "全部关闭";
-        string action = allowed ? "撤销子会话的跳过规则，沿用 Windows 的启动设置" : "在下次登录子会话时跳过";
-        if (!PaperDialog.Confirm(this, $"{title}子会话启动项？",
-            $"将对 {batch.Candidates.Length} 项{action}。其余 {batch.Skipped} 项跳过。", title)) return;
+        string title = allowed ? UiText.EnableAll : UiText.DisableAll;
+        if (!PaperDialog.Confirm(this, string.Format(UiText.BatchTitle, title),
+            string.Format(allowed ? UiText.RestoreBatch : UiText.BlockBatch, batch.Candidates.Length, batch.Skipped), title)) return;
         _changingStartupItems = true;
-        _startupScanNotice = $"正在处理 {batch.Candidates.Length} 个启动项…";
+        _startupScanNotice = string.Format(UiText.ProcessingStartup, batch.Candidates.Length);
         UpdateStartupScanStatus();
         var registrations = _startupInventory.Registrations;
         try
@@ -159,14 +158,14 @@ internal sealed partial class ParchmentPreviewForm
             }
             if (IsDisposed || Disposing) return;
             _startupSnapshot = _startupInventory.Remember(_startupSnapshot!, batch.Changed);
-            _startupScanNotice = $"{title}：成功 {batch.Changed.Count} 项，跳过 {batch.Skipped} 项，失败 {batch.Failures.Count} 项。";
+            _startupScanNotice = string.Format(UiText.BatchSummary, title, batch.Changed.Count, batch.Skipped, batch.Failures.Count);
             AppendLog(_startupScanNotice, batch.Failures.Count == 0 ? LogLevel.Info : LogLevel.Warning);
             foreach (string failure in batch.Failures) AppendLog(failure, LogLevel.Warning);
             RenderStartupItems();
         }
         catch (Exception ex) when (StartupRuleBatch.Recoverable(ex))
         {
-            _startupScanNotice = $"请重新扫描以获取实际状态。{ex.Message}";
+            _startupScanNotice = string.Format(UiText.Rescan, ex.Message);
             AppendLog(_startupScanNotice, LogLevel.Warning);
         }
         finally
@@ -181,15 +180,15 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>批量选择只针对本次任务和旧账户。默认全部未选，取消后保留每个原触发器。</summary>
     internal static HashSet<StartupRuleBatch.Repair> ConfirmStartupRepairs(IWin32Window owner, List<StartupRuleBatch.Repair> repairs)
     {
-        using var dialog = new PaperDialog(Program.DisplayName, "修复登录任务",
-            "勾选要修复的任务。恢复启动开关后，任务仍使用新账户。", width: 520);
+        using var dialog = new PaperDialog(Program.DisplayName, UiText.RepairTasks,
+            UiText.RepairTasksHint, width: 520);
         var list = new CheckedListBox { Dock = DockStyle.Top, CheckOnClick = true, HorizontalScrollbar = true,
-            AccessibleName = "需要修复的登录任务", IntegralHeight = false, BorderStyle = BorderStyle.None,
+            AccessibleName = UiText.TasksNeedingRepair, IntegralHeight = false, BorderStyle = BorderStyle.None,
             BackColor = PaperFieldSurface.Paper, ForeColor = PaperFieldSurface.Ink,
             Height = Math.Min(8, repairs.Count) * (dialog.Font.Height + 4) + 20, Margin = new Padding(0, 12, 0, 0) };
         foreach (var repair in repairs) list.Items.Add(repair, false);
         dialog.AddOptions(list);
-        dialog.AddConfirmation("应用所选", "全部跳过");
+        dialog.AddConfirmation(UiText.ApplySelected, UiText.SkipAll);
         return dialog.ShowDialog(owner) == DialogResult.OK ? list.CheckedItems.Cast<StartupRuleBatch.Repair>().ToHashSet() : [];
     }
 
@@ -213,13 +212,13 @@ internal sealed partial class ParchmentPreviewForm
             }
             entries.Controls.Add(controls);
             controls.ResumeLayout(true);
-            if (controls.RowCount == 0) entries.Controls.Add(SettingsCaption.Footnote("当前没有可单独调整的个人启动项。", _labelFont));
+            if (controls.RowCount == 0) entries.Controls.Add(SettingsCaption.Footnote(UiText.NoEditableItems, _labelFont));
             var readOnly = items.Where(item => item.ReadOnlyReason != null && !item.Blocked).ToArray();
             if (readOnly.Length > 0)
             {
                 var system = new SettingsList();
                 system.SuspendLayout();
-                string caption = _showReadOnly ? "收起只读项目" : $"查看只读项目（{readOnly.Length}）";
+                string caption = _showReadOnly ? UiText.HideReadOnly : string.Format(UiText.ShowReadOnly, readOnly.Length);
                 system.AddRow(new SettingsActionRow(caption, _bodyFont, (_, _) =>
                 { _showReadOnly = !_showReadOnly; RenderStartupItems(); }, disclosure: !_showReadOnly));
                 if (_showReadOnly)
@@ -230,8 +229,8 @@ internal sealed partial class ParchmentPreviewForm
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            entries.Controls.Add(SettingsCaption.Footnote("读取启动登记失败，请重新扫描。", _labelFont));
-            AppendLog($"读取启动登记失败：{ex.Message}", LogLevel.Warning);
+            entries.Controls.Add(SettingsCaption.Footnote(UiText.ReadStartupFailed, _labelFont));
+            AppendLog(string.Format(UiText.ReadStartupError, ex.Message), LogLevel.Warning);
         }
         finally
         {
@@ -252,10 +251,9 @@ internal sealed partial class ParchmentPreviewForm
             try { current = registrations.SetAllowed(current, current.Blocked); }
             catch (StartupTriggerRepairRequired repair)
             {
-                if (!PaperDialog.Confirm(this, "修复登录任务",
-                    $"「{current.DisplayName ?? current.Name}」的登录任务引用了 Windows 无法识别的账户「{repair.Previous}」。\n\n" +
-                    $"将登录用户修复为「{repair.Current}」并应用这次开关设置？恢复开关后，任务仍使用修复后的账户。",
-                    "修复并应用")) return;
+                if (!PaperDialog.Confirm(this, UiText.RepairTasks,
+                    string.Format(UiText.FixTaskPrompt, current.DisplayName ?? current.Name, repair.Previous, repair.Current),
+                    UiText.RepairApply)) return;
                 current = registrations.SetAllowed(current, current.Blocked, repair.Previous);
             }
             row.Checked = !current.Blocked;
@@ -264,15 +262,15 @@ internal sealed partial class ParchmentPreviewForm
             if (current.ReadOnlyReason != null) RenderStartupItems();
             _startupScanNotice = null;
             UpdateStartupScanStatus();
-            AppendLog($"{current.Name}：{(current.Blocked ? "下次登录子会话时跳过" : "已恢复原启动项")}。");
+            AppendLog(string.Format(UiText.Detail, current.Name, current.Blocked ? UiText.SkipNext : UiText.EntryRestored));
         }
         catch (Exception error) when (StartupRuleBatch.Recoverable(error))
         {
-            AppendLog($"无法修改 {current.Name}：{error.Message}", LogLevel.Warning);
+            AppendLog(string.Format(UiText.ChangeFailed, current.Name, error.Message), LogLevel.Warning);
             if (error is UnauthorizedAccessException or System.Security.SecurityException
                 or System.ComponentModel.Win32Exception { NativeErrorCode: 5 } || error.HResult == unchecked((int)0x80070005))
             {
-                _startupScanNotice = $"Windows 未允许当前账户修改「{current.DisplayName ?? current.Name}」。";
+                _startupScanNotice = string.Format(UiText.ChangeDenied, current.DisplayName ?? current.Name);
                 UpdateStartupScanStatus();
             }
             else _ = ScanStartupItemsAsync();

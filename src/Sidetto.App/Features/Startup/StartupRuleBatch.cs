@@ -57,7 +57,7 @@ internal sealed class StartupRuleBatch
         catch (StartupTriggerRepairRequired repair) when (collectRepairs)
         { Repairs.Add(new(item, repair.Previous, repair.Current)); }
         catch (Exception error) when (Recoverable(error))
-        { Failures.Add($"{item.Detail}\\{item.Name}：{error.Message}"); }
+        { Failures.Add(string.Format(UiText.Detail, $"{item.Detail}\\{item.Name}", error.Message)); }
     }
 
     /// <summary>隔离可归因于单个登记、备份或系统访问的故障，进程级错误照常传播。</summary>

@@ -55,7 +55,7 @@ public readonly record struct RemoteDesktopResolution
             throw new ArgumentOutOfRangeException(
                 nameof(width),
                 width,
-                $"远端桌面宽度必须介于 {MinimumDimension} 和 {MaximumDimension} 像素之间。");
+                string.Format(UiText.WidthRange, MinimumDimension, MaximumDimension));
         }
 
         if (height is < MinimumDimension or > MaximumDimension)
@@ -63,7 +63,7 @@ public readonly record struct RemoteDesktopResolution
             throw new ArgumentOutOfRangeException(
                 nameof(height),
                 height,
-                $"远端桌面高度必须介于 {MinimumDimension} 和 {MaximumDimension} 像素之间。");
+                string.Format(UiText.HeightRange, MinimumDimension, MaximumDimension));
         }
 
         Width = width;

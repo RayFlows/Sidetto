@@ -19,27 +19,27 @@ internal static class SessionStatus
     internal static string Describe(SessionSnapshot session)
     {
         if (session.StateQueryError is int error)
-            return $"会话 {session.Id.Value} · 状态待确认（{error}）";
+            return string.Format(UiText.StatusPending, session.Id.Value, error);
         string state = session.ConnectionState switch
         {
-            SessionConnectionState.Active => session.IsLocked switch { true => "已锁定", false => "活动中", null => "活动中（锁定状态未知）" },
-            SessionConnectionState.Connected => "已连接",
-            SessionConnectionState.Disconnected => "已断开",
-            SessionConnectionState.Init or SessionConnectionState.ConnectQuery => "正在准备",
-            SessionConnectionState.Idle => "空闲",
-            SessionConnectionState.Shadow => "远程控制中",
-            SessionConnectionState.Listen => "正在侦听",
-            SessionConnectionState.Reset => "正在重置",
-            SessionConnectionState.Down => "不可用",
-            _ => "状态待确认",
+            SessionConnectionState.Active => session.IsLocked switch { true => UiText.Locked, false => UiText.Active, null => UiText.ActiveUnknownLock },
+            SessionConnectionState.Connected => UiText.Connected,
+            SessionConnectionState.Disconnected => UiText.Disconnected,
+            SessionConnectionState.Init or SessionConnectionState.ConnectQuery => UiText.Preparing,
+            SessionConnectionState.Idle => UiText.Idle,
+            SessionConnectionState.Shadow => UiText.RemoteControlActive,
+            SessionConnectionState.Listen => UiText.Listening,
+            SessionConnectionState.Reset => UiText.Resetting,
+            SessionConnectionState.Down => UiText.Unavailable,
+            _ => UiText.UnknownState,
         };
-        return $"会话 {session.Id.Value} · {state}";
+        return string.Format(UiText.Status, session.Id.Value, state);
     }
 
     /// <summary>生成一次轮询的日志摘要。只有摘要发生变化时，调用方才需要追加记录。</summary>
     internal static string Summary(bool enabled, SessionSnapshot parent, SessionSnapshot? child) =>
-        $"Windows 子会话功能{(enabled ? "已启用" : "未启用")}，主桌面为{Describe(parent)}，" +
-        (child is null ? "当前无子会话。" : $"子桌面为{Describe(child)}。");
+        string.Format(UiText.SessionSummary, (enabled ? UiText.Enabled : UiText.Disabled), Describe(parent)) +
+        (child is null ? UiText.NoChild : string.Format(UiText.ChildSummary, Describe(child)));
 
     /// <summary>先核对连接绑定，再取得主桌面编号。无有效子会话时不额外请求系统查询。</summary>
     internal static bool MatchesChild(SessionSnapshot? child, SessionId bound, Func<SessionSnapshot> readParent) =>

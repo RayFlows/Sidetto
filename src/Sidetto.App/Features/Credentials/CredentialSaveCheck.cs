@@ -43,8 +43,8 @@ internal sealed class CredentialSaveCheck
             }
 
             // 域不可达、网络登录受限时，Windows 仍有可能允许远程桌面登录。默认取消更改。
-            return PaperDialog.Confirm(PaperDialog.FindDialogOwner(editor), "暂时无法验证登录凭据",
-                $"{message}\n\n如果已有保存的凭据，继续保存会将其替换。下次连接时，Windows 可能会要求您重新输入密码。", "仍然保存")
+            return PaperDialog.Confirm(PaperDialog.FindDialogOwner(editor), UiText.VerificationUnavailable,
+                string.Format(UiText.ConfirmUnverified, message), UiText.SaveAnyway)
                 && !editor.IsDisposed && editor.Visible;
         }
         finally { IsChecking = false; }
@@ -53,18 +53,18 @@ internal sealed class CredentialSaveCheck
     /// <summary>按 Windows 错误码解释失败原因。密码和 PIN 都可以是纯数字，仅凭输入内容无法区分。</summary>
     internal static (string Message, bool CanContinue) Explain(int error) => error switch
     {
-        86 or 1326 => ("账户名或密码有误。请检查账户名和密码的大小写。如果您刚才填的是 PIN，请改用 Windows 账户密码。", false),
-        1317 or 2202 => ("找不到这个 Windows 账户。请检查账户名，域账户还需要核对所属域。", false),
-        1909 => ("账户已锁定。请等账户解锁后再试，或联系管理员。", false),
-        1331 => ("账户已被禁用。请联系管理员启用账户。", false),
-        1793 => ("账户已过期。请联系管理员。", false),
-        1330 or 1907 => ("Windows 要求更改密码。请先在 Windows 中修改密码，再保存新密码。", false),
-        1328 => ("当前时间不在此账户允许登录的时段内。请稍后再试。", false),
-        1329 => ("此账户无法在这台电脑上登录。请核对账户或联系管理员。", false),
-        1327 or 1260 => ("Windows 限制了此账户的登录方式。请检查账户的登录设置或联系管理员。", false),
-        1355 => ("找不到指定的域，或暂时无法连接。请核对所属域和网络连接。本机账户的所属域留空即可。", false),
-        1311 => ("Windows 暂时无法连接登录服务器。请检查公司或学校的网络连接。", true),
-        1385 => ("此账户的登录策略限制了本次验证。您可以在连接子会话时再由 Windows 检查。", true),
-        _ => ($"Windows 暂时无法验证登录凭据（错误码 {error}）。请稍后再试。", false),
+        86 or 1326 => (UiText.BadCredentials, false),
+        1317 or 2202 => (UiText.AccountMissing, false),
+        1909 => (UiText.AccountLocked, false),
+        1331 => (UiText.AccountDisabled, false),
+        1793 => (UiText.AccountExpired, false),
+        1330 or 1907 => (UiText.ChangePassword, false),
+        1328 => (UiText.SignInHours, false),
+        1329 => (UiText.DeviceRestriction, false),
+        1327 or 1260 => (UiText.AccountRestriction, false),
+        1355 => (UiText.DomainUnavailable, false),
+        1311 => (UiText.NoLogonServers, true),
+        1385 => (UiText.VerificationRestricted, true),
+        _ => (string.Format(UiText.VerificationError, error), false),
     };
 }

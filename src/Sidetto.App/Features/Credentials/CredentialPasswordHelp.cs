@@ -9,16 +9,15 @@ namespace Sidetto.App;
 
 internal sealed class CredentialPasswordHelp : PaperDialog
 {
-    internal const string PasswordHint = "请填写 Windows 账户密码，不要填写 PIN。";
-    internal const string LockoutWarning = "每次保存都会验证一次。连续输错可能会锁定账户，请先确认密码，避免反复尝试。";
-    private const string HelpTitle = "怎么区分 PIN 和密码？忘了密码怎么办？";
+    internal static string PasswordHint => UiText.PasswordHint;
+    internal static string LockoutWarning => UiText.LockoutWarning;
+    private static string HelpTitle => UiText.PasswordHelp;
     private const string ResetUrl = "https://account.live.com/password/reset";
 
     /// <summary>先介绍如何查看当前登录方式，再按账户类型列出密码来源和忘记密码时的操作。</summary>
     internal CredentialPasswordHelp()
-        : base("登录凭据", "我平时用的是 PIN 还是密码？",
-            "在电脑前按 Win + L 锁屏，进入登录界面。如果您正在远程操作或不方便解锁，可以等下次登录时再看。\n\n" +
-            "先看您平时用的输入框。提示「PIN」时，您用的是这台电脑的 PIN。提示「密码」时，您用的就是这里要填的账户密码。点「登录选项」可以切换登录方式。没有这个按钮时，也请以输入框的提示为准。", width: 448)
+        : base(UiText.Credentials, UiText.WhichPassword,
+            UiText.CheckSignIn, width: 448)
     {
         var guide = new TableLayoutPanel
         {
@@ -26,18 +25,18 @@ internal sealed class CredentialPasswordHelp : PaperDialog
             ColumnCount = 1, Margin = Padding.Empty,
         };
         guide.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        AddSection(guide, "去哪里找账户密码？",
-            "在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。");
-        AddSection(guide, "本地账户",
-            "填写您为这台电脑上的账户设置的密码。如果忘了，在登录界面选择「密码」，点输入框旁的箭头，再点「确定」和「重置密码」，回答之前设置的安全问题。");
-        AddSection(guide, "Microsoft 账户",
-            "填写登录这台电脑所用的 Microsoft 账户密码。如果忘了，可以去微软官网验证身份并重置。");
-        var reset = MakeLink("前往微软官网重置密码", Font);
+        AddSection(guide, UiText.FindPassword,
+            UiText.CheckAccount);
+        AddSection(guide, UiText.LocalAccount,
+            UiText.LocalAccountHelp);
+        AddSection(guide, UiText.MicrosoftAccount,
+            UiText.MicrosoftAccountHelp);
+        var reset = MakeLink(UiText.ResetMicrosoft, Font);
         reset.LinkClicked += OpenResetPage;
         guide.Controls.Add(reset);
-        AddSection(guide, "工作或学校账户", "填写单位或学校的账户密码。如果忘了，请联系管理员。");
+        AddSection(guide, UiText.WorkAccount, UiText.WorkAccountHelp);
         AddOptions(guide);
-        var close = AddAction("知道了", DialogResult.OK, accent: true);
+        var close = AddAction(UiText.GotIt, DialogResult.OK, accent: true);
         AcceptButton = CancelButton = close;
         ActiveControl = close;
     }
@@ -76,7 +75,7 @@ internal sealed class CredentialPasswordHelp : PaperDialog
         try { using var browser = Process.Start(new ProcessStartInfo(ResetUrl) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            Tell(this, "无法打开浏览器", "请在 Windows 登录界面选择「密码」，再点「我忘记了密码」。");
+            Tell(this, UiText.BrowserError, UiText.ResetAtSignIn);
         }
     }
 }

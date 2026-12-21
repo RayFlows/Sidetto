@@ -25,7 +25,7 @@ internal sealed partial class SignedProjectFeed
     /// <summary>只请求正在运行的版本。站点不可用与本地文件损坏分开报告。</summary>
     internal async Task<byte[]> ReadManifestAsync(ReleaseVersion version, CancellationToken token) =>
         await ReadAsync($"v2/manifests/{version.Text}", token).ConfigureAwait(false)
-            ?? throw new IOException("未能取得此版本的安装文件清单，请检查网络连接，稍后再试。");
+            ?? throw new IOException(UiText.ManifestUnavailable);
 
     /// <summary>检查清单的签名、版本、平台、安装包和文件集合，包括重复项与缺项。</summary>
     internal InstallManifest VerifyManifest(byte[] signed, ReleaseVersion current)
@@ -39,7 +39,7 @@ internal sealed partial class SignedProjectFeed
             data.Installer != ReleaseOffer.InstallerName(current, true) || !Digest(data.Sha256) ||
             data.Files.Length != remaining.Count || data.Files.Any(file =>
                 file == null || !remaining.Remove(file.Path) || file.Size <= 0 || !Digest(file.Sha256)))
-            throw new InvalidDataException("无法验证当前版本的安装文件清单，已停止检查。");
+            throw new InvalidDataException(UiText.ManifestInvalid);
         return data;
     }
 }
@@ -50,7 +50,7 @@ internal sealed record RepairReport(ReleaseOffer Offer, byte[] SignedManifest, I
     internal RepairTicket Ticket(string host)
     {
         string name = Path.GetFileName(host);
-        if (name is not ("Sidetto.exe" or "Sidetto.Updater.exe")) throw new InvalidOperationException("无法确认修复入口。");
+        if (name is not ("Sidetto.exe" or "Sidetto.Updater.exe")) throw new InvalidOperationException(UiText.RepairEntryError);
         return new(Manifest.Files.Single(f => f.Path == name).Sha256, SignedManifest);
     }
 }
@@ -64,14 +64,14 @@ internal static class InstallationRepair
         string root = AppContext.BaseDirectory;
         if (key?.GetValue("DisplayVersion") as string != current.Text ||
             !DesktopRestart.IsInstalledDirectory(key.GetValue("InstallLocation") as string, root))
-            throw new InvalidOperationException("未找到与当前目录和版本一致的安装记录。请从开始菜单打开 Sidetto 修复工具。");
+            throw new InvalidOperationException(UiText.RepairLocation);
         return root;
     }
 
     /// <summary>检查本机这份安装，不跟随最新版或测试版渠道切换版本。</summary>
     internal static async Task<RepairReport> CheckAsync(ReleaseUpdateFeed feed, string root, CancellationToken token)
     {
-        var project = feed.ProjectFeed ?? throw new InvalidOperationException("此版本未配置在线修复，请使用同版本安装包重新安装。");
+        var project = feed.ProjectFeed ?? throw new InvalidOperationException(UiText.OnlineRepairMissing);
         var current = feed.Current;
         var signed = await project.ReadManifestAsync(current, token).ConfigureAwait(false);
         var data = project.VerifyManifest(signed, current);
@@ -101,10 +101,10 @@ internal static class InstallationRepair
                     65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 if (file.Length != entry.Size ||
                     Convert.ToHexStringLower(await SHA256.HashDataAsync(file, token).ConfigureAwait(false)) != entry.Sha256)
-                    issues.Add($"内容不符　{entry.Path}");
+                    issues.Add(string.Format(UiText.FileMismatch, entry.Path));
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            { issues.Add($"文件缺失　{entry.Path}"); }
+            { issues.Add(string.Format(UiText.MissingFile, entry.Path)); }
         }
         return issues.ToArray();
     }
@@ -113,6 +113,6 @@ internal static class InstallationRepair
     private static void RejectLink(string path)
     {
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException($"安装目录包含链接，已停止修复。请检查 {path}");
+            throw new InvalidDataException(string.Format(UiText.RepairLink, path));
     }
 }

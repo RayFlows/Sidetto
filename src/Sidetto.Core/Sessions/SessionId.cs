@@ -30,7 +30,7 @@ public readonly record struct SessionId
             throw new ArgumentOutOfRangeException(
                 nameof(value),
                 value,
-                "0xFFFFFFFF 是 Windows 的无效会话哨兵值，不能作为有效会话编号。");
+                UiText.ReservedSessionId);
         }
 
         Value = value;

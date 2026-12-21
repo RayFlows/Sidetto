@@ -52,7 +52,7 @@ internal sealed class WindowsManagedChildProcess : IManagedChildProcess
         {
             throw new ChildProcessLaunchException(
                 "ReadProcessStartTime",
-                $"无法读取目标进程 {process.Id} 的启动时间。",
+                string.Format(UiText.ProcessStartTime, process.Id),
                 ex is Win32Exception win32Exception ? win32Exception.NativeErrorCode : null,
                 ex);
         }
@@ -216,7 +216,7 @@ internal sealed class WindowsManagedChildProcess : IManagedChildProcess
         {
             throw new ChildProcessLaunchException(
                 "VerifyManagedProcessSession",
-                $"无法读取受管进程 {_process.Id} 的当前会话编号。",
+                string.Format(UiText.ManagedSessionError, _process.Id),
                 ex is Win32Exception win32Exception ? win32Exception.NativeErrorCode : null,
                 ex);
         }
@@ -225,7 +225,7 @@ internal sealed class WindowsManagedChildProcess : IManagedChildProcess
         {
             throw new ChildProcessLaunchException(
                 "VerifyManagedProcessSession",
-                $"受管进程 {_process.Id} 已不在目标子会话 {_targetSessionId} 中，当前会话为 {actualSessionId}。");
+                string.Format(UiText.ManagedSessionChanged, _process.Id, _targetSessionId, actualSessionId));
         }
     }
 

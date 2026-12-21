@@ -36,7 +36,7 @@ public sealed class WindowsChildSessionConfigurator : IChildSessionConfigurator
             int errorCode = Marshal.GetLastPInvokeError();
             throw new Win32Exception(
                 errorCode,
-                $"{nameof(WTSEnableChildSessions)} 调用失败（Win32 {errorCode}）：{new Win32Exception(errorCode).Message}");
+                string.Format(UiText.SystemCallError, nameof(WTSEnableChildSessions), errorCode, new Win32Exception(errorCode).Message));
         }
     }
 

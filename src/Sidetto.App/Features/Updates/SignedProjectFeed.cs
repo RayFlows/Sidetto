@@ -37,7 +37,8 @@ internal sealed partial class SignedProjectFeed(HttpClient client, string public
             (ReleaseVersion.Parse(item.MinVersion) is not { } min || current.CompareTo(min) < 0)) ||
             (item.MaxVersion != null && (ReleaseVersion.Parse(item.MaxVersion) is not { } max || current.CompareTo(max) > 0)))
             return null;
-        return new(data.Issued, data.Expires, item.Title, item.Body.ReplaceLineEndings());
+        var text = LocalizedNotes.Notice(item.Title, item.Body);
+        return new(data.Issued, data.Expires, text.Title, text.Body);
     }
 
     private static bool Plain(string? text, int limit) => !string.IsNullOrWhiteSpace(text) && text.Length <= limit &&

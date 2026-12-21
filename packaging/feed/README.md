@@ -32,6 +32,14 @@ $output = Join-Path $PWD "artifacts/feed/$([guid]::NewGuid().ToString('N'))"
 3. 核对文案和时间范围后，把 `notices.json` 单独传到服务器上自己创建的私有工作目录。在该目录运行 `sudo /srv/sidetto/ops/publish.sh notices < notices.json`。脚本验签后替换单个文件，回读 HTTPS 文件并核对 SHA-256 后即可清理这次的上传文件。日常发布无需重载 Nginx。
 4. 撤回公告时生成一份新的空清单，使用 `-Kind notices -Empty`，再按第 3 步发布。想恢复旧文案，可以从 `archive` 核对旧内容再重新签名。客户端用签发时间记录已读状态，重新发布相同文案会再提醒一次。
 
+## 怎么提供英文版？
+
+发公告时，在上面的命令里加上 `-EnglishTitle 'Update service maintenance' -EnglishBody 'You can still connect to child sessions. Check for updates again later.'`。两个标题各限 36 个字符，两种语言的正文、英文标题和分隔行合计最多 2000 个字符。
+
+更新日志直接写在同一份 `docs/releases/v版本号.md` 里。先写中文，另起一行写 `## English`，再写英文。这个标题只用一次，可以参考 [v0.3.2](../../docs/releases/v0.3.2.md)。GitHub 发版时用这份文件作为正文，CNB 会同步全文。从 `v0.3.2` 开始，应用按当前语言显示其中一段，旧版仍然显示全文。同步和生成清单时会提醒您补全缺少的段落，正式版和测试版都一样。
+
+从 `v0.3.2` 开始，Sidetto 按界面语言显示对应的内容。只写了一种语言就显示原文。旧版可以看到双语全文。用户看过同一条公告后，换语言也不会再弹一次。
+
 ## 怎么发布更新？
 
 1. 在 GitHub 发布后，等[同步 CNB 发行版](../../.github/workflows/cnb-release.yml)运行成功。本地保留对应的 `artifacts/releases/版本号/` 和 `docs/releases/v版本号.md`。清单默认从 `RayFlows/Sidetto` 和 `fouramstage/Sidetto` 读取附件。

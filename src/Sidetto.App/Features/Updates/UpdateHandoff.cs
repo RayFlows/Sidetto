@@ -43,7 +43,7 @@ internal sealed class UpdateHandoff : IDisposable
         bool registered = standalone ? DesktopRestart.IsInstalledDirectory(location, Path.GetDirectoryName(host))
             : DesktopRestart.IsInstalledApp(location, host);
         if (!registered || location == null || host == null)
-            throw new InvalidOperationException("此窗口不在登记的安装目录中。请从开始菜单打开已安装的 Sidetto 后更新。");
+            throw new InvalidOperationException(UiText.UpdateLocation);
         await Task.Run(() => UpdateFileUse.EnsureAvailable(location), cancel);
         string directory = Path.GetDirectoryName(package.FilePath)!;
         string workerPath = Path.Combine(directory, "Sidetto.Updater.exe");
@@ -51,8 +51,8 @@ internal sealed class UpdateHandoff : IDisposable
         await CopyWorkerAsync(workerPath, repair == null ? Path.Combine(AppContext.BaseDirectory, "Sidetto.Updater.exe") : host, cancel);
         using var copy = repair == null ? null : File.OpenRead(workerPath);
         if (copy != null && Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(copy, cancel)) != repair!.HostHash)
-            throw new InvalidDataException(standalone ? "修复工具文件不完整，请从 Sidetto 高级设置里修复。" :
-                "主程序文件不完整，请从开始菜单打开 Sidetto 修复工具。");
+            throw new InvalidDataException(standalone ? UiText.RepairDamaged :
+                UiText.AppDamaged);
         string name = $"Sidetto.{(repair == null ? "Update" : "Repair")}.{Guid.NewGuid():N}";
         using var worker = PersonalUpdateProcess.Start(workerPath, name);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -63,19 +63,19 @@ internal sealed class UpdateHandoff : IDisposable
         {
             await pipe.ConnectAsync(timeout.Token);
             if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out int peer) || peer != worker.Id || worker.HasExited)
-                throw new IOException("更新器身份核对失败，尚未退出 Sidetto。");
+                throw new IOException(UiText.UpdaterVerification);
             var ticket = new UpdateHandoff(pipe);
             // 普通更新器可能无权自行打开管理员进程。只交给它查询映像路径及等待退出所需的句柄。
             using var current = Process.GetCurrentProcess();
             if (!DuplicateHandle(current.SafeHandle, current.SafeHandle, worker.SafeHandle, out nint parent,
-                0x00100000 | 0x1000, false, 0)) throw new IOException("无法将主窗口的退出通知交给更新器。");
+                0x00100000 | 0x1000, false, 0)) throw new IOException(UiText.ExitSignalError);
             ticket._commands.WriteLine(parent.ToInt64().ToString(CultureInfo.InvariantCulture));
             ticket._commands.WriteLine(Path.GetFileName(package.FilePath));
             ticket._commands.WriteLine(package.Hash);
             if (repair != null) await ticket._commands.WriteLineAsync(Convert.ToBase64String(repair.SignedManifest).AsMemory(), timeout.Token);
             using var reply = new StreamReader(pipe, leaveOpen: true);
             if (await reply.ReadLineAsync(timeout.Token) != "READY")
-                throw new IOException("更新器未能复核安装包或识别当前进程，尚未退出 Sidetto。");
+                throw new IOException(UiText.HandoffError);
             return ticket;
         }
         catch { pipe.Dispose(); throw; }

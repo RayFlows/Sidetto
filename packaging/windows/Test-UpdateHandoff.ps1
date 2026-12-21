@@ -14,11 +14,16 @@
     模拟从过渡版的 SideStage.exe 升级并重启到 Sidetto.exe。
 .PARAMETER BridgeUpdater
     指定从 v0.3.0 正式版解出的 SideStage.Updater.exe，搭配该版的隔离宿主和交接代码验收更名升级。
+.PARAMETER NextLanguage
+    在当前窗口选择下次启动的语言。安装进度沿用当前语言，更新后检查新的选择。
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Iscc, [switch] $ElevatedHost, [switch] $RequestAdministratorOnRestart,
-    [switch] $VerifyRestartConsent, [switch] $RenameToSidetto, [string] $BridgeUpdater)
+    [switch] $VerifyRestartConsent, [switch] $RenameToSidetto, [string] $BridgeUpdater,
+    [ValidateSet('zh-CN','en-US')][string] $Language = 'zh-CN',
+    [ValidateSet('zh-CN','en-US')][string] $NextLanguage = $Language)
 $ErrorActionPreference = 'Stop'
+if ($BridgeUpdater -and $Language -ne $NextLanguage) { throw '过渡版宿主没有语言选项。' }
 $root = (Get-Item -LiteralPath "$PSScriptRoot/../..").FullName
 $id = [guid]::NewGuid().ToString()
 $run = Join-Path $root "artifacts/checks/handoff/$id"
@@ -91,6 +96,7 @@ begin
     (SendMessage(Gauge, $040E, 0, 0) <> $00C3DAE8)) then exit;
   ObservedProgress := True;
   Log('Sidetto fixture: visible install progress');
+  Log('Sidetto fixture: language ' + ActiveLanguage);
 end;
 '@
 [IO.File]::WriteAllText($recipe, $source, [Text.UTF8Encoding]::new($true))
@@ -109,6 +115,8 @@ try {
     $null = New-Item -Path $preferenceKey -Force
     $ask = $RequestAdministratorOnRestart -or $VerifyRestartConsent
     $null = New-ItemProperty -LiteralPath $preferenceKey -Name 'RequestAdministratorOnStartup' -PropertyType DWord -Value ([int]$ask)
+    $null = New-ItemProperty -LiteralPath $preferenceKey -Name 'DisplayLanguage' -Value $Language
+    if ($NextLanguage -ne $Language) { [IO.File]::WriteAllText("$run/next-language.txt", $NextLanguage) }
     $first = Start-Process -FilePath "$run/$previousPrefix-$previousVersion-Setup-x64.exe" -ArgumentList "/VERYSILENT /NORESTART /SP- /DIR=`"$dir`"" -Wait -PassThru -WindowStyle Hidden
     if ($first.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '隔离安装未成功。' }
     $download = [IO.Directory]::CreateDirectory((Join-Path $run 'download')).FullName
@@ -144,6 +152,12 @@ try {
         }
         if ($action -eq 'install') {
             $record = Get-ItemProperty -LiteralPath $key
+            $wizard = if ($Language -eq 'en-US') { 'en' } else { 'zhcn' }
+            if (!$BridgeUpdater -and !(Select-String -LiteralPath "$download/install.log" -SimpleMatch -Quiet "Sidetto fixture: language $wizard")) {
+                throw '安装进度没有沿用更新窗口的语言。'
+            }
+            if ((Get-Content -LiteralPath "$dir/restarted-language.txt" -Raw) -cne $NextLanguage) { throw '重启后未恢复所选语言。' }
+            if (!$BridgeUpdater) { Write-Output "安装窗口使用 $Language，重启后使用 $NextLanguage。" }
             if ($record.SidettoPendingDesktopRestart -or $record.SideStagePendingDesktopRestart) {
                 throw '更新后仍有未领取的桌面重启请求。'
             }
@@ -153,7 +167,10 @@ try {
             $actual = Get-Content -Raw -LiteralPath "$dir/restarted.txt"
             if ($VerifyRestartConsent -and $actual -eq 'standard' -and (Test-Path -LiteralPath "$dir/authorization.txt")) {
                 $notice = Get-Content -Raw -LiteralPath "$dir/authorization.txt"
-                if ($notice -like '已取消 Windows 管理员授权*') { $wanted = 'standard'; Write-Output $notice }
+                if ($notice -like '已取消 Windows 管理员授权*' -or $notice -like 'Administrator access declined.*') {
+                    $wanted = 'standard'
+                    Write-Output $notice
+                }
             }
             if ($actual -ne $wanted) { throw "重启窗口的权限不符合偏好，预期 $wanted，实际 $actual。" }
             if ((Get-Content -Raw -LiteralPath "$dir/restarted-entry.txt") -cne "$product.exe") { throw '重启入口与安装包名称不符。' }

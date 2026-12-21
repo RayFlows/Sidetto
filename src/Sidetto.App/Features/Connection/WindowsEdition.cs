@@ -33,10 +33,30 @@ internal sealed record WindowsEdition(string Name, EditionMark Mark)
                     @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
                     "InstallationType", null) as string == "Server";
                 Version.TryParse(row["Version"] as string, out Version? version);
-                return new(name, Classify(version, type, row["OperatingSystemSKU"] as uint?, desktopServer));
+                uint? sku = row["OperatingSystemSKU"] as uint?;
+                if (DisplayLanguage.IsEnglish && type == 1) name = EnglishCaption(name, sku);
+                return new(name, Classify(version, type, sku, desktopServer));
             }
         }
         return null;
+    }
+
+    /// <summary>WMI 返回系统本身的显示语言。已知桌面版本按产品编号显示英文名称，特殊版本保留原名。</summary>
+    internal static string EnglishCaption(string caption, uint? sku)
+    {
+        if (!caption.StartsWith("Windows 10 ", StringComparison.Ordinal) &&
+            !caption.StartsWith("Windows 11 ", StringComparison.Ordinal)) return caption;
+        string? edition = sku switch
+        {
+            0x65 => "Home", 0x62 => "Home N", 0x64 => "Home Single Language",
+            0x30 => "Pro", 0x31 => "Pro N",
+            0xA1 => "Pro for Workstations", 0xA2 => "Pro N for Workstations",
+            0xA4 => "Pro Education", 0xA5 => "Pro Education N",
+            0x79 => "Education", 0x7A => "Education N",
+            0x04 => "Enterprise", 0x1B => "Enterprise N",
+            _ => null
+        };
+        return edition == null ? caption : caption[..11] + edition;
     }
 
     /// <summary>按 Win32_OperatingSystem 的数字字段匹配 Windows 10/11 桌面系列及现代桌面体验服务器。

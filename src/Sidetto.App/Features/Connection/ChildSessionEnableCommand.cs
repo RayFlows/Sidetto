@@ -28,7 +28,7 @@ internal static class ChildSessionEnableCommand
                 UseShellExecute = true, Verb = "runas", Arguments = Argument,
                 WorkingDirectory = AppContext.BaseDirectory,
             };
-            using Process helper = Process.Start(info) ?? throw new InvalidOperationException("未能启动 Windows 授权窗口。");
+            using Process helper = Process.Start(info) ?? throw new InvalidOperationException(UiText.ElevationFailed);
             await helper.WaitForExitAsync();
             result = helper.ExitCode;
         }
