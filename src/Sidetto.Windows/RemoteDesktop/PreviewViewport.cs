@@ -52,7 +52,7 @@ public static class PreviewViewport
         {
             throw new ArgumentOutOfRangeException(
                 nameof(remoteResolution),
-                "远端桌面尺寸必须大于零。");
+                UiText.InvalidDimensions);
         }
 
         if (!Enum.IsDefined(scalingMode))
@@ -60,7 +60,7 @@ public static class PreviewViewport
             throw new ArgumentOutOfRangeException(
                 nameof(scalingMode),
                 scalingMode,
-                "不支持指定的预览缩放模式。");
+                UiText.ScalingInvalid);
         }
 
         if (scalingMode == PreviewScalingMode.OneToOne)

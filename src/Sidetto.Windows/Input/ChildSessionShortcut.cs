@@ -21,7 +21,7 @@ public static class ChildSessionShortcut
     {
         if (shortcuts.Count is < 1 or > 3 || shortcuts.Contains(Keys.None) ||
             shortcuts.Distinct().Count() != shortcuts.Count)
-            throw new ArgumentException("请提供一至三个互不重复的组合键。", nameof(shortcuts));
+            throw new ArgumentException(UiText.ShortcutKeys, nameof(shortcuts));
         Keys[] snapshot = shortcuts.ToArray();
         return Task.Run(async () =>
         {

@@ -59,7 +59,7 @@ internal sealed class CredentialConnectionGuide(string keyPath)
         catch (Exception ex) when (IsStorageError(ex))
         {
             // 无法协调时仍允许用户选择配置或直接连接，不重复强制打开输入页。
-            warn("暂时无法读取登录凭据引导进度。");
+            warn(UiText.GuideReadError);
             return _stage == Stage.Skip ? Stage.Skip : Stage.Remind;
         }
     }
@@ -73,7 +73,7 @@ internal sealed class CredentialConnectionGuide(string keyPath)
             using var key = Registry.CurrentUser.CreateSubKey(keyPath);
             key.SetValue(ValueName, (int)stage, RegistryValueKind.DWord);
         }
-        catch (Exception ex) when (IsStorageError(ex)) { warn("登录凭据引导的选择未能保存到下次启动。"); }
+        catch (Exception ex) when (IsStorageError(ex)) { warn(UiText.GuideWriteError); }
     }
 
     /// <summary>识别当前用户设置不可读写时可以降级处理的系统错误。</summary>

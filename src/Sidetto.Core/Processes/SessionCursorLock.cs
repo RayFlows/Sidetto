@@ -24,12 +24,12 @@ internal readonly record struct SessionCursorLock(int X, int Y, int Width, int H
     /// <summary>解析完整快照，拒绝半帧或桌面以外的锁点。</summary>
     internal static SessionCursorLock Read(ReadOnlySpan<byte> data)
     {
-        if (data.Length != FrameSize) throw new InvalidDataException("鼠标锁点响应长度无效。");
+        if (data.Length != FrameSize) throw new InvalidDataException(UiText.InvalidLockReply);
         var state = new SessionCursorLock(BinaryPrimitives.ReadInt32LittleEndian(data),
             BinaryPrimitives.ReadInt32LittleEndian(data[4..]), BinaryPrimitives.ReadInt32LittleEndian(data[8..]),
             BinaryPrimitives.ReadInt32LittleEndian(data[12..]));
         if (state != default && (state.X < 0 || state.Y < 0 || state.X >= state.Width || state.Y >= state.Height))
-            throw new InvalidDataException("子会话返回了桌面以外的鼠标锁点。");
+            throw new InvalidDataException(UiText.InvalidLockPoint);
         return state;
     }
 

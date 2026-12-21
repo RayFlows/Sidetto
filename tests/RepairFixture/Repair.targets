@@ -1,0 +1,9 @@
+<!-- 只由 Test-Repair.ps1 显式导入。两份单文件都使用隔离的测试入口和一次性公钥。 -->
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Sidetto.App' Or '$(MSBuildProjectName)' == 'Sidetto.Updater'">
+    <StartupObject>Sidetto.App.RepairFixture</StartupObject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(StartupObject)' == 'Sidetto.App.RepairFixture'">
+    <Compile Include="$(MSBuildThisFileDirectory)RepairFixture.cs" />
+  </ItemGroup>
+</Project>

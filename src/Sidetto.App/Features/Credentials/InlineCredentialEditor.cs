@@ -40,11 +40,11 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         SetPageContent(stack);
         stack.Controls.Add(_fields);
-        _fields.AddRow(InputRow("账户名", _account, "Windows 账户名"));
-        _fields.AddRow(InputRow("密码", _password, "Windows 账户密码", new PasswordVisibilityButton(_password)));
-        _advanced = new SettingsSwitch("高级选项（域账户）", font);
+        _fields.AddRow(InputRow(UiText.AccountName, _account, UiText.WindowsUser));
+        _fields.AddRow(InputRow(UiText.Password, _password, UiText.WindowsPassword, new PasswordVisibilityButton(_password)));
+        _advanced = new SettingsSwitch(UiText.DomainOptions, font);
         _fields.AddRow(_advanced);
-        var domainRow = InputRow("所属域", _domain, "本机账户留空");
+        var domainRow = InputRow(UiText.Domain, _domain, UiText.DomainPlaceholder);
         domainRow.Visible = _advanced.Checked;
         _fields.AddRow(domainRow);
         _advanced.CheckedChanged += (_, _) => domainRow.Visible = _advanced.Checked;
@@ -62,9 +62,9 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
 
         var actions = new SettingsList(6, 2);
         stack.Controls.Add(actions);
-        _submit = new SettingsActionRow("保存凭据", font, Submit);
+        _submit = new SettingsActionRow(UiText.SaveCredentials, font, Submit);
         actions.AddRow(_submit);
-        _remove = new SettingsActionRow("删除已保存的凭据", font, (_, _) => SetConfirmation(true))
+        _remove = new SettingsActionRow(UiText.DeleteSavedCredentials, font, (_, _) => SetConfirmation(true))
             { Visible = hasSavedCredentials, ForeColor = Color.FromArgb(137, 65, 52) };
         actions.AddRow(_remove);
         _feedback.AutoSize = true;
@@ -77,10 +77,10 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _confirm.AutoSize = true;
         DrawerMetrics.Margin(_confirm, PaperFieldSurface.TextInset, 4, 0, 0);
         _confirm.Visible = false;
-        _confirm.Controls.Add(ConfirmationButton("取消", (_, _) => SetConfirmation(false)));
-        _confirm.Controls.Add(ConfirmationButton("确认删除", DeleteSaved));
+        _confirm.Controls.Add(ConfirmationButton(UiText.Cancel, (_, _) => SetConfirmation(false)));
+        _confirm.Controls.Add(ConfirmationButton(UiText.ConfirmRemove, DeleteSaved));
         stack.Controls.Add(_confirm);
-        stack.Controls.Add(SettingsCaption.Footnote("保存后，下次连接可自动登录。凭据仅保存在本机 Windows 凭据管理器，不会上传。", smallFont));
+        stack.Controls.Add(SettingsCaption.Footnote(UiText.SaveCredentialsPrivacy, smallFont));
         _password.KeyDown += (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -112,7 +112,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private void SetConfirmation(bool show)
     {
         _confirm.Visible = show;
-        _feedback.Text = show ? "删除此应用保存的本机登录凭据？" : string.Empty;
+        _feedback.Text = show ? UiText.DeleteCredentialsPrompt : string.Empty;
         if (show) _confirm.Controls[0].Focus();
         else _remove.Focus();
     }
@@ -129,7 +129,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _password.Clear();
             _advanced.Checked = false;
             _remove.Visible = _confirm.Visible = false;
-            _feedback.Text = "已删除保存项。";
+            _feedback.Text = UiText.CredentialsRemoved;
             if (FindForm() is Form form) form.ActiveControl = null;
         }
         catch (Win32Exception ex) { _feedback.Text = ex.Message; }
@@ -147,7 +147,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     /// <summary>区分首次填写和替换已有凭据，说明下次连接时会使用哪一份。</summary>
     private void ShowVerificationFailure(string message)
     {
-        ShowError(message + (_remove.Visible ? "本次未保存，原有凭据已保留。" : "本次未保存。"));
+        ShowError(message + (_remove.Visible ? UiText.KeptCredentials : UiText.NotSaved));
     }
 
     /// <summary>开始修改表单时，恢复常规密码说明。</summary>
@@ -161,7 +161,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     /// <summary>等待验证期间冻结本次输入和删除操作，保留返回与收起侧栏的入口。</summary>
     private void SetChecking(bool checking)
     {
-        _submit.Text = checking ? "正在验证…" : "保存凭据";
+        _submit.Text = checking ? UiText.Verifying : UiText.SaveCredentials;
         _fields.Enabled = _submit.Enabled = _remove.Enabled = _help.Enabled = !checking;
     }
 
@@ -169,9 +169,9 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private async void Submit(object? sender, EventArgs e)
     {
         if (_confirm.Visible || !_submit.Enabled) return;
-        if (_check.IsChecking) { ShowError("上一次验证还在进行，请稍后再保存。"); return; }
-        if (string.IsNullOrWhiteSpace(_account.Text)) { _account.Focus(); ShowError("请输入 Windows 账户名。"); return; }
-        if (_password.TextLength == 0) { _password.Focus(); ShowError("请输入 Windows 账户密码。"); return; }
+        if (_check.IsChecking) { ShowError(UiText.CheckInProgress); return; }
+        if (string.IsNullOrWhiteSpace(_account.Text)) { _account.Focus(); ShowError(UiText.EnterUsername); return; }
+        if (_password.TextLength == 0) { _password.Focus(); ShowError(UiText.EnterPassword); return; }
         try
         {
             _feedback.Text = string.Empty;

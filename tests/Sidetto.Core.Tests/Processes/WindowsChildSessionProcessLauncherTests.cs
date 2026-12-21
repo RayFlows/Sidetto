@@ -56,7 +56,7 @@ public sealed class WindowsChildSessionProcessLauncherTests
         InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
             () => launcher.StartAsync(new SessionId(8), request));
 
-        StringAssert.Contains(exception.Message, "没有已建立的子会话");
+        Assert.AreEqual(string.Format(UiText.ParentWithoutChild, parent.Id), exception.Message);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class WindowsChildSessionProcessLauncherTests
         InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
             () => launcher.StartAsync(new SessionId(7), request));
 
-        StringAssert.Contains(exception.Message, "不是当前活动子会话");
+        Assert.AreEqual(string.Format(UiText.LaunchWrongChild, parent.Id, child.Id), exception.Message);
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public sealed class WindowsChildSessionProcessLauncherTests
         InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
             () => launcher.StartAsync(new SessionId(8), request));
 
-        StringAssert.Contains(exception.Message, "不是活动状态");
+        Assert.AreEqual(string.Format(UiText.LaunchInactive, child.Id, child.ConnectionState), exception.Message);
     }
 
     /// <summary>

@@ -9,15 +9,8 @@ using System.Runtime.InteropServices;
 
 namespace Sidetto.App;
 
-internal static class PaperFieldSurface
+internal static partial class PaperFieldSurface
 {
-    internal static readonly Color Paper = Color.FromArgb(249, 244, 232);
-    internal static readonly Color Ink = Color.FromArgb(78, 60, 45);
-    internal static readonly Color EditableInk = Color.FromArgb(38, 96, 83);
-    internal static readonly Color Brass = Color.FromArgb(124, 95, 59);
-    internal static readonly Color Hover = Color.FromArgb(232, 218, 195);
-    internal static readonly Color Focus = Color.FromArgb(227, 212, 186);
-    internal static readonly Color Pressed = Color.FromArgb(218, 199, 166);
     internal const int TextInset = 14;
     internal const TextFormatFlags RowText = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
         TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
@@ -104,11 +97,13 @@ internal sealed class PaperComboBox : SettingsComboBox
         Color ink = Enabled ? ForeColor : SystemColors.GrayText;
         PaperFieldSurface.Paint(e.Graphics, this, PaperFieldSurface.RowColor(this, Focused && ShowFocusCues, open));
         Rectangle content = PaperFieldSurface.Content(this);
-        // 名称和当前值各占半行，不让带省略号的测量结果反过来压缩名称本身。
+        // 名称短时把空余宽度让给组合值，避免实际尺寸、暂停时长等选项只显示一半。
         Rectangle label = content;
-        label.Width /= 2;
-        TextRenderer.DrawText(e.Graphics, AccessibleName, Font, label, ink, PaperFieldSurface.RowText);
         int gap = LogicalToDeviceUnits(8);
+        int nameWidth = TextRenderer.MeasureText(e.Graphics, AccessibleName, Font, Size.Empty,
+            PaperFieldSurface.RowText & ~TextFormatFlags.EndEllipsis).Width;
+        label.Width = Math.Min(Math.Max(0, content.Width - 3 * gap), nameWidth);
+        TextRenderer.DrawText(e.Graphics, AccessibleName, Font, label, ink, PaperFieldSurface.RowText);
         Rectangle value = Rectangle.FromLTRB(label.Right + gap, 0, content.Right - 2 * gap, Height);
         TextRenderer.DrawText(e.Graphics, GetItemText(ConfirmedItem), Font, value, Enabled ? PaperFieldSurface.EditableInk : ink,
             PaperFieldSurface.RowText | TextFormatFlags.Right);

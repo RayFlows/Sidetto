@@ -18,14 +18,18 @@
   <!-- 仅桌面程序和它的离线体验包限制 WinForms 的卫星资源。英文随框架内置；
        不改变可嵌入库、代理或第三方宿主的本地化策略。 -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Sidetto.App' Or '$(MSBuildProjectName)' == 'Sidetto.App.FrameCheck'">
-    <SatelliteResourceLanguages>zh-Hans;zh-Hant</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;en</SatelliteResourceLanguages>
   </PropertyGroup>
   <!-- 目录里没有 DLL 不等于运行时和翻译都在；从 SDK 实际将要写入单文件的条目核对。
        只约束安装包和体验包，不限制其他宿主或开发者选择框架依赖发布。 -->
   <Target Name="CheckSidettoDesktopBundle" AfterTargets="PrepareForBundle"
-          Condition="'$(PublishSingleFile)' == 'true' And '$(SidettoPublishAgentSeparately)' == 'true' And ('$(MSBuildProjectName)' == 'Sidetto.App' Or '$(MSBuildProjectName)' == 'Sidetto.App.FrameCheck')">
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup Condition="'$(SidettoPublishAgentSeparately)' == 'true' And ('$(MSBuildProjectName)' == 'Sidetto.App' Or '$(MSBuildProjectName)' == 'Sidetto.App.FrameCheck')">
+      <_RequiredDesktopAssembly Include="System.Private.CoreLib.dll;System.Windows.Forms.dll;zh-Hans\System.Windows.Forms.resources.dll;zh-Hant\System.Windows.Forms.resources.dll;en\Sidetto.Core.resources.dll" />
+    </ItemGroup>
     <ItemGroup>
-      <_RequiredDesktopAssembly Include="System.Private.CoreLib.dll;System.Windows.Forms.dll;zh-Hans\System.Windows.Forms.resources.dll;zh-Hant\System.Windows.Forms.resources.dll" />
+      <_RequiredDesktopAssembly Include="en\Sidetto.Core.resources.dll" Condition="'$(MSBuildProjectName)' == 'Sidetto.SessionAgent'" />
+      <_RequiredDesktopAssembly Include="en\Sidetto.Updater.resources.dll" Condition="'$(MSBuildProjectName)' == 'Sidetto.Updater'" />
       <_RequiredDesktopAssembly Remove="@(FilesToBundle->'%(RelativePath)')" />
     </ItemGroup>
     <Error Condition="'@(_RequiredDesktopAssembly)' != ''" Text="桌面单文件缺少运行时或翻译：@(_RequiredDesktopAssembly)" />

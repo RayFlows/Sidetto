@@ -130,13 +130,13 @@ public sealed class WindowsSessionInspector : ISessionInspector
             if (buffer == IntPtr.Zero || bytesReturned < Marshal.SizeOf<SessionInfoPrefix>())
             {
                 throw new InvalidDataException(
-                    $"{nameof(WTSQuerySessionInformationW)} 返回了无效会话状态缓冲区（字节数：{bytesReturned}）。");
+                    string.Format(UiText.InvalidSessionBuffer, nameof(WTSQuerySessionInformationW), bytesReturned));
             }
 
             SessionInfoPrefix info = Marshal.PtrToStructure<SessionInfoPrefix>(buffer);
             if (info.Level != 1 || info.Session != sessionId.Value)
             {
-                throw new InvalidDataException("WTSInfoEx 的级别或返回的会话编号与请求不符。");
+                throw new InvalidDataException(UiText.WrongSessionData);
             }
 
             return new SessionSnapshot(
@@ -207,7 +207,7 @@ public sealed class WindowsSessionInspector : ISessionInspector
 
             if (buffer == IntPtr.Zero || bytesReturned < sizeof(int))
             {
-                throw new InvalidDataException("Windows 返回的基础连接状态缓冲区无效。");
+                throw new InvalidDataException(UiText.InvalidStateBuffer);
             }
 
             return (MapConnectionState(Marshal.ReadInt32(buffer)), null);
@@ -235,7 +235,7 @@ public sealed class WindowsSessionInspector : ISessionInspector
         if (nativeSessionId == NoChildSession)
         {
             throw new InvalidOperationException(
-                $"{sourceName} 返回了无效会话编号 0xFFFFFFFF。");
+                string.Format(UiText.InvalidSessionId, sourceName));
         }
 
         return new SessionId(nativeSessionId);
@@ -285,7 +285,7 @@ public sealed class WindowsSessionInspector : ISessionInspector
     {
         return new Win32Exception(
             errorCode,
-            $"{apiName} 调用失败（Win32 {errorCode}）：{new Win32Exception(errorCode).Message}");
+            string.Format(UiText.SystemCallError, apiName, errorCode, new Win32Exception(errorCode).Message));
     }
 
     /// <summary>

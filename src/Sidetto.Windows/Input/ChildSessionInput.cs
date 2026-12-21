@@ -69,7 +69,7 @@ public sealed class ChildSessionInput
             MouseButtons.Left => (WindowMessageLeftButtonDown, WindowMessageLeftButtonUp, MouseLeftButton),
             MouseButtons.Right => (WindowMessageRightButtonDown, WindowMessageRightButtonUp, MouseRightButton),
             MouseButtons.Middle => (WindowMessageMiddleButtonDown, WindowMessageMiddleButtonUp, MouseMiddleButton),
-            _ => throw new ArgumentOutOfRangeException(nameof(button), button, "只支持左键、右键和中键。"),
+            _ => throw new ArgumentOutOfRangeException(nameof(button), button, UiText.MouseButton),
         };
 
         nint lParam = MakeMousePoint(remotePoint);
@@ -94,7 +94,7 @@ public sealed class ChildSessionInput
 
         if (key is Keys.None or > Keys.Packet)
         {
-            throw new ArgumentOutOfRangeException(nameof(key), key, "无效的 Windows 虚拟键值。");
+            throw new ArgumentOutOfRangeException(nameof(key), key, UiText.VirtualKey);
         }
 
         SendWindowMessage(WindowMessageKeyDown, (nuint)key, 0);
@@ -108,7 +108,7 @@ public sealed class ChildSessionInput
     {
         if (_previewControl.GetConnectionState() != RdpPreviewConnectionState.Connected)
         {
-            throw new InvalidOperationException("预览未连接，拒绝发送子会话输入。");
+            throw new InvalidOperationException(UiText.InputDisconnected);
         }
 
         _ = _previewControl.VerifyConnectedChildSession();
@@ -131,7 +131,7 @@ public sealed class ChildSessionInput
             throw new ArgumentOutOfRangeException(
                 nameof(remotePoint),
                 remotePoint,
-                $"远端坐标必须位于 {resolution} 画布内。");
+                string.Format(UiText.InputBounds, resolution));
         }
     }
 

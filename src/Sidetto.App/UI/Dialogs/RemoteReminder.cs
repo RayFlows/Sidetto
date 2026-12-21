@@ -7,21 +7,20 @@ namespace Sidetto.App;
 internal sealed class RemoteReminder : PaperDialog
 {
     private readonly System.Windows.Forms.Timer _idle = new() { Interval = 1000 };
-    private readonly CheckBox _hide = new() { Text = "不再提示", AutoSize = true, FlatStyle = FlatStyle.Flat,
+    private readonly CheckBox _hide = new() { Text = UiText.DontAsk, AutoSize = true, FlatStyle = FlatStyle.Flat,
         Margin = new Padding(0, 12, 0, 0), Cursor = Cursors.Hand };
     private int _seconds;
     internal bool Restore { get; private set; }
     internal bool Suppress => _hide.Checked;
 
     /// <summary>让主窗口保持可用，键盘焦点仍交给原来正在操作的程序。</summary>
-    internal RemoteReminder() : base(Program.DisplayName, "将 UU 远程切回主桌面？",
-        "UU 远程的串流位于子会话。恢复时，UU 远程会短暂断开，正在运行的脚本可能暂停。\r\n\r\n" +
-        "您也可以稍后在「远程连接与主桌面」里恢复。")
+    internal RemoteReminder() : base(Program.DisplayName, UiText.RestoreUuTitle,
+        UiText.RestoreUuBody)
     {
         StartPosition = FormStartPosition.Manual;
         AddOptions(_hide);
-        AddAction("立即恢复", DialogResult.None, true).Click += (_, _) => { Restore = true; Close(); };
-        var later = AddAction("稍后处理", DialogResult.None);
+        AddAction(UiText.RestoreNow, DialogResult.None, true).Click += (_, _) => { Restore = true; Close(); };
+        var later = AddAction(UiText.RemindLater, DialogResult.None);
         later.Click += (_, _) => Close();
         AcceptButton = CancelButton = later;
         ActiveControl = later;

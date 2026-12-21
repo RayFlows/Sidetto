@@ -106,7 +106,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             or RemoteCheck.AssistantUu or RemoteCheck.ConfirmedUu;
         var expected = reason is RemoteCheck.ConfirmedUu or RemoteCheck.AssistantUu ? UuStream : null;
         if (reason is RemoteCheck.BeforeConnect or RemoteCheck.AfterDisconnect)
-            Progress = new("正在检查 UU 远程");
+            Progress = new(UiText.CheckingUu);
         try
         {
             if (isToDesk)
@@ -168,7 +168,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
                         if (choice == false)
                         {
                             _deferred = target;
-                            host.Report("已保留当前连接。稍后可在「高级设置」的「远程连接与主桌面」里恢复 UU 主桌面串流。", LogLevel.Info);
+                            host.Report(UiText.UuLater, LogLevel.Info);
                         }
                         return;
                     }
@@ -176,9 +176,9 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
                     if (await InspectAsync(token) != stream || host.ReadLink(target) != RemoteLink.Connected) return;
                 }
                 _display.Capture(target);
-                Progress = PreviewProgress.PrepareRemote("UU 远程");
+                Progress = PreviewProgress.PrepareRemote(UiText.UuName);
                 _attempted = (target, stream.ServiceId);
-                host.Report("UU 串流位于子会话，正在临时断开 RDP，保留子会话。", LogLevel.Info);
+                host.Report(UiText.UuDisconnect, LogLevel.Info);
                 host.Disconnect(target);
                 reconnect = true;
                 if (!await WaitForDisconnectAsync(target, token)) return;
@@ -192,7 +192,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             if (!online)
             {
                 _display.Capture(target);
-                Progress = new("正在将 UU 远程切回主桌面");
+                Progress = new(UiText.SwitchingUu);
             }
             _attempted = (target, stream.ServiceId);
             _pending = target;
@@ -205,9 +205,9 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             {
                 string message = ex switch
                 {
-                    OperationCanceledException => "检查 ToDesk 超时。",
-                    InvalidOperationException => $"检查 ToDesk 未完成。{ex.Message}",
-                    _ => $"无法核实 ToDesk 远控状态（0x{ex.HResult:X8}）。"
+                    OperationCanceledException => UiText.ToDeskTimeout,
+                    InvalidOperationException => string.Format(UiText.ToDeskCheckError, ex.Message),
+                    _ => string.Format(UiText.ToDeskUnknown, ex.HResult)
                 };
                 if (_toDeskWarning != message) host.Report(message, LogLevel.Warning);
                 _toDeskWarning = message;
@@ -215,16 +215,16 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             else if (!token.IsCancellationRequested)
                 Warn(ex switch
                 {
-                    OperationCanceledException => "检查 UU 远程超时，已停止本次恢复。",
-                    InvalidOperationException => $"UU 远程检查未完成。{ex.Message}",
-                    _ => $"无法核实 UU 串流状态，本次已跳过恢复（0x{ex.HResult:X8}）。"
+                    OperationCanceledException => UiText.UuTimeout,
+                    InvalidOperationException => string.Format(UiText.UuCheckError, ex.Message),
+                    _ => string.Format(UiText.UuUnknown, ex.HResult)
                 });
         }
         finally
         {
             // 恢复失败时也要接回本次主动断开的 RDP。手动断开和取消优先于这次重连。
             if (reconnect && !token.IsCancellationRequested && ReferenceEquals(_running, operation))
-                await ResumeAsync(target, token, online ? PreviewProgress.ResumeRemote("UU 远程", uuConfirmed) : new("正在连接子会话"));
+                await ResumeAsync(target, token, online ? PreviewProgress.ResumeRemote(UiText.UuName, uuConfirmed) : new(UiText.ConnectingChild));
             if (ReferenceEquals(_running, operation))
             {
                 _running = null;
@@ -246,7 +246,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
         token.ThrowIfCancellationRequested();
         if (host.ReadLink(target) != RemoteLink.Connected) return;
         Progress = PreviewProgress.PrepareRemote("ToDesk");
-        host.Report("检测到 ToDesk 连入子会话，正在临时断开 RDP，保留子会话。", LogLevel.Info);
+        host.Report(UiText.ToDeskDisconnect, LogLevel.Info);
         _lastToDeskAttempt = worker;
         _waitingForToDeskEnd = true;
         host.Disconnect(target);
@@ -311,12 +311,12 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             if (current != null && current == candidate && current.ServiceId == worker.ServiceId &&
                 current.Session == target.Parent && current.Created > worker.Created)
             {
-                host.Report("已在主桌面检测到新的 ToDesk 远控进程，正在连回子会话。", LogLevel.Info);
+                host.Report(UiText.ToDeskDetected, LogLevel.Info);
                 return current;
             }
             candidate = current;
         }
-        host.Report("未能确认 ToDesk 已回到主桌面，请检查远端画面。", LogLevel.Warning);
+        host.Report(UiText.ToDeskUnconfirmed, LogLevel.Warning);
         return null;
     }
 
@@ -337,7 +337,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             await provider.ReleaseAsync(target, stream, limit.Token).WaitAsync(limit.Token);
             limit.Token.ThrowIfCancellationRequested();
         }
-        host.Report("已请求结束子会话里的 UU 串流，等待 UU 服务重新选择桌面。", LogLevel.Info);
+        host.Report(UiText.UuWaiting, LogLevel.Info);
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
         wait.CancelAfter(10000);
         return await WaitForMainDesktopAsync(target, stream, wait.Token);
@@ -360,19 +360,19 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
                     // 连回子会话时，UU 有可能立即再切过去。等重连后也采到主桌面才解除自动重试限制。
                     _pending = _deferred = null;
                     _lastWarning = null;
-                    host.Report("UU 串流已在主桌面重新启动。", LogLevel.Info);
+                    host.Report(UiText.UuStarted, LogLevel.Info);
                     // 有的设备在串流启动期间就会改变分辨率，先补查一次，再等待手机重连时的系统通知。
                     _display.Arm(target, current);
                     _ = DisplayChangedAsync();
                     return true;
                 }
                 _attempted = (target, current.ServiceId);
-                Warn("UU 串流未回到主桌面，已停止本次自动恢复。");
+                Warn(UiText.UuStopped);
                 return false;
             }
             candidate = current;
         }
-        Warn("等待 UU 串流恢复超时，请检查 UU 远程是否正常运行。");
+        Warn(UiText.UuStreamTimeout);
         return false;
     }
 
@@ -387,7 +387,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
             if (state == RemoteLink.Invalid) break;
             await _delay(200, token);
         }
-        Warn("未能确认原子会话已断开，已跳过本次远控恢复。");
+        Warn(UiText.DisconnectUnknown);
         return false;
     }
 
@@ -398,7 +398,7 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
         {
             if (host.ReadLink(target) != RemoteLink.Disconnected)
             {
-                Warn("原子会话状态发生变化，已取消自动重连。");
+                Warn(UiText.ReconnectCanceled);
                 return false;
             }
             token.ThrowIfCancellationRequested();
@@ -410,16 +410,16 @@ internal sealed class RemoteControlCoordinator(IRemoteControlProvider provider, 
                 var state = host.ReadLink(target);
                 if (state == RemoteLink.Connected)
                 {
-                    host.Report($"已连回子会话 {target.Child.Value}。", LogLevel.Info);
+                    host.Report(string.Format(UiText.ChildReconnected, target.Child.Value), LogLevel.Info);
                     return true;
                 }
                 if (state == RemoteLink.Invalid || (i > 2 && state == RemoteLink.Disconnected)) break;
             }
-            Warn("子会话尚未就绪，请检查登录画面或手动连接。");
+            Warn(UiText.ChildNotReady);
         }
         catch (Exception ex)
         {
-            if (!token.IsCancellationRequested) Warn($"未能连回原子会话。{ex.Message}");
+            if (!token.IsCancellationRequested) Warn(string.Format(UiText.ReconnectError, ex.Message));
         }
         return false;
     }

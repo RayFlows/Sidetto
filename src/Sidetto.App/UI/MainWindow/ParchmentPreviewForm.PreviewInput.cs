@@ -39,7 +39,7 @@ internal sealed partial class ParchmentPreviewForm
         };
         _gameMouse.Started += () =>
         {
-            AppendLog("鼠标转发已就绪，游戏鼠标模式已开启。");
+            AppendLog(UiText.MouseReady);
             if (_mouseFeedback is { } message) ShowShortcutResult(message, ShortcutIcon.Mouse);
             _mouseFeedback = null;
         };
@@ -53,9 +53,9 @@ internal sealed partial class ParchmentPreviewForm
                 try { _relativeMouseToggle.Checked = false; }
                 finally { _relativeMouseToggle.CheckedChanged += ChangeRelativeMouse; }
             }
-            AppendLog($"游戏鼠标模式已关闭。{error.GetBaseException().Message}", LogLevel.Warning);
+            AppendLog(string.Format(UiText.MouseStopped, error.GetBaseException().Message), LogLevel.Warning);
             _mouseFeedback = null;
-            ShowShortcutResult("游戏鼠标已停止", ShortcutIcon.Warning);
+            ShowShortcutResult(UiText.GameMouseStopped, ShortcutIcon.Warning);
         };
         _inputTimer.Tick += (_, _) => SyncPreviewInput();
         _inputTimer.Enabled = _keepPreviewRunning;

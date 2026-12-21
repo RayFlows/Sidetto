@@ -40,7 +40,7 @@ public sealed class ChildProcessStartRequest
         if (!File.Exists(fullExecutablePath))
         {
             throw new ArgumentException(
-                $"目标可执行文件不存在：{fullExecutablePath}",
+                string.Format(UiText.ExecutableMissing, fullExecutablePath),
                 nameof(executablePath));
         }
 
@@ -49,7 +49,7 @@ public sealed class ChildProcessStartRequest
         if (!Directory.Exists(resolvedWorkingDirectory))
         {
             throw new ArgumentException(
-                $"目标工作目录不存在：{resolvedWorkingDirectory}",
+                string.Format(UiText.DirectoryMissing, resolvedWorkingDirectory),
                 nameof(workingDirectory));
         }
 
@@ -60,14 +60,14 @@ public sealed class ChildProcessStartRequest
             if (argument is null)
             {
                 throw new ArgumentException(
-                    $"参数列表的第 {index} 项为 null。",
+                    string.Format(UiText.NullArgument, index),
                     nameof(arguments));
             }
 
             if (argument.Contains('\0'))
             {
                 throw new ArgumentException(
-                    $"参数列表的第 {index} 项包含 Windows 命令行不支持的空字符。",
+                    string.Format(UiText.InvalidArgument, index),
                     nameof(arguments));
             }
         }

@@ -36,7 +36,7 @@ internal static class StartupUserAccess
                 {
                     using var effective = WindowsIdentity.GetCurrent();
                     if (effective.User != identity.User || new WindowsPrincipal(effective).IsInRole(WindowsBuiltInRole.Administrator))
-                        throw new UnauthorizedAccessException("无法核实当前账户的个人操作权限。");
+                        throw new UnauthorizedAccessException(UiText.UserAccessError);
                 });
                 return token;
             }

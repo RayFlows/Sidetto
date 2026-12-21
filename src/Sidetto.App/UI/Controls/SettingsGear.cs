@@ -23,7 +23,7 @@ internal sealed class SettingsGear : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        AccessibleName = "高级设置";
+        AccessibleName = UiText.Advanced;
         AccessibleRole = AccessibleRole.PushButton;
         Cursor = Cursors.Hand;
         MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) toggle(sender, e); };

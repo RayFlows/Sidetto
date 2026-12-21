@@ -22,9 +22,9 @@ internal sealed class AudioPreviewReconnect
     internal PreviewProgress? Progress => _phase switch
     {
         Phase.Idle => null,
-        Phase.WaitingForLogin when _attempts > 1 => new("正在重试连接", "2 / 2　正在重新应用子会话的声音设置。"),
+        Phase.WaitingForLogin when _attempts > 1 => new(UiText.Retrying, UiText.AudioRetry),
         Phase.WaitingForLogin => PreviewProgress.ApplyAudio,
-        Phase.WaitingForDisconnect when _attempts > 0 => new("正在等待重试", "2 / 2　声音设置尚未生效，稍后将再试一次。"),
+        Phase.WaitingForDisconnect when _attempts > 0 => new(UiText.WaitingToRetry, UiText.AudioPending),
         _ => PreviewProgress.SwitchAudio,
     };
 
@@ -82,24 +82,24 @@ internal sealed class AudioPreviewReconnect
         try
         {
             if (child is null || child.Id != _target)
-                throw new InvalidOperationException("原有子会话已结束或发生变化，已停止音频重连。");
+                throw new InvalidOperationException(UiText.AudioSessionChanged);
             long now = Environment.TickCount64;
             var state = preview.GetConnectionState();
             if (_phase == Phase.WaitingForLogin && state == RdpPreviewConnectionState.Connected &&
                 child.IsDesktopReady && preview.VerifyConnectedChildSession().Id == _target)
             {
                 Cancel();
-                return "音频切换完成，已重新连接原有子会话。";
+                return UiText.AudioApplied;
             }
             if (now - _started >= 30000)
-                throw new InvalidOperationException("等待子会话切换声音超时，请检查登录界面或手动连接。");
+                throw new InvalidOperationException(UiText.AudioTimeout);
 
             if (_phase == Phase.WaitingForLogin)
             {
                 if (state != RdpPreviewConnectionState.Disconnected || preview.DisconnectReason == null) return null;
                 // 服务端可能在旧连接收尾期间关闭第一次新连接。只对这一种情况退避并重试一次。
                 if (_attempts >= 2 || preview.DisconnectReason != 3 || preview.FatalError.HasValue)
-                    throw new InvalidOperationException($"音频重连已断开，RDP 原因码 {preview.DisconnectReason}。");
+                    throw new InvalidOperationException(string.Format(UiText.AudioDisconnected, preview.DisconnectReason));
                 _phase = Phase.WaitingForDisconnect;
                 _stableSince = 0;
             }
@@ -116,7 +116,7 @@ internal sealed class AudioPreviewReconnect
             _attempts++;
             _phase = Phase.WaitingForLogin;
             preview.ReconnectPreview(_target, saved);
-            return $"正在以新音频模式重连子会话 {_target.Value}（第 {_attempts} 次）。";
+            return string.Format(UiText.AudioReconnecting, _target.Value, _attempts);
         }
         catch
         {

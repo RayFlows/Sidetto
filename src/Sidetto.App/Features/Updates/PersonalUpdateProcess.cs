@@ -13,21 +13,22 @@ namespace Sidetto.App;
 
 internal static class PersonalUpdateProcess
 {
-    /// <summary>仅传递本次随机管道名及主进程号。完整路径由调用方固定，工作进程不继承主窗口的任何句柄。</summary>
+    /// <summary>传递本次管道名、进程号和窗口语言。即使已选好下次启动的语言，本次安装仍沿用当前界面。</summary>
     internal static Process Start(string worker, string pipe)
     {
-        string arguments = $"{Environment.ProcessId} {pipe}";
+        string language = DisplayLanguage.IsEnglish ? DisplayLanguage.English : DisplayLanguage.Chinese;
+        string arguments = $"{Environment.ProcessId} {pipe} {language}";
         string directory = Path.GetDirectoryName(worker)!;
         if (!StartupElevation.IsAdministrator())
             return Process.Start(new ProcessStartInfo(worker, arguments) { UseShellExecute = false,
-                CreateNoWindow = true, WorkingDirectory = directory }) ?? throw new IOException("无法启动独立更新器。");
+                CreateNoWindow = true, WorkingDirectory = directory }) ?? throw new IOException(UiText.UpdaterLaunchError);
 
         using var identity = WindowsIdentity.GetCurrent();
         using var token = StartupUserAccess.CreatePersonalToken(identity);
         var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>() };
         var command = new StringBuilder($"\"{worker}\" {arguments}");
         if (!CreateProcessAsUser(token, worker, command, 0, 0, false, 0x08000000, 0, directory, ref startup, out var info))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows 无法为当前账户启动更新器。");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), UiText.UpdaterUserError);
         using var process = new SafeProcessHandle(info.Process, true);
         using var thread = new SafeWaitHandle(info.Thread, true);
         var result = Process.GetProcessById(info.ProcessId);

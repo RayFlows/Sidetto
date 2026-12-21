@@ -1,5 +1,9 @@
 # Sidetto 的设置存在哪儿？
 
+在「高级设置 → Sidetto → 语言 / Language」里选好语言，可以点「立即重启」或「稍后」。立即重启会断开连接，保留子会话。重新打开 Sidetto 后，点「重新连接」就能回到原来的子会话。选「稍后」的话，当前连接会保留，下次打开 Sidetto 时再切换语言。
+
+主窗口、子会话助手和独立修复工具共用 [DisplayLanguage.cs](../../Shared/DisplayLanguage.cs)。`DisplayLanguage` 的三个取值是 `system`、`zh-CN` 和 `en-US`。新用户首次打开时沿用安装向导的语言，直接运行源码时默认跟随 Windows。已有旧版设置的用户沿用中文。选过语言后，更新、修复和重装都会保留这个选择。
+
 如果您把窗口拉大，改了分辨率，又把子会话静音了，关掉 Sidetto 再打开，这几个设置还会保留。它们都存在当前 Windows 账户的注册表里，位置是 `HKEY_CURRENT_USER\Software\Sidetto`。
 
 从 SideStage 升级过来的话，第一次打开主窗口时，[UserDataMigration.cs](./UserDataMigration.cs) 会把原来存在 `HKEY_CURRENT_USER\Software\SideStage` 的设置逐项搬过来。假如两个位置都存了窗口大小，且大小不同，就用 Sidetto 里存的那一份，原来那份也会保留。

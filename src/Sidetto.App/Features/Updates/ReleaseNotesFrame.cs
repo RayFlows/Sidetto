@@ -18,7 +18,7 @@ internal sealed class ReleaseNotesFrame : Panel
         Dock = DockStyle.Fill;
         var surface = new Panel { AutoScroll = true, BackColor = BackColor };
         var page = new PaperScrollPage(surface) { BackColor = BackColor };
-        var body = new Label { Text = string.IsNullOrWhiteSpace(notes) ? "此版本未提供更新说明。" : notes,
+        var body = new Label { Text = string.IsNullOrWhiteSpace(notes) ? UiText.NoReleaseNotes : LocalizedNotes.ForDisplay(notes),
             Dock = DockStyle.Top, AutoSize = true, UseMnemonic = false };
         /// <summary>自动滚动面板允许内容超宽；用实际客户区限制正文，当窗口或滑块占位改变时重新折行。</summary>
         void FitBodyWidth()

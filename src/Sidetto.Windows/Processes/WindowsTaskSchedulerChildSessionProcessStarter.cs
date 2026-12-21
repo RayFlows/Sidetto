@@ -138,7 +138,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
     /// </summary>
     internal Task<bool> ProbeInputAsync(SessionId target, CancellationToken token) =>
         ExchangeAsync(target, null, (_, response, _) => Task.FromResult(response.InputAccepted
-            ?? throw new InvalidDataException("子会话代理没有返回输入测试结果。")), token, probeInput: true);
+            ?? throw new InvalidDataException(UiText.MissingInputReply)), token, probeInput: true);
 
     /// <summary>核验子会话代理后交付位移管道。握手有独立超时，已认证的数据流由调用方取消。</summary>
     internal Task StreamMouseAsync(SessionId target, Func<Stream, CancellationToken, Task> streamMouse, CancellationToken token,
@@ -155,7 +155,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         ExchangeAsync<bool>(target, null, async (pipe, response, ct) =>
         {
             int mask = response.RegisteredShortcuts;
-            if (mask <= 0 || mask >= (1 << shortcuts.Length)) throw new InvalidDataException("快捷键注册回执无效。");
+            if (mask <= 0 || mask >= (1 << shortcuts.Length)) throw new InvalidDataException(UiText.InvalidShortcutReply);
             ready(shortcuts.Where((_, index) => (mask & (1 << index)) != 0).ToArray());
             byte[] signal = new byte[1];
             while (true)
@@ -163,7 +163,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
                 await pipe.ReadExactlyAsync(signal, ct).ConfigureAwait(false);
                 int index = signal[0] - 1;
                 if (index < 0 || index >= shortcuts.Length || (mask & (1 << index)) == 0)
-                    throw new InvalidDataException("子会话快捷键通知无效。");
+                    throw new InvalidDataException(UiText.InvalidShortcutNotice);
                 pressed(shortcuts[index]);
             }
             // 循环仅由取消或通道错误结束。
@@ -190,7 +190,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         int nativeSessionId = ConvertSessionId(targetSessionId);
         bool elevatedMouse = streamMouse && MouseInputPermissions.CurrentIsElevated();
         string agentPath = elevatedMouse ? Path.Combine(AppContext.BaseDirectory, "Sidetto.SessionAgent.exe") : ResolveSessionAgentPath();
-        if (!File.Exists(agentPath)) throw new FileNotFoundException("未找到与宿主配套的会话代理。", agentPath);
+        if (!File.Exists(agentPath)) throw new FileNotFoundException(UiText.AgentMissing, agentPath);
         string pipeName = $"Sidetto-{Environment.ProcessId}-{Guid.NewGuid():N}";
         string authenticationToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
@@ -247,7 +247,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             {
                 throw new ChildProcessLaunchException(
                     "AuthenticateAgent",
-                    "会话代理握手标识不匹配。");
+                    UiText.HandshakeMismatch);
             }
 
             await SessionAgentProtocol.WriteFrameAsync(
@@ -272,7 +272,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
 
             if (!response.Succeeded || response.SessionId != nativeSessionId)
             {
-                throw new ChildProcessLaunchException(response.ErrorStage ?? "VerifyResponse", response.ErrorMessage ?? "代理响应的会话编号不匹配。", response.NativeErrorCode);
+                throw new ChildProcessLaunchException(response.ErrorStage ?? "VerifyResponse", response.ErrorMessage ?? UiText.ResponseMismatch, response.NativeErrorCode);
             }
 
             if (persistent)
@@ -290,7 +290,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             await TryRejectAgentAsync(pipe).ConfigureAwait(false);
             throw new ChildProcessLaunchException(
                 "AgentTimeout",
-                "等待子会话代理握手超时。",
+                UiText.HandshakeTimeout,
                 innerException: ex);
         }
         catch (ChildProcessLaunchException)
@@ -308,7 +308,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             await TryRejectAgentAsync(pipe).ConfigureAwait(false);
             throw CreateLaunchException(
                 "TaskScheduler",
-                "Windows 任务计划程序或会话代理未能完成子会话进程启动。",
+                UiText.TaskLaunchFailed,
                 UnwrapComException(ex));
         }
         finally
@@ -332,7 +332,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
     internal static NamedPipeServerStream CreateSessionPipe(string name)
     {
         using var identity = WindowsIdentity.GetCurrent();
-        var user = identity.User ?? throw new InvalidOperationException("无法确认会话代理的账户。");
+        var user = identity.User ?? throw new InvalidOperationException(UiText.AgentAccount);
         var security = new PipeSecurity();
         // 拒绝网络登录；访问控制明确使用用户 SID，不使用提权后可能变成管理员组的默认所有者。
         security.SetSecurityDescriptorSddlForm($"D:P(D;;GA;;;NU)(A;;GA;;;{user.Value})");
@@ -361,7 +361,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             int errorCode = Marshal.GetLastPInvokeError();
             throw new ChildProcessLaunchException(
                 "AuthenticateAgent",
-                $"无法读取命名管道客户端 PID（Win32 {errorCode}）。",
+                string.Format(UiText.PipeQueryError, errorCode),
                 errorCode);
         }
 
@@ -374,7 +374,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 "AuthenticateAgent",
-                "命名管道客户端不是目标会话中的指定启动代理。");
+                UiText.PipeIdentityError);
         }
     }
 
@@ -399,7 +399,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 "ValidateSessionId",
-                $"目标会话编号 {sessionId.Value} 超出 Task Scheduler 支持的范围。");
+                string.Format(UiText.SchedulerRange, sessionId.Value));
         }
 
         return checked((int)sessionId.Value);
@@ -429,7 +429,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
 
             throw new ChildProcessLaunchException(
                 "ResolveSessionAgent",
-                $"指定的会话代理不存在：{fullConfiguredPath}");
+                string.Format(UiText.AgentNotFound, fullConfiguredPath));
         }
 
         string deployedPath = Path.Combine(
@@ -442,7 +442,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
 
         throw new ChildProcessLaunchException(
             "ResolveSessionAgent",
-            $"未找到会话内启动代理：{deployedPath}。请将 Sidetto.SessionAgent.exe 部署到程序集目录，或设置 SIDETTO_SESSION_AGENT_PATH。");
+            string.Format(UiText.AgentSearch, deployedPath));
     }
 
     /// <summary>
@@ -456,7 +456,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 "ConnectTaskScheduler",
-                "当前 Windows 未注册 Schedule.Service，无法在指定子会话中启动进程。");
+                UiText.SchedulerUnavailable);
         }
 
         object service;
@@ -464,7 +464,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             service = Activator.CreateInstance(serviceType)
                 ?? throw new InvalidOperationException(
-                    "Schedule.Service COM 对象创建后返回 null。");
+                    UiText.SchedulerNull);
             InvokeComMethod(
                 service,
                 "Connect",
@@ -478,7 +478,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw CreateLaunchException(
                 "ConnectTaskScheduler",
-                "无法连接本机 Windows Task Scheduler 服务。",
+                UiText.SchedulerConnect,
                 UnwrapComException(ex));
         }
     }
@@ -503,7 +503,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             SetComProperty(
                 registrationInfo,
                 "Description",
-                "Sidetto 临时子会话启动代理任务");
+                UiText.AgentTask);
 
             object principal = GetComProperty(definition, "Principal");
             SetComProperty(principal, "LogonType", TaskLogonInteractiveToken);
@@ -533,7 +533,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw CreateLaunchException(
                 "ConfigureTask",
-                "无法配置交互式 Task Scheduler 启动代理动作。",
+                UiText.SchedulerAction,
                 UnwrapComException(ex));
         }
     }
@@ -559,7 +559,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw CreateLaunchException(
                 "RunTask",
-                $"Task Scheduler 拒绝在会话 {nativeSessionId} 中运行临时启动代理。",
+                string.Format(UiText.SchedulerDenied, nativeSessionId),
                 UnwrapComException(ex));
         }
     }
@@ -580,7 +580,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 response.ErrorStage ?? "SessionAgent",
-                response.ErrorMessage ?? "会话内启动代理报告目标进程启动失败。",
+                response.ErrorMessage ?? UiText.AgentStartFailed,
                 response.NativeErrorCode);
         }
 
@@ -588,14 +588,14 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 "VerifyAgentResponse",
-                "会话内启动代理返回了无效目标 PID。");
+                UiText.AgentPidInvalid);
         }
 
         if (response.SessionId != checked((int)targetSessionId.Value))
         {
             throw new ChildProcessLaunchException(
                 "VerifyAgentResponse",
-                $"会话内启动代理报告目标进程属于会话 {response.SessionId}，预期为 {targetSessionId}。");
+                string.Format(UiText.AgentReportedSession, response.SessionId, targetSessionId));
         }
 
         Process process;
@@ -607,7 +607,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         {
             throw new ChildProcessLaunchException(
                 "VerifyAgentResponse",
-                $"无法打开会话内启动代理返回的目标进程 {response.ProcessId}。",
+                string.Format(UiText.AgentOpenError, response.ProcessId),
                 ex is Win32Exception win32Exception ? win32Exception.NativeErrorCode : null,
                 ex);
         }
@@ -620,7 +620,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             {
                 throw new ChildProcessLaunchException(
                     "VerifyAgentResponse",
-                    $"目标进程 {process.Id} 的真实会话不是 {targetSessionId}。");
+                    string.Format(UiText.SessionMismatch, process.Id, targetSessionId));
             }
 
             string? actualPath = WindowsProcessNativeMethods.TryGetImagePath(process.Id);
@@ -628,7 +628,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             {
                 throw new ChildProcessLaunchException(
                     "VerifyAgentResponse",
-                    $"目标进程 {process.Id} 的完整路径无法确认为请求路径。");
+                    string.Format(UiText.ProcessPathError, process.Id));
             }
 
             return process;
@@ -802,7 +802,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
             culture: CultureInfo.InvariantCulture,
             namedParameters: null)
             ?? throw new InvalidOperationException(
-                $"Task Scheduler COM 属性 {propertyName} 返回 null。");
+                string.Format(UiText.SchedulerProperty, propertyName));
     }
 
     /// <summary>
@@ -858,7 +858,7 @@ internal sealed class WindowsTaskSchedulerChildSessionProcessStarter
         return value
             ?? throw new ChildProcessLaunchException(
                 "TaskSchedulerCom",
-                $"Task Scheduler COM 方法 {methodName} 返回了 null。");
+                string.Format(UiText.SchedulerMethod, methodName));
     }
 
     /// <summary>

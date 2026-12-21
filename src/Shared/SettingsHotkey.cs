@@ -45,7 +45,7 @@ internal sealed class SettingsHotkey
     /// <summary>统一设置行、日志和工具提示的键名，包括主键盘数字键。</summary>
     internal static string Describe(Keys keys)
     {
-        if (keys == Keys.None) return "未设置";
+        if (keys == Keys.None) return UiText.Unassigned;
         var names = new List<string>(4);
         if (keys.HasFlag(Keys.Control)) names.Add("Ctrl");
         if (keys.HasFlag(Keys.Alt)) names.Add("Alt");

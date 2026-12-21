@@ -19,21 +19,22 @@ internal enum StartupRepeatPolicy { Unknown, IgnoreNew, Parallel, Queue, StopExi
 internal sealed record StartupEntry(string Source, string Name, string Detail, string? IconPath = null,
     string? Fingerprint = null, string? ReadOnlyReason = null, bool Blocked = false, string? DisplayName = null,
     bool? WindowsEnabled = null, StartupRepeatPolicy RepeatPolicy = StartupRepeatPolicy.Unknown, bool RequiresAdmin = false,
-    bool LegacyGate = false);
+    bool LegacyGate = false, bool ShortcutReadFailed = false);
 
 /// <summary>打包保存普通登记及按应用包版本索引的声明，包括没有声明的包。</summary>
 internal sealed record StartupSnapshot(int Schema, DateTimeOffset Completed, StartupEntry[] Entries, Dictionary<string, StartupEntry[]> Packages)
 {
     internal bool MatchesProcess => Elevated == StartupElevation.IsAdministrator();
     public bool Elevated { get; init; } = StartupElevation.IsAdministrator();
+    public string Language { get; init; } = System.Globalization.CultureInfo.CurrentUICulture.Name;
     internal IEnumerable<StartupEntry> Items => Entries.Concat(Packages.Values.SelectMany(items => items));
 }
 
 /// <summary>只读取写当前用户的快照与扫描偏好，可为验收指定隔离目录。</summary>
 internal sealed class StartupInventory(string directory, StartupRegistrations? registrations = null)
 {
-    // 更名后登录命令和指纹可能变化，首次打开时按 Windows 的实际登记重新核对。
-    internal const int Schema = 8;
+    // 旧快照没有语言记录。切换语言后重新取得只读原因，不影响独立保存的规则和扫描偏好。
+    internal const int Schema = 9;
     internal StartupRegistrations Registrations { get; } = registrations ?? new();
     internal sealed record ScanOutput(StartupEntry[] Entries, Dictionary<string, StartupEntry[]> Packages);
 
@@ -48,6 +49,7 @@ internal sealed class StartupInventory(string directory, StartupRegistrations? r
     {
         var cached = Read<StartupSnapshot>("inventory.json");
         return cached is { Schema: Schema, Entries: not null, Packages: not null, MatchesProcess: true }
+            && cached.Language == System.Globalization.CultureInfo.CurrentUICulture.Name
             && cached.Entries.All(Valid) && cached.Packages.Values.All(items => items != null && items.All(Valid)) ? cached : null;
     }
 
@@ -68,7 +70,7 @@ internal sealed class StartupInventory(string directory, StartupRegistrations? r
         foreach (string argument in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", await reader.ReadToEndAsync(token) })
             start.ArgumentList.Add(argument);
         start.Environment["PSModulePath"] = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules");
-        using var process = Process.Start(start) ?? throw new IOException("无法启动系统查询。");
+        using var process = Process.Start(start) ?? throw new IOException(UiText.StartupQueryError);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
         try
@@ -77,25 +79,28 @@ internal sealed class StartupInventory(string directory, StartupRegistrations? r
             var errors = process.StandardError.ReadToEndAsync(deadline.Token);
             await process.WaitForExitAsync(deadline.Token);
             await Task.WhenAll(output, errors);
-            if (process.ExitCode != 0) throw new IOException("Windows 未能读取完整的启动项列表。");
-            var scan = JsonSerializer.Deserialize<ScanOutput>(await output) ?? throw new InvalidDataException("扫描结果为空。");
+            if (process.ExitCode != 0) throw new IOException(UiText.StartupReadError);
+            var scan = JsonSerializer.Deserialize<ScanOutput>(await output) ?? throw new InvalidDataException(UiText.EmptyScan);
             // 本地登记与开关共用同一读取器，显示状态以 Windows 正在使用的入口为准。
             using var tasks = new StartupTaskRules(Registrations.GateDirectory, legacyDirectory: Registrations.LegacyDirectory);
             using var protectedTasks = new StartupTaskRules(ProtectedStartupStore.Location, protectedStore: true);
             if (scan.Entries == null || scan.Packages == null || !scan.Entries.All(Valid)
                 || !scan.Packages.Values.All(items => items != null && items.All(Valid)))
-                throw new InvalidDataException("Windows 返回的启动项列表不完整。");
+                throw new InvalidDataException(UiText.IncompleteScan);
             var entries = Registrations.ReadEntries().Concat(scan.Entries.Select(seed =>
             {
                 var entry = tasks.Inspect(seed);
                 return Registrations.SupportsProtectedTasks && entry.RequiresAdmin ? protectedTasks.Inspect(seed) : entry;
             })).ToArray();
+            foreach (var items in scan.Packages.Values)
+                for (int i = 0; i < items.Length; i++)
+                    items[i] = items[i] with { ReadOnlyReason = UiText.PackageManaged };
             var snapshot = new StartupSnapshot(Schema, DateTimeOffset.Now, entries, scan.Packages);
             token.ThrowIfCancellationRequested();
             Write("inventory.json", snapshot);
             return snapshot;
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException("扫描超时。"); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException(UiText.ScanTimeout); }
         finally
         {
             if (!process.HasExited) process.Kill();

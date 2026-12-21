@@ -37,7 +37,7 @@ internal static class UserDataMigration
                 {
                     try { MigrateSettings(StartupElevation.LegacySettingsKey, StartupElevation.SettingsKey); }
                     catch (Exception ex) when (ActivityLogStore.IsFileError(ex))
-                    { warn("部分旧版设置未能迁移，下次启动时会重试。"); }
+                    { warn(UiText.SettingsMigration); }
                     MigrateFiles(Local, warn);
                 }
                 finally { mutex.ReleaseMutex(); }
@@ -45,7 +45,7 @@ internal static class UserDataMigration
             });
         }
         catch (Exception ex) when (ActivityLogStore.IsFileError(ex))
-        { warn("暂时无法迁移旧版数据，下次启动时会重试。"); }
+        { warn(UiText.DataMigration); }
     }
 
     /// <summary>逐项核对类型和值。上次在写入后中断时，这次只需核对并清理已经写好的那一项。</summary>
@@ -124,7 +124,7 @@ internal static class UserDataMigration
                     file.MoveTo(path);
                 }
                 catch (Exception ex) when (ActivityLogStore.IsFileError(ex))
-                { warn("部分旧版文件正在使用或无法移动，下次启动时会重试。"); }
+                { warn(UiText.FilesMigration); }
             }
             RemoveEmpty(source.FullName);
         }

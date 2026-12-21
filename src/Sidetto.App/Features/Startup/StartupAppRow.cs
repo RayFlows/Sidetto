@@ -31,8 +31,9 @@ internal sealed class StartupAppRow : CheckBox
         _caption = caption;
         _editable = item.Fingerprint != null && (item.ReadOnlyReason == null || item.Blocked);
         _description = Describe(item);
-        const string appBehavior = "应用自身是否允许重复启动未知。";
-        hints.SetToolTip(this, $"{item.Name}\n{item.Detail}\n{_description}\n{appBehavior}");
+        string appBehavior = UiText.RepeatUnknown;
+        string detail = item.Source is "Startup" or "CommonStartup" ? UiText.StartupFolder : item.Detail;
+        hints.SetToolTip(this, $"{item.Name}\n{detail}\n{_description}\n{appBehavior}");
         _icon = LoadIcon(item.IconPath);
         AccessibleName = Text;
         AccessibleDescription = $"{_description}\n{appBehavior}";
@@ -52,25 +53,25 @@ internal sealed class StartupAppRow : CheckBox
     {
         string source = item.Source switch
         {
-            "CurrentUser" => "个人登录项", "LocalMachine" => "全机登录项", "Startup" => "个人启动文件夹",
-            "CommonStartup" => "公共启动文件夹", "Task" => "登录计划任务", "Package" => "应用包启动项", _ => item.Detail
+            "CurrentUser" => UiText.UserRun, "LocalMachine" => UiText.MachineRun, "Startup" => UiText.UserStartup,
+            "CommonStartup" => UiText.SharedStartup, "Task" => UiText.ScheduledLogon, "Package" => UiText.PackageStartup, _ => item.Detail
         };
-        string state = item.WindowsEnabled switch { true => "Windows 已启用", false => "Windows 已禁用", null => "Windows 启用状态未知" };
+        string state = item.WindowsEnabled switch { true => UiText.WindowsEnabled, false => UiText.WindowsDisabled, null => UiText.WindowsUnknown };
         var lines = new List<string> { $"{source} · {state}" };
         if (item.ReadOnlyReason != null)
         {
             bool canRestore = item.Blocked && item.Fingerprint != null;
-            lines.Add($"{(canRestore ? "仅可恢复" : "只读")} · {item.ReadOnlyReason}");
+            lines.Add($"{(canRestore ? UiText.RestoreOnly : UiText.ReadOnly)} · {item.ReadOnlyReason}");
         }
         if (item.Source == "Task")
         {
             lines.Add(item.RepeatPolicy switch
             {
-                StartupRepeatPolicy.IgnoreNew => "任务运行中再次触发时，跳过本次启动。",
-                StartupRepeatPolicy.Parallel => "任务运行中再次触发时，同时运行新实例。",
-                StartupRepeatPolicy.Queue => "任务运行中再次触发时，排队等候执行。",
-                StartupRepeatPolicy.StopExisting => "任务运行中再次触发时，先停止旧实例。",
-                _ => "任务重复触发规则未知。"
+                StartupRepeatPolicy.IgnoreNew => UiText.TaskIgnore,
+                StartupRepeatPolicy.Parallel => UiText.TaskParallel,
+                StartupRepeatPolicy.Queue => UiText.TaskQueue,
+                StartupRepeatPolicy.StopExisting => UiText.TaskStop,
+                _ => UiText.RepeatPolicyUnknown
             });
         }
         return string.Join('\n', lines);

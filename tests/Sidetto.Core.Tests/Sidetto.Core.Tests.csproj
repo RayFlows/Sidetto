@@ -12,6 +12,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../TestDisplayLanguage.cs" Link="TestDisplayLanguage.cs" />
     <ProjectReference Include="../../src/Sidetto.Core/Sidetto.Core.csproj" />
     <ProjectReference Include="../../src/Sidetto.Windows/Sidetto.Windows.csproj" />
   </ItemGroup>

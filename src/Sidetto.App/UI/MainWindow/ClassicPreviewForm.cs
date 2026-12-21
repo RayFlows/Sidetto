@@ -243,13 +243,13 @@ internal sealed class ClassicPreviewForm : Form
             BackColor = WindowColor,
         };
 
-        ConfigureButton(_connectButton, "连接", ConnectPreview, AccentColor, WindowColor);
-        ConfigureButton(_credentialButton, "登录凭据", ManageCredentials, RaisedColor, TextColor);
-        ConfigureButton(_disconnectButton, "断开连接", DisconnectPreview, RaisedColor, TextColor);
-        ConfigureButton(_logoffButton, "注销子会话", LogoffChildSession, SurfaceColor, ErrorColor);
+        ConfigureButton(_connectButton, UiText.Connect, ConnectPreview, AccentColor, WindowColor);
+        ConfigureButton(_credentialButton, UiText.Credentials, ManageCredentials, RaisedColor, TextColor);
+        ConfigureButton(_disconnectButton, UiText.Disconnect, DisconnectPreview, RaisedColor, TextColor);
+        ConfigureButton(_logoffButton, UiText.SignOutChild, LogoffChildSession, SurfaceColor, ErrorColor);
         _muteChildAudioToggle.AutoSize = false;
         _muteChildAudioToggle.Size = new Size(110, 36);
-        _muteChildAudioToggle.Text = "静音子会话";
+        _muteChildAudioToggle.Text = UiText.Mute;
         _muteChildAudioToggle.Checked = _previewPreferences.Audio == ChildSessionAudioMode.DoNotPlay;
         _muteChildAudioToggle.FlatStyle = FlatStyle.Flat;
         _muteChildAudioToggle.BackColor = WindowColor;
@@ -260,7 +260,7 @@ internal sealed class ClassicPreviewForm : Form
         _muteChildAudioToggle.CheckedChanged += ChangeChildAudioMode;
         _audioModeToolTip.SetToolTip(
             _muteChildAudioToggle,
-            "勾选时不播放子会话声音；取消勾选会将声音转发到本机。连接中也可切换，会短暂重连预览但不会注销子会话；若凭据未保存，可能需要重新登录。");
+            UiText.MuteTip);
         _disconnectButton.Enabled = false;
         _logoffButton.Enabled = false;
 
@@ -287,14 +287,14 @@ internal sealed class ClassicPreviewForm : Form
         {
             _muteChildAudioToggle.Enabled = false;
             _audioReconnect.Change(_previewPanel.PreviewControl, audioMode);
-            if (!_previewPreferences.SaveAudio(audioMode)) AppendLog("声音设置已应用，但保存失败。");
+            if (!_previewPreferences.SaveAudio(audioMode)) AppendLog(UiText.AudioNotSaved);
 
             string modeMessage = _muteChildAudioToggle.Checked
-                ? "子会话声音已设为关闭"
-                : "子会话声音已设为转发到本机";
+                ? UiText.AudioMuted
+                : UiText.AudioForwarded;
             AppendLog(_audioReconnect.Active
-                ? $"{modeMessage}；正在重新连接预览，子会话不会注销。"
-                : $"{modeMessage}；将在下次连接预览时生效。");
+                ? string.Format(UiText.AudioReconnect, modeMessage)
+                : string.Format(UiText.AudioNext, modeMessage));
             RefreshSessionStatus();
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
@@ -304,7 +304,7 @@ internal sealed class ClassicPreviewForm : Form
             _muteChildAudioToggle.Checked =
                 _previewPanel.PreviewControl.AudioMode == ChildSessionAudioMode.DoNotPlay;
             _muteChildAudioToggle.CheckedChanged += ChangeChildAudioMode;
-            ShowOperationError("无法更改子会话声音设置", exception);
+            ShowOperationError(UiText.AudioError, exception);
         }
     }
 
@@ -346,7 +346,7 @@ internal sealed class ClassicPreviewForm : Form
             Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold),
             ForeColor = TextColor,
             Location = new Point(0, 4),
-            Text = "实时预览",
+            Text = UiText.LiveView,
         };
         previewHeading.Controls.Add(previewTitle);
 
@@ -381,7 +381,7 @@ internal sealed class ClassicPreviewForm : Form
             Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold),
             ForeColor = TextColor,
             Location = new Point(16, 12),
-            Text = "会话概览",
+            Text = UiText.Overview,
         };
 
         Label resolutionTitle = new()
@@ -390,7 +390,7 @@ internal sealed class ClassicPreviewForm : Form
             Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular),
             ForeColor = MutedTextColor,
             Location = new Point(16, 210),
-            Text = "远端分辨率",
+            Text = UiText.RemoteResolution,
         };
 
         _resolutionSelector.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -400,7 +400,7 @@ internal sealed class ClassicPreviewForm : Form
         _resolutionSelector.Items.AddRange(
             RemoteDesktopResolution.Common
                 .Select(resolution => new ResolutionOption(resolution.ToString(), resolution))
-                .Append(new ResolutionOption("自定义尺寸…", null))
+                .Append(new ResolutionOption(UiText.CustomSize, null))
                 .Cast<object>()
                 .ToArray());
 
@@ -408,12 +408,12 @@ internal sealed class ClassicPreviewForm : Form
         _customWidthLabel.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular);
         _customWidthLabel.ForeColor = MutedTextColor;
         _customWidthLabel.Location = new Point(16, 263);
-        _customWidthLabel.Text = "宽";
+        _customWidthLabel.Text = UiText.WidthShort;
         _customHeightLabel.AutoSize = true;
         _customHeightLabel.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular);
         _customHeightLabel.ForeColor = MutedTextColor;
         _customHeightLabel.Location = new Point(110, 263);
-        _customHeightLabel.Text = "高";
+        _customHeightLabel.Text = UiText.HeightShort;
         ConfigureResolutionInput(_customWidthSelector, new Point(36, 260));
         ConfigureResolutionInput(_customHeightSelector, new Point(130, 260));
 
@@ -423,7 +423,7 @@ internal sealed class ClassicPreviewForm : Form
             Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular),
             ForeColor = MutedTextColor,
             Location = new Point(16, 293),
-            Text = "预览缩放",
+            Text = UiText.PreviewScale,
         };
         _scalingModeSelector.DropDownStyle = ComboBoxStyle.DropDownList;
         _scalingModeSelector.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
@@ -431,14 +431,14 @@ internal sealed class ClassicPreviewForm : Form
         _scalingModeSelector.Size = new Size(184, 28);
         _scalingModeSelector.Items.AddRange(
         [
-            new ScalingModeOption("1:1 原像素", PreviewScalingMode.OneToOne),
-            new ScalingModeOption("自适应", PreviewScalingMode.Adaptive),
+            new ScalingModeOption(UiText.ActualSize, PreviewScalingMode.OneToOne),
+            new ScalingModeOption(UiText.FitWindow, PreviewScalingMode.Adaptive),
         ]);
 
         _preserveAspectRatioToggle.AutoSize = false;
         _preserveAspectRatioToggle.Location = new Point(13, 344);
         _preserveAspectRatioToggle.Size = new Size(188, 25);
-        _preserveAspectRatioToggle.Text = "保持宽高比";
+        _preserveAspectRatioToggle.Text = UiText.KeepAspect;
         _preserveAspectRatioToggle.FlatStyle = FlatStyle.Flat;
         _preserveAspectRatioToggle.BackColor = SurfaceColor;
         _preserveAspectRatioToggle.ForeColor = TextColor;
@@ -450,7 +450,7 @@ internal sealed class ClassicPreviewForm : Form
         _displaySettingsHelp.ForeColor = MutedTextColor;
         _displaySettingsHelp.Location = new Point(16, 371);
         _displaySettingsHelp.Size = new Size(184, 44);
-        _displaySettingsHelp.Text = "分辨率在连接时生效；自适应可按比例留边或铺满。";
+        _displaySettingsHelp.Text = UiText.ScalingHint;
 
         _resolutionSelector.ConfirmedItemChanged += ChangeDisplaySettings;
         _customWidthSelector.ValueChanged += ChangeDisplaySettings;
@@ -458,10 +458,10 @@ internal sealed class ClassicPreviewForm : Form
         _scalingModeSelector.ConfirmedItemChanged += ChangeDisplaySettings;
         _preserveAspectRatioToggle.CheckedChanged += ChangeDisplaySettings;
 
-        AddSessionValue(sidebar, "父会话", _parentSessionValue, 54);
-        AddSessionValue(sidebar, "子会话功能", _capabilityValue, 94);
-        AddSessionValue(sidebar, "子会话", _childSessionValue, 134);
-        AddSessionValue(sidebar, "预览", _previewStateValue, 174);
+        AddSessionValue(sidebar, UiText.ParentSession, _parentSessionValue, 54);
+        AddSessionValue(sidebar, UiText.ChildSessions, _capabilityValue, 94);
+        AddSessionValue(sidebar, UiText.ChildSession, _childSessionValue, 134);
+        AddSessionValue(sidebar, UiText.Preview, _previewStateValue, 174);
         sidebar.Controls.Add(heading);
         sidebar.Controls.Add(resolutionTitle);
         sidebar.Controls.Add(_resolutionSelector);
@@ -520,19 +520,17 @@ internal sealed class ClassicPreviewForm : Form
                 _preserveAspectRatioToggle.Checked);
             _previewPanel.SetSettings(settings);
             if (!_previewPreferences.SaveDisplay(settings, resolutionOption.Resolution is null))
-                AppendLog("画面设置已应用，但保存失败。");
+                AppendLog(UiText.DisplayNotSaved);
             SynchronizeDisplaySettingsControls(
                 settings,
                 keepCustomResolution: resolutionOption.Resolution is null);
             AppendLog(
-                $"预览设置：远端 {settings.Resolution}，" +
-                $"{(settings.ScalingMode == PreviewScalingMode.OneToOne ? "1:1 原像素" : "自适应")}，" +
-                $"{(settings.PreserveAspectRatio ? "保持比例" : "铺满区域")}。");
+                string.Format(UiText.DisplayDetails, settings.Resolution, (settings.ScalingMode == PreviewScalingMode.OneToOne ? UiText.ActualSize : UiText.FitWindow), (settings.PreserveAspectRatio ? UiText.FitAspect : UiText.Stretch)));
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
             SynchronizeDisplaySettingsControls(_previewPanel.Settings, _previewPreferences.CustomResolution);
-            ShowOperationError("无法更改预览显示设置", exception);
+            ShowOperationError(UiText.DisplayError, exception);
         }
 
         UpdateDisplaySettingsAvailability(_previewPanel.PreviewControl.GetConnectionState());
@@ -597,14 +595,14 @@ internal sealed class ClassicPreviewForm : Form
         bool oneToOne =
             _scalingModeSelector.ConfirmedItem is ScalingModeOption { Mode: PreviewScalingMode.OneToOne };
         _displaySettingsHelp.Text = previewState == RdpPreviewConnectionState.Connecting
-            ? "连接建立期间不能修改显示设置。"
+            ? UiText.DisplayBusy
             : oneToOne
                 ? disconnected
-                    ? "1:1 按远端像素显示；画面超出预览区时可滚动查看。"
-                    : "1:1 按远端像素显示；分辨率需断开后更改。"
+                    ? UiText.ActualSizeScroll
+                    : UiText.ActualSizeHint
                 : disconnected
-                    ? "分辨率在连接时生效；自适应可保持比例留边，或铺满并拉伸。"
-                    : "分辨率需断开后更改；自适应缩放可即时切换。";
+                    ? UiText.FitHint
+                    : UiText.ConnectedFitHint;
     }
 
     /// <summary>
@@ -634,7 +632,7 @@ internal sealed class ClassicPreviewForm : Form
         valueLabel.ForeColor = TextColor;
         valueLabel.Location = new Point(16, top + 17);
         valueLabel.Size = new Size(184, 20);
-        valueLabel.Text = "读取中";
+        valueLabel.Text = UiText.Reading;
 
         container.Controls.Add(titleLabel);
         container.Controls.Add(valueLabel);
@@ -659,7 +657,7 @@ internal sealed class ClassicPreviewForm : Form
             Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Bold),
             ForeColor = MutedTextColor,
             Location = new Point(12, 7),
-            Text = "活动记录",
+            Text = UiText.History,
         };
 
         _eventLog.Dock = DockStyle.Fill;
@@ -697,13 +695,13 @@ internal sealed class ClassicPreviewForm : Form
     {
         button.Text = text;
         button.AutoSize = false;
-        button.Size = new Size(text == "注销子会话" ? 132 : 116, 36);
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.BorderColor = BorderColor;
         button.BackColor = backgroundColor;
         button.ForeColor = foregroundColor;
         button.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
+        button.Size = new Size(Math.Max(116, TextRenderer.MeasureText(text, button.Font).Width + 18), 36);
         button.Margin = new Padding(0, 0, 8, 0);
         button.Cursor = Cursors.Hand;
         button.Click += onClick;
@@ -827,18 +825,19 @@ internal sealed class ClassicPreviewForm : Form
             return;
         }
 
-        string message = _eventLog.Items[eventArgs.Index]?.ToString() ?? string.Empty;
-        Color textColor = message.Contains("失败", StringComparison.Ordinal)
-            ? ErrorColor
-            : message.Contains("核验", StringComparison.Ordinal)
-                ? WarningColor
-                : TextColor;
+        if (_eventLog.Items[eventArgs.Index] is not LogItem item) return;
+        Color textColor = item.Level switch
+        {
+            LogLevel.Error => ErrorColor,
+            LogLevel.Warning => WarningColor,
+            _ => TextColor
+        };
 
         using SolidBrush backgroundBrush = new(SurfaceColor);
         eventArgs.Graphics.FillRectangle(backgroundBrush, eventArgs.Bounds);
         TextRenderer.DrawText(
             eventArgs.Graphics,
-            message,
+            item.Message,
             _eventLog.Font,
             eventArgs.Bounds,
             textColor,
@@ -868,16 +867,16 @@ internal sealed class ClassicPreviewForm : Form
             using WindowsChildSessionCredentials? savedCredentials = _credentialStore.Read();
             if (savedCredentials is not null)
             {
-                AppendLog("准备使用本机保存的凭据连接子会话。");
+                AppendLog(UiText.SavedSignIn);
                 _previewPanel.PreviewControl.ConnectPreview(savedCredentials);
             }
             else
             {
-                var choice = _credentialGuide.Choose(() => CredentialReminderDialog.Ask(this), AppendLog);
+                var choice = _credentialGuide.Choose(() => CredentialReminderDialog.Ask(this), message => AppendLog(message, LogLevel.Warning));
                 if (choice == CredentialChoice.Cancel) return;
                 if (choice == CredentialChoice.Direct)
                 {
-                    AppendLog("准备使用当前 Windows 登录身份连接子会话。");
+                    AppendLog(UiText.WindowsSignIn);
                     _previewPanel.PreviewControl.ConnectPreview();
                 }
                 else
@@ -888,8 +887,8 @@ internal sealed class ClassicPreviewForm : Form
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
-            AppendLog($"连接失败：{exception.Message}");
-            ShowOperationError("无法连接子会话预览", exception);
+            AppendLog(string.Format(UiText.ConnectionFailed, exception.Message), LogLevel.Error);
+            ShowOperationError(UiText.ChildConnectError, exception);
         }
 
         RefreshSessionStatus();
@@ -907,13 +906,13 @@ internal sealed class ClassicPreviewForm : Form
             using CredentialInputDialog dialog = new(_credentialStore);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                AppendLog("已更新本机 Windows 凭据管理器中的子会话登录项。");
+                AppendLog(UiText.CredentialsUpdated);
             }
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
-            AppendLog($"凭据操作失败：{exception.Message}");
-            ShowOperationError("无法管理本机登录凭据", exception);
+            AppendLog(string.Format(UiText.CredentialsError, exception.Message), LogLevel.Error);
+            ShowOperationError(UiText.ManageCredentialsError, exception);
         }
     }
 
@@ -929,17 +928,17 @@ internal sealed class ClassicPreviewForm : Form
 
         try
         {
-            if (canceledAudioReconnect) AppendLog("已取消音频设置的自动重连。");
+            if (canceledAudioReconnect) AppendLog(UiText.AudioCanceled);
             if (!disconnectIssued && _previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
             {
-                AppendLog("正在请求断开 RDP 连接，保留子会话。");
+                AppendLog(UiText.RequestDisconnect);
                 _previewPanel.PreviewControl.DisconnectPreview();
             }
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
-            AppendLog($"断开预览失败：{exception.Message}");
-            ShowOperationError("无法断开子会话预览", exception);
+            AppendLog(string.Format(UiText.DisconnectFailed, exception.Message), LogLevel.Error);
+            ShowOperationError(UiText.DisconnectError, exception);
         }
 
         RefreshSessionStatus();
@@ -952,7 +951,7 @@ internal sealed class ClassicPreviewForm : Form
     /// <param name="eventArgs">按钮事件参数。</param>
     private void LogoffChildSession(object? sender, EventArgs eventArgs)
     {
-        if (!PaperDialog.Confirm(this, "注销子会话？", "子会话中的程序将全部结束，未保存的工作会丢失。", "注销子会话"))
+        if (!PaperDialog.Confirm(this, UiText.SignOutPrompt, UiText.SignOutDetail, UiText.SignOutChild))
         {
             return;
         }
@@ -962,12 +961,12 @@ internal sealed class ClassicPreviewForm : Form
         try
         {
             _sessionTerminator.LogoffCurrentChildSession();
-            AppendLog("Windows 已接受子会话注销请求。");
+            AppendLog(UiText.SignOutRequested);
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
-            AppendLog($"注销失败：{exception.Message}");
-            ShowOperationError("无法注销子会话", exception);
+            AppendLog(string.Format(UiText.SignOutFailed, exception.Message), LogLevel.Error);
+            ShowOperationError(UiText.SignOutError, exception);
         }
 
         RefreshSessionStatus();
@@ -1001,7 +1000,7 @@ internal sealed class ClassicPreviewForm : Form
                     if (_audioReconnect.Poll(_previewPanel.PreviewControl, child, _credentialStore) is { } progress)
                         AppendLog(progress);
                 }
-                catch (Exception ex) when (IsDisplayableOperationFailure(ex)) { AppendLog($"音频重连失败：{ex.Message}"); }
+                catch (Exception ex) when (IsDisplayableOperationFailure(ex)) { AppendLog(string.Format(UiText.AudioReconnectError, ex.Message), LogLevel.Error); }
                 previewState = _previewPanel.PreviewControl.GetConnectionState();
             }
 
@@ -1021,7 +1020,7 @@ internal sealed class ClassicPreviewForm : Form
                 {
                     SessionSnapshot verifiedChild =
                         _previewPanel.PreviewControl.VerifyConnectedChildSession();
-                    string verifiedState = $"已核验目标子会话 {verifiedChild.Id}";
+                    string verifiedState = string.Format(UiText.TargetVerified, verifiedChild.Id);
 
                     if (!string.Equals(_lastVerifiedChild, verifiedState, StringComparison.Ordinal))
                     {
@@ -1063,7 +1062,7 @@ internal sealed class ClassicPreviewForm : Form
             if (verificationMessage is not null)
             {
                 AppendTransientStatus(_previewPanel.IsPresentingChildSignIn
-                    ? (_childNeedsUnlock ? "请在预览内解锁子会话。" : "已确认子会话编号，等待 Windows 登录。登录提示可在预览内操作。")
+                    ? (_childNeedsUnlock ? UiText.UnlockChild : UiText.AwaitingSignIn)
                     : verificationMessage);
             }
             UpdateSessionSummary(
@@ -1079,21 +1078,19 @@ internal sealed class ClassicPreviewForm : Form
             if (!string.Equals(_lastObservedState, observedState, StringComparison.Ordinal))
             {
                 AppendLog(
-                    $"父会话 {parent.Id} {parent.ConnectionState}；" +
-                    $"子会话功能 {(childSessionsEnabled ? "已启用" : "未启用")}；" +
-                    $"子会话 {_childSessionValue.Text}；预览 {GetPreviewStatusText(previewState, verifiedChildSession)}");
+                    string.Format(UiText.SessionDetails, parent.Id, parent.ConnectionState, (childSessionsEnabled ? UiText.Enabled : UiText.Disabled), _childSessionValue.Text, GetPreviewStatusText(previewState, verifiedChildSession)));
                 _lastObservedState = observedState;
             }
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
         {
-            _statusLabel.Text = "状态读取失败";
+            _statusLabel.Text = UiText.StatusFailed;
             _statusLabel.ForeColor = ErrorColor;
-            _parentSessionValue.Text = "读取失败";
-            _capabilityValue.Text = "读取失败";
-            _childSessionValue.Text = "状态未知";
-            _previewStateValue.Text = "不可用";
-            _previewPanel.SetPreviewUnavailable($"无法读取 Windows 会话状态\r\n{exception.Message}");
+            _parentSessionValue.Text = UiText.ReadFailed;
+            _capabilityValue.Text = UiText.ReadFailed;
+            _childSessionValue.Text = UiText.StateUnknown;
+            _previewStateValue.Text = UiText.Unavailable;
+            _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, exception.Message));
             _connectButton.Enabled = false;
             _muteChildAudioToggle.Enabled = false;
             _disconnectButton.Enabled = false;
@@ -1104,10 +1101,10 @@ internal sealed class ClassicPreviewForm : Form
             _scalingModeSelector.Enabled = false;
             _preserveAspectRatioToggle.Enabled = false;
 
-            string errorState = $"状态读取失败：{exception.Message}";
+            string errorState = string.Format(UiText.StatusError, exception.Message);
             if (!string.Equals(_lastObservedState, errorState, StringComparison.Ordinal))
             {
-                AppendLog(errorState);
+                AppendLog(errorState, LogLevel.Error);
                 _lastObservedState = errorState;
             }
         }
@@ -1133,12 +1130,12 @@ internal sealed class ClassicPreviewForm : Form
         bool verifiedChildSession)
     {
         _parentSessionValue.Text = $"{parent.Id} / {parent.ConnectionState}";
-        _capabilityValue.Text = childSessionsEnabled ? "已启用" : "未启用";
+        _capabilityValue.Text = childSessionsEnabled ? UiText.Enabled : UiText.Disabled;
         _capabilityValue.ForeColor = childSessionsEnabled ? AccentColor : WarningColor;
         _childSessionValue.Text = child switch
         {
-            null => "未建立",
-            { StateQueryError: int error } => $"编号 {child.Id.Value}，状态待确认 ({error})",
+            null => UiText.NoSession,
+            { StateQueryError: int error } => string.Format(UiText.UnverifiedId, child.Id.Value, error),
             _ => $"{child.Id} / {child.ConnectionState}",
         };
 
@@ -1152,12 +1149,12 @@ internal sealed class ClassicPreviewForm : Form
 
         _statusLabel.Text = previewState switch
         {
-            RdpPreviewConnectionState.Connected when verifiedChildSession => "已连接",
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock => "等待子会话解锁",
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn => "等待子会话登录",
-            RdpPreviewConnectionState.Connected => "正在核验",
-            RdpPreviewConnectionState.Connecting => "正在连接",
-            _ => "未连接",
+            RdpPreviewConnectionState.Connected when verifiedChildSession => UiText.Connected,
+            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock => UiText.WaitingUnlock,
+            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn => UiText.WaitingSignIn,
+            RdpPreviewConnectionState.Connected => UiText.VerifyingSession,
+            RdpPreviewConnectionState.Connecting => UiText.Connecting,
+            _ => UiText.NotConnected,
         };
         _statusLabel.ForeColor = previewState switch
         {
@@ -1179,12 +1176,12 @@ internal sealed class ClassicPreviewForm : Form
     {
         return previewState switch
         {
-            RdpPreviewConnectionState.Connected when verifiedChildSession => "已连接",
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock => "等待子会话解锁",
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn => "等待子会话登录",
-            RdpPreviewConnectionState.Connected => "待核验",
-            RdpPreviewConnectionState.Connecting => "连接中",
-            _ => "未连接",
+            RdpPreviewConnectionState.Connected when verifiedChildSession => UiText.Connected,
+            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock => UiText.WaitingUnlock,
+            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn => UiText.WaitingSignIn,
+            RdpPreviewConnectionState.Connected => UiText.Unverified,
+            RdpPreviewConnectionState.Connecting => UiText.ConnectingState,
+            _ => UiText.NotConnected,
         };
     }
 
@@ -1194,10 +1191,10 @@ internal sealed class ClassicPreviewForm : Form
     /// <param name="message">当前暂不能核验的具体原因。</param>
     private void AppendTransientStatus(string message)
     {
-        string status = $"等待子会话核验：{message}";
+        string status = string.Format(UiText.WaitingVerification, message);
         if (!string.Equals(_lastTransientStatus, status, StringComparison.Ordinal))
         {
-            AppendLog(status);
+            AppendLog(status, LogLevel.Warning);
             _lastTransientStatus = status;
         }
     }
@@ -1205,17 +1202,24 @@ internal sealed class ClassicPreviewForm : Form
     /// <summary>在经典窗口中使用与主界面相同的登录提示和原因码。</summary>
     private void OnRdpNotice(RdpPreviewNotice notice)
     {
-        if (!Disposing && !IsDisposed) AppendLog(RdpActivityLog.Describe(notice).Message);
+        if (Disposing || IsDisposed) return;
+        var entry = RdpActivityLog.Describe(notice);
+        AppendLog(entry.Message, entry.Level);
+    }
+
+    private sealed record LogItem(string Message, LogLevel Level)
+    {
+        public override string ToString() => Message;
     }
 
     /// <summary>
     /// 将一条带本地时间戳的诊断记录追加到窗口日志。
     /// </summary>
     /// <param name="message">不包含密码或令牌的诊断信息。</param>
-    internal void AppendLog(string message)
+    internal void AppendLog(string message, LogLevel level = LogLevel.Info)
     {
         if (_eventLog.Items.Count == ActivityLogStore.VisibleEntries) _eventLog.Items.RemoveAt(0);
-        _eventLog.Items.Add($"[{DateTimeOffset.Now:HH:mm:ss}] {message}");
+        _eventLog.Items.Add(new LogItem($"[{DateTimeOffset.Now:HH:mm:ss}] {message}", level));
         _eventLog.TopIndex = Math.Max(0, _eventLog.Items.Count - 1);
     }
 

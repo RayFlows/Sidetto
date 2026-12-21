@@ -85,12 +85,16 @@ if ($LASTEXITCODE -ne 0) { throw '会话代理发布失败。' }
 Copy-Item -LiteralPath (Join-Path $agentPublish 'Sidetto.SessionAgent.exe') -Destination $publish
 # 更新器需要在主程序退出后独立存活，不可借用即将被覆盖的安装目录中的运行库。
 & dotnet publish (Join-Path $root 'src/Sidetto.Updater/Sidetto.Updater.csproj') @publishArgs `
-    '-p:PublishTrimmed=true' -o $workerPublish
+    "-p:SidettoUpdateRepository=$UpdateRepository" "-p:SidettoCnbRepository=$CnbRepository" "-p:SidettoUpdatePublicKey=$publicKey" -o $workerPublish
 if ($LASTEXITCODE -ne 0) { throw '独立更新器发布失败。' }
 Copy-Item -LiteralPath (Join-Path $workerPublish 'Sidetto.Updater.exe') -Destination $publish
 & (Join-Path $PSScriptRoot 'Test-PublishLayout.ps1') -Directory $publish
 
-& $compiler '/Q' "/DAppVersion=$Version" "/DFileVersion=$numericVersion" "/DPublishDir=$publish" `
+$repairOptions = @()
+if ($publicKey -and $UpdateRepository -eq 'RayFlows/Sidetto' -and $CnbRepository -eq 'fouramstage/Sidetto') {
+    $repairOptions += '/DEnableRepair'
+}
+& $compiler '/Q' @repairOptions "/DAppVersion=$Version" "/DFileVersion=$numericVersion" "/DPublishDir=$publish" `
     "/DOutputDirPath=$stage" "/DChineseMessages=$language" (Join-Path $PSScriptRoot 'Sidetto.iss')
 if ($LASTEXITCODE -ne 0) { throw '生成安装包失败。' }
 # 过渡版按附件前缀选择重启入口，须与主程序文件名一致。

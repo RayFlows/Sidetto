@@ -59,6 +59,13 @@ try {
     $null = [IO.Directory]::CreateDirectory("$repository/packaging/feed")
     $null = [IO.Directory]::CreateDirectory("$repository/docs/releases")
     Copy-Item -LiteralPath "$PSScriptRoot/New-ProjectFeed.ps1" -Destination $generator
+    Copy-Item -LiteralPath "$PSScriptRoot/Test-ReleaseNotes.ps1" -Destination "$repository/packaging/feed"
+    & "$PSScriptRoot/Test-ReleaseNotes.ps1" -Version '0.3.1' -Notes '旧版说明' -WarningAction Stop
+    & "$PSScriptRoot/Test-ReleaseNotes.ps1" -Version '0.3.2' -Notes "更新`r`n## English`r`nUpdate" -WarningAction Stop
+    foreach ($incomplete in '更新', "更新`n## English`n", "更新`n## English`nNew`n## English`nNew") {
+        & "$PSScriptRoot/Test-ReleaseNotes.ps1" -Version '0.3.2-beta.1' -Notes $incomplete -WarningAction SilentlyContinue -WarningVariable missing
+        if (!$missing) { throw '未提醒维护者检查双语发行说明。' }
+    }
     # 用一次性证书检查旧配置回退和两个名称同时存在时的优先级。
     $oldSigner = $env:SIDESTAGE_UPDATE_SIGNER
     $newSigner = $env:SIDETTO_UPDATE_SIGNER
@@ -85,6 +92,13 @@ try {
         $notice.items[0].maxVersion -cne '0.3.0' -or $notice.expires - $notice.issued -ne 7 * 86400) {
         throw '公告正文、版本范围或有效期与传入的值不同。'
     }
+    $null = & $generator -OutputDirectory "$repository/bilingual" -Thumbprint $temporaryCert.Thumbprint `
+        -Kind notices -Title '维护' -Body '正文' -EnglishTitle 'Maintenance' -EnglishBody 'Details'
+    $translated = Read-VerifiedDocument "$repository/bilingual/notices.json"
+    if ($translated.items[0].body -cne "正文`n`nEnglish`n`nMaintenance`nDetails" -or
+        $translated.items[0].title -cne '维护') { throw '双语公告内容不完整。' }
+    Assert-FeedRejected @{ Kind='notices'; Title='测试'; Body='正文'; EnglishTitle='Test' } '双语公告'
+    Assert-FeedRejected @{ Kind='notices'; Title='测试'; Body='正文'; EnglishTitle='Test'; EnglishBody="Test`u{202e}" } '纯文本正文'
     Assert-FeedRejected @{ Kind='notices'; Title='测试'; Body='正文'; MinVersion='0.3.0'; MaxVersion='0.3.0-beta.5' } '起止版本'
     Assert-FeedRejected @{ Kind='notices'; Title='测试'; Body='正文'; MaxVersion='0.03.0' } '版本号无效'
     Assert-FeedRejected @{ Kind='notices'; Title='测试'; Body="正文`u{202e}" } '纯文本正文'

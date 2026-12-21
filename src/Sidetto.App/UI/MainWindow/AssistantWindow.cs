@@ -6,7 +6,7 @@ namespace Sidetto.App;
 
 internal sealed class AssistantWindow : Form
 {
-    internal const string Caption = Program.DisplayName + " 助手";
+    internal static string Caption => Program.DisplayName + UiText.AssistantSuffix;
     private readonly NotifyIcon _tray = new();
     private Icon? _attention;
     private readonly ToolTip _hints = new();
@@ -18,7 +18,7 @@ internal sealed class AssistantWindow : Form
     private readonly SettingsCaption _connection, _uu, _toDesk, _notice, _activity;
     private readonly SettingsList _restoreUu, _restoreToDesk;
     private readonly SettingsList _pauseList = new();
-    private readonly PaperComboBox _pause = new("处理方式");
+    private readonly PaperComboBox _pause = new(UiText.RecoveryAction);
     private readonly SettingsCaption _pauseTitle;
     private readonly Action<AssistantAction> _send;
     private readonly int _session;
@@ -71,7 +71,7 @@ internal sealed class AssistantWindow : Form
         var paper = new Panel { Dock = DockStyle.Fill, BackColor = SettingsPlacement.WingPaper };
         DrawerMetrics.Bind(paper, () => paper.Padding = DrawerMetrics.Space(paper, 18, 16, 18, 16));
         Controls.Add(paper);
-        _minimize = _caption.CreateButton("最小化到系统托盘", "\uE921", (_, _) => MinimizeToTray());
+        _minimize = _caption.CreateButton(UiText.MinimizeTray, "\uE921", (_, _) => MinimizeToTray());
         _hints.SetToolTip(_minimize, _minimize.AccessibleName);
         Controls.Add(_minimize);
         var page = new PaperScrollPage();
@@ -82,18 +82,18 @@ internal sealed class AssistantWindow : Form
         content.SuspendLayout();
         _connection = SettingsCaption.Footnote("", _note);
         content.Controls.Add(_connection);
-        (_uu, _restoreUu) = AddRemote(content, "UU 远程", RemoteAppIcon.Uu(), AssistantAction.RestoreUu);
+        (_uu, _restoreUu) = AddRemote(content, UiText.UuName, RemoteAppIcon.Uu(), AssistantAction.RestoreUu);
         (_toDesk, _restoreToDesk) = AddRemote(content, "ToDesk", RemoteAppIcon.ToDesk(), AssistantAction.RestoreToDesk);
         _notice = SettingsCaption.Footnote("", _note);
         DrawerMetrics.Margin(_notice, 12, 12, 12, 8);
         content.Controls.Add(_notice);
-        _pauseTitle = Section("自动恢复");
+        _pauseTitle = Section(UiText.AutoRecovery);
         content.Controls.Add(_pauseTitle);
         _pause.Font = _body;
         AssistantPause.Fill(_pause, Send);
         _pauseList.AddRow(_pause);
         content.Controls.Add(_pauseList);
-        content.Controls.Add(Section("活动日志"));
+        content.Controls.Add(Section(UiText.ActivityLog));
         _activity = SettingsCaption.Footnote("", _note);
         content.Controls.Add(_activity);
         // 状态变化时会隐藏整行，固定行号可以让托盘还原后的小标题仍在对应控件上方。
@@ -130,7 +130,7 @@ internal sealed class AssistantWindow : Form
         var status = SettingsCaption.Footnote("", _note);
         content.Controls.Add(status);
         var list = new SettingsList(topGap: 6);
-        list.AddRow(new SettingsActionRow("恢复主桌面…", _body, (_, _) => ConfirmRecovery(name, action)));
+        list.AddRow(new SettingsActionRow(UiText.RestoreDesktop, _body, (_, _) => ConfirmRecovery(name, action)));
         content.Controls.Add(list);
         return (status, list);
     }
@@ -147,12 +147,11 @@ internal sealed class AssistantWindow : Form
     {
         if (_confirmation.HasValue || !CanRestore(action)) return;
         string effect = action == AssistantAction.RestoreUu
-            ? $"UU 远程会短暂断开，您可能需要重新连接。\r\n{Program.DisplayName} 会断开并尝试连回原来的子会话。"
-            : $"{Program.DisplayName} 会先断开子会话，等 ToDesk 自行切回主桌面后，再尝试连回原来的子会话。";
-        using var dialog = new PaperDialog(Caption, $"将 {name} 切回主桌面？",
-            $"恢复后，其他设备可以看到并操作您的主桌面。\r\n\r\n{effect}\r\n\r\n" +
-            "子会话中的程序会保留，脚本可能暂停。", width: 312);
-        dialog.AddConfirmation("立即恢复");
+            ? string.Format(UiText.UuEffect, Program.DisplayName)
+            : string.Format(UiText.ToDeskEffect, Program.DisplayName);
+        using var dialog = new PaperDialog(Caption, string.Format(UiText.SwitchTitle, name),
+            string.Format(UiText.SwitchDetail, effect), width: 312);
+        dialog.AddConfirmation(UiText.RestoreNow);
         _confirmation = (action, dialog);
         try
         {
@@ -230,12 +229,12 @@ internal sealed class AssistantWindow : Form
         bool open = _state?.OpenRequest != state.OpenRequest;
         _state = state;
         if (_confirmation is { } pending && (open || !CanRestore(pending.Action))) CancelConfirmation();
-        _connection.Text = $"子会话 {_session}  ·  {state.Connection}";
+        _connection.Text = string.Format(UiText.ChildStatus, _session, state.Connection);
         _uu.Text = state.Uu;
         _toDesk.Text = state.ToDesk;
         _restoreUu.Visible = CanRestore(AssistantAction.RestoreUu);
         _restoreToDesk.Visible = CanRestore(AssistantAction.RestoreToDesk);
-        _notice.Text = !state.Authorized ? "如需恢复主桌面，请在主桌面以管理员身份运行 Sidetto，并在「子会话助手」中允许恢复。"
+        _notice.Text = !state.Authorized ? UiText.AssistantPermission
             : state.Pause;
         _notice.Visible = _notice.Text.Length != 0;
         _pauseTitle.Visible = state.Authorized && state.Automatic;
@@ -244,7 +243,7 @@ internal sealed class AssistantWindow : Form
         _activity.Text = state.Activity;
         bool attention = state.CanRestoreUu || state.CanRestoreToDesk;
         _tray.Icon = attention ? _attention ??= WithWarning(Icon!) : Icon;
-        _tray.Text = attention ? $"{Caption} · 远控位于子会话" : Caption;
+        _tray.Text = attention ? string.Format(UiText.RemoteInChild, Caption) : Caption;
         if (open)
         {
             ShowAtEdge();

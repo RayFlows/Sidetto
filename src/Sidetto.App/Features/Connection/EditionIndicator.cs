@@ -7,7 +7,7 @@ namespace Sidetto.App;
 
 internal sealed class EditionIndicator : Label
 {
-    private const string HomeNote = $"家庭版不能接收来自其他电脑的远程桌面连接。{Program.DisplayName} 连接的是本机子会话，仍可尝试，能否登录以实际连接为准。";
+    private static string HomeNote => string.Format(UiText.HomeSupport, Program.DisplayName);
     private readonly Font _textFont, _symbolFont;
     private readonly PaperHintBubble _bubble;
     private readonly System.Windows.Forms.Timer _leaveTimer = new() { Interval = 280 };
@@ -62,9 +62,9 @@ internal sealed class EditionIndicator : Label
         Font = TabStop ? _symbolFont : _textFont;
         (Text, ForeColor, AccessibleName) = mark switch
         {
-            EditionMark.ListedHost => ("✓", Color.FromArgb(100, 140, 108), "远程桌面主机版本"),
-            EditionMark.Home => ("\uE7BA", Color.FromArgb(156, 109, 26), "家庭版兼容性提示"),
-            _ => ("○", Color.FromArgb(168, 144, 108), "系统兼容性待确认"),
+            EditionMark.ListedHost => ("✓", Color.FromArgb(100, 140, 108), UiText.HostEdition),
+            EditionMark.Home => ("\uE7BA", Color.FromArgb(156, 109, 26), UiText.HomeCompatibility),
+            _ => ("○", Color.FromArgb(168, 144, 108), UiText.UnknownCompatibility),
         };
         AccessibleDescription = TabStop ? HomeNote : null;
         AccessibleRole = TabStop ? AccessibleRole.PushButton : AccessibleRole.Graphic;

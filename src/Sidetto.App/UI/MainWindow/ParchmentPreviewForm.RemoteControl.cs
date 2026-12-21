@@ -11,16 +11,13 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
 {
-    private const string UuMainNote =
-        $"连接子会话时，{Program.DisplayName} 会检查 UU 远程当前连接的是主桌面还是子会话。" +
-        $"UU 重启或更新后重新连入子会话时，{Program.DisplayName} 会提醒您恢复主桌面控制。" +
-        $"恢复过程中会暂时重新连接当前子会话。\n如果您使用 UU 且不清楚这个功能，请保持开启。";
+    private static string UuMainNote =>
+        string.Format(UiText.UuMainHelp, Program.DisplayName, Program.DisplayName);
     private static string UuMainBrief =>
-        $"连接子会话时，{Program.DisplayName} 会防止 UU 远程直接连到子会话中。";
-    private const string UuAutoBrief = "开启后，上述操作将自动帮您执行。";
+        string.Format(UiText.UuMainBrief, Program.DisplayName);
+    private static string UuAutoBrief => UiText.UuAutoBrief;
     private static string UuAutoNote =>
-        $"开启后，{Program.DisplayName} 会在运行期间发现 UU 重新连入子会话时，自动执行恢复主桌面的操作。" +
-        "恢复时会暂时断开并重新连接当前子会话，子会话中的程序会继续保留。";
+        string.Format(UiText.UuAutoHelp, Program.DisplayName);
     private readonly RemoteControlCoordinator _remoteControl;
     private RemoteControlPreferences _remotePreferences;
     private SettingsSwitch? _keepUuMain, _autoRestoreUu;
@@ -44,23 +41,23 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>分别说明连接时的检查和运行中的询问。主开关关闭时也能看到自动恢复的用途。</summary>
     private void AddRemoteControlSettings(TableLayoutPanel options)
     {
-        _uuPrivilegeWarning = AddRemoteHeading(options, "UU 远程", RemoteAppIcon.Uu(),
-            "UU 远程权限提示", null, _remoteApps.Uu);
+        _uuPrivilegeWarning = AddRemoteHeading(options, UiText.UuName, RemoteAppIcon.Uu(),
+            UiText.UuPermission, null, _remoteApps.Uu);
         SettingsList main = new();
-        _keepUuMain = new SettingsSwitch("保持 UU 远程连接主桌面", _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, "保持 UU 远程连接主桌面",
+        _keepUuMain = new SettingsSwitch(UiText.KeepUu, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.KeepUu,
                 UuMainNote));
-        _restoreUu = new SettingsActionRow("恢复主桌面串流…", _bodyFont, RestoreUuManually) { Visible = false };
+        _restoreUu = new SettingsActionRow(UiText.RestoreStream, _bodyFont, RestoreUuManually) { Visible = false };
         main.AddRow(_keepUuMain);
         main.AddRow(_restoreUu);
-        _enableUuReminder = new SettingsActionRow("恢复 UU 远程提醒", _bodyFont, (_, _) => HideUuReminder(false));
+        _enableUuReminder = new SettingsActionRow(UiText.RestoreReminder, _bodyFont, (_, _) => HideUuReminder(false));
         main.AddRow(_enableUuReminder);
         options.Controls.Add(main);
         AddRemoteNote(options, UuMainBrief, _remoteApps.Uu);
 
         SettingsList automatic = new(topGap: 12);
-        _autoRestoreUu = new SettingsSwitch("运行期间自动恢复", _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, "运行期间自动恢复",
+        _autoRestoreUu = new SettingsSwitch(UiText.AutoRestore, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.AutoRestore,
                 UuAutoNote));
         automatic.AddRow(_autoRestoreUu);
         options.Controls.Add(automatic);
@@ -77,7 +74,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         _autoRestoreUu.CheckedChanged -= ChangeRemoteControl;
         _keepUuMain.Checked = UuEnabled;
         _autoRestoreUu.Checked = _keepUuMain.Checked && _remotePreferences.Automatic;
-        string reason = _remoteApps.Uu ? AdministratorPrivilegeHint : "未安装 UU 远程，无法启用";
+        string reason = _remoteApps.Uu ? AdministratorPrivilegeHint : UiText.UuMissing;
         _keepUuMain.AccessibleDescription = UuAvailable ? UuMainNote : reason;
         _autoRestoreUu.AccessibleDescription = UuAvailable ? UuAutoNote : reason;
         _uuPrivilegeWarning.Visible = _remoteApps.Uu && _administrator != true;
@@ -101,11 +98,11 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         try { _remotePreferences.Write(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            AppendLog("UU 远程设置在本次运行中已生效，但未能保存。", LogLevel.Warning);
+            AppendLog(UiText.SaveUuError, LogLevel.Warning);
         }
-        AppendLog(!enabled ? "已关闭 UU 主桌面串流恢复。" : _remotePreferences.Automatic
-            ? "已启用 UU 主桌面串流恢复，运行期间允许自动重连。"
-            : "已启用 UU 主桌面串流恢复，运行期间将先询问。");
+        AppendLog(!enabled ? UiText.UuOff : _remotePreferences.Automatic
+            ? UiText.UuAutoOn
+            : UiText.UuAsk);
     }
 
     /// <summary>只在对应的连接上保留手动恢复入口。交接中锁住设置，断开操作仍可取消等待。</summary>
@@ -192,7 +189,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            AppendLog($"无法确认主桌面，已跳过 UU 串流恢复。{ex.Message}", LogLevel.Warning);
+            AppendLog(string.Format(UiText.UuDesktopError, ex.Message), LogLevel.Warning);
         }
     }
 
@@ -240,9 +237,9 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
             return null;
         }
         _uuReminder?.Close();
-        using var dialog = new PaperDialog(Program.DisplayName, "将 UU 远程切回主桌面？",
-            $"恢复时，UU 远程会短暂断开，{Program.DisplayName} 会重新连接原来的子会话。子会话中的程序会保留，正在运行的脚本可能暂停。");
-        dialog.AddConfirmation("立即恢复", "稍后处理");
+        using var dialog = new PaperDialog(Program.DisplayName, UiText.RestoreUuTitle,
+            string.Format(UiText.UuConfirm, Program.DisplayName));
+        dialog.AddConfirmation(UiText.RestoreNow, UiText.RemindLater);
         return dialog.ShowDialog(this) == DialogResult.OK;
     }
 
@@ -276,7 +273,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
             key.SetValue("HideUuReminder", hidden ? 1 : 0);
         }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
-        { AppendLog("UU 远程提醒偏好仅在本次运行中生效。", LogLevel.Warning); }
+        { AppendLog(UiText.UuReminderError, LogLevel.Warning); }
     }
 
     /// <summary>使用本窗口已经验证的预览断开，保留所有子会话程序。</summary>
@@ -284,7 +281,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         var preview = _previewPanel.PreviewControl;
         if (!Enabled || _preparingUpdate || _confirmingClose || preview.VerifyConnectedChildSession().Id != target.Child)
-            throw new InvalidOperationException("原来的预览目标已变化。");
+            throw new InvalidOperationException(UiText.PreviewChanged);
         _recovery.Cancel();
         BeginReconnect();
         preview.DisconnectPreview();
@@ -301,7 +298,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>复用活动日志的严重程度和本机日志保留策略。</summary>
     void IRemoteControlHost.Report(string message, LogLevel level)
     {
-        _assistantActivity = level == LogLevel.Info ? message : "远程连接检查未完成，请查看主桌面的活动日志。";
+        _assistantActivity = level == LogLevel.Info ? message : UiText.RemoteCheckFailed;
         AppendLog(message, level);
     }
 }

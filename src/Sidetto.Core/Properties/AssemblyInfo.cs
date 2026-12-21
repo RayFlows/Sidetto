@@ -5,7 +5,7 @@
  *
  * 设计边界：
  *   - 协议 DTO 不作为业务调用方可随意构造的公开 API。
- *   - 只授予仓库内两个固定程序集访问权限，不使用开放式 InternalsVisibleTo。
+ *   - 只授予仓库内指定程序集访问权限。桌面程序和界面验收对共享文字的访问见项目文件。
  */
 
 using System.Runtime.CompilerServices;

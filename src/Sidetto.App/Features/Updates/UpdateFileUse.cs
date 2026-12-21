@@ -1,6 +1,6 @@
 /*
  * 文件职责：安装前向 Windows Restart Manager 查询这份安装中仍被占用的程序文件。
- * 使用边界：仅查询占用者。当前窗口及随它退出的授权启动器可以继续，其他进程由用户处理。
+ * 使用边界：仅查询占用者。更新器会等待当前窗口退出，其他占用需先解除。
  */
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -11,7 +11,7 @@ namespace Sidetto.App;
 internal static class UpdateFileUse
 {
     /// <summary>只登记安装目录里的实际文件。占用列表变化时重新取样，释放查询会话后仍由安装器作最终检查。</summary>
-    internal static void EnsureAvailable(string directory, int waitingLauncher)
+    internal static void EnsureAvailable(string directory)
     {
         const int moreData = 234;
         string[] files = new[] { "Sidetto.exe", "Sidetto.SessionAgent.exe", "Sidetto.Updater.exe",
@@ -29,13 +29,13 @@ internal static class UpdateFileUse
                 if (error == moreData) { owners = new ProcessInfo[needed]; continue; }
                 Check(error);
                 var others = (owners ?? []).Take((int)count).Select(p => p.ProcessId)
-                    .Where(pid => pid != Environment.ProcessId && pid != waitingLauncher).Distinct().ToArray();
+                    .Where(pid => pid != Environment.ProcessId).Distinct().ToArray();
                 if (others.Length == 0) return;
                 // Windows 服务可能在主程序刚退出时短暂读取文件。后台复查，持续占用仍交给用户处理。
                 if (attempt < 4) { Thread.Sleep(250); continue; }
-                throw new IOException($"此安装仍被其他进程使用（PID {string.Join("、", others)}）。请关闭其他 Sidetto 窗口或等待相关任务结束，再点「安装并重启」。如需保留子会话，请先断开连接再关闭窗口。");
+                throw new IOException(string.Format(UiText.FilesInUse, string.Join(UiText.ListSeparator, others)));
             }
-            throw new IOException("安装目录的占用情况正在变化，请稍后再点「安装并重启」。");
+            throw new IOException(UiText.FilesChanging);
         }
         finally { RmEndSession(session); }
     }
@@ -43,7 +43,7 @@ internal static class UpdateFileUse
     /// <summary>把 Windows 查询失败和确有占用分开报告，保留原窗口供用户重试。</summary>
     private static void Check(int error)
     {
-        if (error != 0) throw new IOException($"无法检查安装文件占用，请重试。{new Win32Exception(error).Message}");
+        if (error != 0) throw new IOException(string.Format(UiText.FileCheckFailed, new Win32Exception(error).Message));
     }
 
     // 固定布局与 RM_PROCESS_INFO 一致，前三个整数是进程号及创建时间 FILETIME。

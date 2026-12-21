@@ -22,9 +22,9 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>当前会话里的第一项。只在实际拦截结果读回后更新开关。</summary>
     private SettingsSwitch CreateWatchSwitch()
     {
-        _watchSwitch = new SettingsSwitch("观看模式", _bodyFont) { AutoCheck = false, Enabled = false };
+        _watchSwitch = new SettingsSwitch(UiText.WatchMode, _bodyFont) { AutoCheck = false, Enabled = false };
         _watchSwitch.Click += (_, _) => ChangeWatchMode(!_watchGuard, shortcut: false);
-        _commandHints.SetToolTip(_watchSwitch, "保持画面刷新，暂停向子会话传递本机键盘和鼠标操作。");
+        _commandHints.SetToolTip(_watchSwitch, UiText.WatchTip);
         return _watchSwitch;
     }
 
@@ -74,26 +74,26 @@ internal sealed partial class ParchmentPreviewForm
         UpdateWatchDisplay(success ? enabled : preview.InputBlocked, !success || enabled);
         if (!success)
         {
-            string reason = preview.LastInputBlockFailure ?? "无法确认 RDP 输入窗口状态。";
-            AppendLog($"切换观看模式失败。{reason}", LogLevel.Error);
-            PostModeDialog(() => PaperDialog.Tell(this, "切换观看模式失败",
-                $"{reason}\n请在「当前会话」中重试恢复控制。", error: true));
+            string reason = preview.LastInputBlockFailure ?? UiText.InputUnknown;
+            AppendLog(string.Format(UiText.WatchError, reason), LogLevel.Error);
+            PostModeDialog(() => PaperDialog.Tell(this, UiText.WatchFailed,
+                string.Format(UiText.TryControl, reason), error: true));
             return;
         }
 
         if (_previewPreferences.WatchMode != enabled && !_previewPreferences.SaveWatchMode(enabled))
-            AppendLog("本次观看模式已生效，无法保存到下次连接。", LogLevel.Warning);
-        AppendLog(enabled ? "已开启观看模式，暂停传递本机键鼠输入。" : "已恢复控制。");
+            AppendLog(UiText.WatchSaveError, LogLevel.Warning);
+        AppendLog(enabled ? UiText.WatchStarted : UiText.ControlRestored);
         if (enabled)
         {
             if (resumeMouse && !_pauseReminded && !_previewPreferences.HideMousePauseReminder)
                 PostModeDialog(() => ShowWatchReminder(mousePause: true));
-            else if (shortcut) ShowShortcutResult("已开启观看模式", ShortcutIcon.Watch);
+            else if (shortcut) ShowShortcutResult(UiText.WatchOn, ShortcutIcon.Watch);
         }
         else
         {
-            if (shortcut && resumeMouse) _mouseFeedback = "已恢复控制和游戏鼠标";
-            else if (shortcut) ShowShortcutResult("已恢复控制", ShortcutIcon.Control);
+            if (shortcut && resumeMouse) _mouseFeedback = UiText.ControlAndMouse;
+            else if (shortcut) ShowShortcutResult(UiText.ControlBack, ShortcutIcon.Control);
             SyncGameMouse();
         }
     }
@@ -106,12 +106,12 @@ internal sealed partial class ParchmentPreviewForm
         _watchGuard = guard;
         _clickReminded = false;
         _watchSwitch!.Checked = watching;
-        _watchSwitch.Text = guard && !watching ? "恢复控制（状态未确认）" : "观看模式";
+        _watchSwitch.Text = guard && !watching ? UiText.ControlUnknown : UiText.WatchMode;
         if (_relativeMouseToggle != null)
         {
             _relativeMouseToggle.Enabled = !guard && _desktopReady;
-            _commandHints.SetToolTip(_relativeMouseToggle, guard ? "退出观看模式后可使用游戏鼠标。" :
-                "转视角时跟随游戏锁定鼠标，打开菜单后可自由移动。按住 Alt 可移出画面。");
+            _commandHints.SetToolTip(_relativeMouseToggle, guard ? UiText.MouseDisabledTip :
+                UiText.MouseTip);
         }
         if (guard) FocusWatchSurface();
         else _watchSurface.Visible = false;
@@ -166,21 +166,21 @@ internal sealed partial class ParchmentPreviewForm
         if (mousePause) _pauseReminded = true;
         int generation = _watchGeneration;
         var chord = _shortcuts[1].Active;
-        string way = chord == Keys.None ? "在高级设置中关闭观看模式" :
-            $"在高级设置中关闭观看模式，或按 {SettingsHotkey.Describe(chord)} 恢复控制";
-        using var dialog = new PaperDialog(Program.DisplayName, mousePause ? "游戏鼠标已暂停" : "当前处于观看模式",
-            mousePause ? "观看模式下会自动暂停游戏鼠标，退出观看模式后将自动恢复。" :
-            $"您的键盘和鼠标操作不会传递至子会话。\n\n您可以{way}。");
-        var remember = new CheckBox { Text = "不再提示", AutoSize = true, FlatStyle = FlatStyle.Flat,
+        string way = chord == Keys.None ? UiText.WatchExit :
+            string.Format(UiText.WatchExitShortcut, SettingsHotkey.Describe(chord));
+        using var dialog = new PaperDialog(Program.DisplayName, mousePause ? UiText.MousePaused : UiText.Watching,
+            mousePause ? UiText.MousePauseHint :
+            string.Format(UiText.WatchExplanation, way));
+        var remember = new CheckBox { Text = UiText.DontAsk, AutoSize = true, FlatStyle = FlatStyle.Flat,
             Cursor = Cursors.Hand, Margin = new Padding(0, 16, 0, 0) };
         dialog.AddOptions(remember);
-        if (!mousePause) dialog.AddAction("恢复控制", DialogResult.Yes, accent: true);
-        var dismiss = dialog.AddAction("知道了", DialogResult.Cancel, accent: mousePause);
+        if (!mousePause) dialog.AddAction(UiText.TakeControl, DialogResult.Yes, accent: true);
+        var dismiss = dialog.AddAction(UiText.GotIt, DialogResult.Cancel, accent: mousePause);
         dialog.AcceptButton = dialog.CancelButton = dismiss;
         dialog.ActiveControl = dismiss;
         bool resume = dialog.ShowDialog(this) == DialogResult.Yes;
         if (remember.Checked && !_previewPreferences.SuppressReminder(mousePause))
-            AppendLog("未能保存「不再提示」的选择。", LogLevel.Warning);
+            AppendLog(UiText.ReminderSaveError, LogLevel.Warning);
         if (resume && IsHandleCreated) BeginInvoke(() =>
         {
             if (generation == _watchGeneration && _watching) ChangeWatchMode(false, shortcut: false);
@@ -191,7 +191,7 @@ internal sealed partial class ParchmentPreviewForm
     private void ToggleWatchFromHotkey()
     {
         if (_desktopReady) ChangeWatchMode(!_watchGuard, shortcut: true);
-        else ShowShortcutResult("请先登录子会话", ShortcutIcon.Warning);
+        else ShowShortcutResult(UiText.SignInFirst, ShortcutIcon.Warning);
     }
 
     /// <summary>游戏鼠标成功开启的反馈由握手回调发送。观看时不会改写暂停前的选择。</summary>
@@ -199,13 +199,13 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (!_desktopReady || _watchGuard || _relativeMouseToggle == null)
         {
-            ShowShortcutResult(_watchGuard ? "请先退出观看模式" : "请先登录子会话", ShortcutIcon.Warning);
+            ShowShortcutResult(_watchGuard ? UiText.ExitWatchFirst : UiText.SignInFirst, ShortcutIcon.Warning);
             return;
         }
         bool enable = !_relativeMouseToggle.Checked;
-        _mouseFeedback = enable ? "游戏鼠标已开启" : null;
+        _mouseFeedback = enable ? UiText.MouseOn : null;
         _relativeMouseToggle.Checked = enable;
-        if (!enable) ShowShortcutResult("游戏鼠标已关闭", ShortcutIcon.MouseOff);
+        if (!enable) ShowShortcutResult(UiText.MouseOff, ShortcutIcon.MouseOff);
     }
 
     /// <summary>两种切换共用同一条提示。后台保留连接时保持原窗口位置与前台输入焦点。</summary>
@@ -222,7 +222,7 @@ internal sealed partial class ParchmentPreviewForm
         {
             _shortcutBanner?.Dispose();
             _shortcutBanner = null;
-            AppendLog($"快捷键提示无法显示：{error.Message}", LogLevel.Warning);
+            AppendLog(string.Format(UiText.ShortcutNoticeError, error.Message), LogLevel.Warning);
         }
     }
 }

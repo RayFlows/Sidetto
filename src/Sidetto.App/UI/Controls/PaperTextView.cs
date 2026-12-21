@@ -17,7 +17,7 @@ internal class PaperTextView : RichTextBox
         DetectUrls = false;
         ScrollBars = RichTextBoxScrollBars.None;
         var menu = new ContextMenuStrip();
-        var copy = menu.Items.Add("复制", null, (_, _) => Copy());
+        var copy = menu.Items.Add(UiText.Copy, null, (_, _) => Copy());
         menu.Opening += (_, _) => copy.Enabled = SelectionLength > 0;
         ContextMenuStrip = menu;
     }

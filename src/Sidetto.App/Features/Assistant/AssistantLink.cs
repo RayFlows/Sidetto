@@ -18,7 +18,10 @@ internal enum AssistantAction : byte { RestoreUu, RestoreToDesk, Pause15, Pause3
 /// <summary>助手只接收当前桌面的状态和操作说明，不传递主程序的配置文件或完整日志。</summary>
 internal sealed record AssistantStatus(string Connection, string Uu, string ToDesk, bool Authorized,
     bool CanRestoreUu, bool CanRestoreToDesk, bool Automatic, string Pause, string Activity,
-    AssistantAction PauseChoice = AssistantAction.Resume, int OpenRequest = 0);
+    AssistantAction PauseChoice = AssistantAction.Resume, int OpenRequest = 0)
+{
+    public string Language { get; init; } = System.Globalization.CultureInfo.CurrentUICulture.Name;
+}
 
 internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionProcessLauncher launcher)
 {
@@ -74,7 +77,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             // 快速关开时，等旧助手释放子会话内的单实例锁。
             await previousLifetime;
             token.ThrowIfCancellationRequested();
-            log($"正在{(retry ? "重新" : "")}启动子会话 {child.Value} 的助手。", LogLevel.Info);
+            log(string.Format(retry ? UiText.AssistantRestarting : UiText.AssistantStarting, child.Value), LogLevel.Info);
             string id = Guid.NewGuid().ToString("N");
             var launch = new ChildProcessStartRequest(Environment.ProcessPath!,
                 [Argument, child.Value.ToString(), Environment.ProcessId.ToString(), id]);
@@ -89,7 +92,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
                 var process = worker.GetSnapshot();
                 if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out int peer) || peer != process.ProcessId ||
                     process.SessionId != child || process.State != ChildProcessState.Running)
-                    throw new IOException("无法确认子会话助手的身份。");
+                    throw new IOException(UiText.AssistantIdentityError);
 
                 using var writer = new StreamWriter(pipe, leaveOpen: true);
                 AssistantStatus? previous = null;
@@ -108,16 +111,16 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
                     {
                         await pipe.ReadExactlyAsync(message, timeout.Token);
                         token.ThrowIfCancellationRequested();
-                        if (message[0] != Shown) throw new IOException("未收到助手窗口的显示确认。");
+                        if (message[0] != Shown) throw new IOException(UiText.AssistantNotShown);
                         Ready = shown = true;
-                        log($"子会话 {child.Value} 的助手已展开。", LogLevel.Info);
+                        log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
                     }
                     next ??= pipe.ReadAsync(message.AsMemory(), token).AsTask();
                     if (await Task.WhenAny(next, Task.Delay(1000, token)) != next) continue;
-                    if (await next == 0) throw new EndOfStreamException("助手连接已结束。");
+                    if (await next == 0) throw new EndOfStreamException(UiText.AssistantEnded);
                     next = null;
                     token.ThrowIfCancellationRequested();
-                    if (message[0] == Shown) log($"子会话 {child.Value} 的助手已展开。", LogLevel.Info);
+                    if (message[0] == Shown) log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
                     else if (Enum.IsDefined((AssistantAction)message[0])) request((AssistantAction)message[0]);
                 }
             }
@@ -136,8 +139,8 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             bool again = !shown && !retry && ex is OperationCanceledException or IOException
                 or ChildProcessLaunchException { Stage: "AgentTimeout" };
             if (again) _retryAt = Environment.TickCount64 + 2000;
-            string detail = ex is OperationCanceledException ? "等待助手窗口响应超时。" : ex.Message;
-            log($"子会话助手暂不可用。{detail}{(again ? "稍后将重试一次。" : "")}", LogLevel.Warning);
+            string detail = ex is OperationCanceledException ? UiText.AssistantTimeout : ex.Message;
+            log(string.Format(UiText.AssistantUnavailable, detail, (again ? UiText.RetryOnce : "")), LogLevel.Warning);
         }
         finally
         {
@@ -165,6 +168,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             using var reader = new StreamReader(pipe, leaveOpen: true);
             string? first = reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult();
             if (first == null || JsonSerializer.Deserialize<AssistantStatus>(first) is not { } initial) return 1;
+            DisplayLanguage.Apply(initial.Language);
             ApplicationConfiguration.Initialize();
             using var window = new AssistantWindow(child, action => pipe.WriteByte((byte)action));
             using var context = new ApplicationContext();

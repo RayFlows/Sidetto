@@ -1,0 +1,3137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="AboutActivityLog" xml:space="preserve">
+    <value>About the activity log</value>
+  </data>
+  <data name="AboutMenu" xml:space="preserve">
+    <value>About {0}…</value>
+  </data>
+  <data name="AboutRecovery" xml:space="preserve">
+    <value>About session recovery</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>About {0}</value>
+  </data>
+  <data name="AccessChanged" xml:space="preserve">
+    <value>Task permissions changed. Scan again.</value>
+  </data>
+  <data name="AccessLevel" xml:space="preserve">
+    <value>Access level</value>
+  </data>
+  <data name="AccountCheck" xml:space="preserve">
+    <value>Couldn't verify that both desktops belong to the current account.</value>
+  </data>
+  <data name="AccountDisabled" xml:space="preserve">
+    <value>Your account is disabled. Contact your administrator to enable it.</value>
+  </data>
+  <data name="AccountDomain" xml:space="preserve">
+    <value>Domain</value>
+  </data>
+  <data name="AccountExpired" xml:space="preserve">
+    <value>Your account has expired. Contact your administrator.</value>
+  </data>
+  <data name="AccountLocked" xml:space="preserve">
+    <value>Your account is locked. Wait until it unlocks or contact your administrator.</value>
+  </data>
+  <data name="AccountMissing" xml:space="preserve">
+    <value>Windows couldn't find this account. Check your user name and, for a domain account, the domain.</value>
+  </data>
+  <data name="AccountName" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="AccountPassword" xml:space="preserve">
+    <value>Account password</value>
+  </data>
+  <data name="AccountRestriction" xml:space="preserve">
+    <value>Windows restricts how this account can sign in. Check your sign-in settings or contact your administrator.</value>
+  </data>
+  <data name="Acknowledge" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ActiveUnknownLock" xml:space="preserve">
+    <value>Active (lock status unknown)</value>
+  </data>
+  <data name="ActiveXState" xml:space="preserve">
+    <value>RDP ActiveX returned an unknown connection state ({0}).</value>
+  </data>
+  <data name="ActivityLog" xml:space="preserve">
+    <value>Activity log</value>
+  </data>
+  <data name="ActualSessionError" xml:space="preserve">
+    <value>Couldn't read the Windows session ID of process {0}.</value>
+  </data>
+  <data name="ActualSize" xml:space="preserve">
+    <value>Actual size (1:1)</value>
+  </data>
+  <data name="ActualSizeHint" xml:space="preserve">
+    <value>Showing actual size. Disconnect to change the resolution.</value>
+  </data>
+  <data name="ActualSizeScroll" xml:space="preserve">
+    <value>Actual size shows one remote pixel per local pixel. Scroll to see the rest of the desktop.</value>
+  </data>
+  <data name="AdminActive" xml:space="preserve">
+    <value>{0} is running as administrator. The local console must be available to restore the main desktop.</value>
+  </data>
+  <data name="AdminCheckFailed" xml:space="preserve">
+    <value>Couldn't verify administrator access. Startup controls and desktop recovery for Windows, UU Remote and ToDesk are unavailable.</value>
+  </data>
+  <data name="AdminHint" xml:space="preserve">
+    <value>Recommended. Some features require administrator access.</value>
+  </data>
+  <data name="AdminNoAccess" xml:space="preserve">
+    <value>This administrator can't edit the task</value>
+  </data>
+  <data name="AdminUnknown" xml:space="preserve">
+    <value>Unknown permissions</value>
+  </data>
+  <data name="Administrator" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Advanced settings</value>
+  </data>
+  <data name="AdvancedMenu" xml:space="preserve">
+    <value>Advanced &amp;settings</value>
+  </data>
+  <data name="AgentAccount" xml:space="preserve">
+    <value>Couldn't verify the session agent account.</value>
+  </data>
+  <data name="AgentAuthentication" xml:space="preserve">
+    <value>The session agent's authentication token didn't match.</value>
+  </data>
+  <data name="AgentDirectoryError" xml:space="preserve">
+    <value>The working directory is missing or its path isn't absolute.</value>
+  </data>
+  <data name="AgentMissing" xml:space="preserve">
+    <value>Couldn't find the session agent for this version.</value>
+  </data>
+  <data name="AgentMissingArgument" xml:space="preserve">
+    <value>Missing value for agent argument {0}.</value>
+  </data>
+  <data name="AgentNotFound" xml:space="preserve">
+    <value>Session agent not found: {0}</value>
+  </data>
+  <data name="AgentOpenError" xml:space="preserve">
+    <value>Couldn't open process {0} returned by the session agent.</value>
+  </data>
+  <data name="AgentPidInvalid" xml:space="preserve">
+    <value>The session agent returned an invalid process ID.</value>
+  </data>
+  <data name="AgentProcessError" xml:space="preserve">
+    <value>The session agent couldn't start or verify the process.</value>
+  </data>
+  <data name="AgentReportedSession" xml:space="preserve">
+    <value>The agent reported session {0} for the target process. Expected {1}.</value>
+  </data>
+  <data name="AgentSearch" xml:space="preserve">
+    <value>Couldn't find the session agent at {0}. Place Sidetto.SessionAgent.exe in the assembly folder or set SIDETTO_SESSION_AGENT_PATH.</value>
+  </data>
+  <data name="AgentStartFailed" xml:space="preserve">
+    <value>The session agent couldn't start the requested process.</value>
+  </data>
+  <data name="AgentTargetError" xml:space="preserve">
+    <value>The executable is missing or its path isn't absolute.</value>
+  </data>
+  <data name="AgentTask" xml:space="preserve">
+    <value>Sidetto temporary child session agent</value>
+  </data>
+  <data name="AgentWrongSession" xml:space="preserve">
+    <value>The agent is in session {0}. The host expected session {1}.</value>
+  </data>
+  <data name="AllowSwitch" xml:space="preserve">
+    <value>Allow desktop switching</value>
+  </data>
+  <data name="AllowSwitchHint" xml:space="preserve">
+    <value>Anyone using the child session can use the assistant to switch UU Remote or ToDesk to the main desktop or pause automatic recovery. Switching reconnects the child session and may pause running scripts.</value>
+  </data>
+  <data name="AlreadyConnected" xml:space="preserve">
+    <value>Disconnect the current preview before connecting.</value>
+  </data>
+  <data name="AppDamaged" xml:space="preserve">
+    <value>Sidetto is damaged. Open Sidetto Repair Tool from the Start menu.</value>
+  </data>
+  <data name="AppStarted" xml:space="preserve">
+    <value>{0} {1} started on Windows {2}. Access level: {3}.</value>
+  </data>
+  <data name="AppStillOpen" xml:space="preserve">
+    <value>The original window is still open. Installation hasn't started.</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="ApplySelected" xml:space="preserve">
+    <value>Apply selected</value>
+  </data>
+  <data name="ApplyingAudio" xml:space="preserve">
+    <value>2 / 2  Applying the new audio settings.</value>
+  </data>
+  <data name="ArtworkMissing" xml:space="preserve">
+    <value>Missing settings artwork for {0}.</value>
+  </data>
+  <data name="Assistant" xml:space="preserve">
+    <value>Child session assistant</value>
+  </data>
+  <data name="AssistantAccess" xml:space="preserve">
+    <value>Assistant permissions</value>
+  </data>
+  <data name="AssistantEnded" xml:space="preserve">
+    <value>The assistant disconnected.</value>
+  </data>
+  <data name="AssistantHint" xml:space="preserve">
+    <value>When you connect, the assistant opens in the lower-right corner of the child session. Select its icon in the system tray to reopen it.</value>
+  </data>
+  <data name="AssistantIdentityError" xml:space="preserve">
+    <value>Couldn't verify the child session assistant.</value>
+  </data>
+  <data name="AssistantNotShown" xml:space="preserve">
+    <value>The assistant didn't confirm that its window opened.</value>
+  </data>
+  <data name="AssistantPermission" xml:space="preserve">
+    <value>Run Sidetto as administrator on the main desktop and allow desktop switching under Child session assistant.</value>
+  </data>
+  <data name="AssistantReadFailed" xml:space="preserve">
+    <value>Couldn't read assistant settings. The assistant won't start this time.</value>
+  </data>
+  <data name="AssistantSaveFailed" xml:space="preserve">
+    <value>Assistant settings applied for now but couldn't be saved.</value>
+  </data>
+  <data name="AssistantShown" xml:space="preserve">
+    <value>Assistant opened in session {0}.</value>
+  </data>
+  <data name="AssistantStarting" xml:space="preserve">
+    <value>Starting the assistant in session {0}.</value>
+  </data>
+  <data name="AssistantSuffix" xml:space="preserve">
+    <value> Assistant</value>
+  </data>
+  <data name="AssistantTimeout" xml:space="preserve">
+    <value>The assistant took too long to respond.</value>
+  </data>
+  <data name="AssistantUnavailable" xml:space="preserve">
+    <value>The child session assistant is unavailable. {0} {1}</value>
+  </data>
+  <data name="AssistantWarning" xml:space="preserve">
+    <value>Switching lets the remote device control your main desktop.</value>
+  </data>
+  <data name="AudioApplied" xml:space="preserve">
+    <value>Audio settings applied. Reconnected to the same child session.</value>
+  </data>
+  <data name="AudioCanceled" xml:space="preserve">
+    <value>Automatic audio reconnection canceled.</value>
+  </data>
+  <data name="AudioDisconnected" xml:space="preserve">
+    <value>Disconnected while changing audio (RDP code {0}).</value>
+  </data>
+  <data name="AudioError" xml:space="preserve">
+    <value>Couldn't change session audio</value>
+  </data>
+  <data name="AudioForwarded" xml:space="preserve">
+    <value>Session audio will play on this PC</value>
+  </data>
+  <data name="AudioLocal" xml:space="preserve">
+    <value>Session audio is playing on this PC.</value>
+  </data>
+  <data name="AudioMuted" xml:space="preserve">
+    <value>Session audio muted</value>
+  </data>
+  <data name="AudioNext" xml:space="preserve">
+    <value>{0}. This takes effect the next time you connect.</value>
+  </data>
+  <data name="AudioNotSaved" xml:space="preserve">
+    <value>Audio settings applied but couldn't be saved.</value>
+  </data>
+  <data name="AudioPending" xml:space="preserve">
+    <value>2 / 2  Audio settings haven't taken effect. Retrying shortly.</value>
+  </data>
+  <data name="AudioReconnect" xml:space="preserve">
+    <value>{0}. Reconnecting without signing out.</value>
+  </data>
+  <data name="AudioReconnectError" xml:space="preserve">
+    <value>Couldn't reconnect after changing audio: {0}</value>
+  </data>
+  <data name="AudioReconnecting" xml:space="preserve">
+    <value>Reconnecting to session {0} with the new audio settings (attempt {1}).</value>
+  </data>
+  <data name="AudioRetry" xml:space="preserve">
+    <value>2 / 2  Applying the audio settings again.</value>
+  </data>
+  <data name="AudioSessionChanged" xml:space="preserve">
+    <value>The original session ended or changed. Stopped reconnecting.</value>
+  </data>
+  <data name="AudioTimeout" xml:space="preserve">
+    <value>Audio change timed out. Check the sign-in screen or reconnect manually.</value>
+  </data>
+  <data name="AudioUnsupported" xml:space="preserve">
+    <value>Unsupported child session audio mode.</value>
+  </data>
+  <data name="AudioWaiting" xml:space="preserve">
+    <value>Changing audio settings. Waiting for the previous connection to close.</value>
+  </data>
+  <data name="AutoPaused" xml:space="preserve">
+    <value>Automatic recovery paused.</value>
+  </data>
+  <data name="AutoReconnectFailed" xml:space="preserve">
+    <value>Reconnect manually</value>
+  </data>
+  <data name="AutoRecovery" xml:space="preserve">
+    <value>Automatic recovery</value>
+  </data>
+  <data name="AutoRestore" xml:space="preserve">
+    <value>Switch back automatically</value>
+  </data>
+  <data name="AutoRestoreExperimental" xml:space="preserve">
+    <value>Auto-switch (experimental)</value>
+  </data>
+  <data name="AutoResumed" xml:space="preserve">
+    <value>Automatic recovery resumed.</value>
+  </data>
+  <data name="AwaitingReconnect" xml:space="preserve">
+    <value>Waiting to reconnect</value>
+  </data>
+  <data name="AwaitingSignIn" xml:space="preserve">
+    <value>Session verified. Complete Windows sign-in in the preview.</value>
+  </data>
+  <data name="BackAdvanced" xml:space="preserve">
+    <value>Back to advanced settings</value>
+  </data>
+  <data name="BackgroundDownload" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="BackupConflict" xml:space="preserve">
+    <value>Conflicting startup backups. Kept the original entry.</value>
+  </data>
+  <data name="BackupLink" xml:space="preserve">
+    <value>The startup backup folder is a file system link.</value>
+  </data>
+  <data name="BackupMismatch" xml:space="preserve">
+    <value>The old and new startup backups differ. Kept the original entry.</value>
+  </data>
+  <data name="BadCredentials" xml:space="preserve">
+    <value>Check your user name and password. Passwords are case-sensitive. If you entered a PIN, use your Windows account password instead.</value>
+  </data>
+  <data name="BadElevationPreference" xml:space="preserve">
+    <value>Invalid startup permission setting. Running without administrator privileges.</value>
+  </data>
+  <data name="BatchSummary" xml:space="preserve">
+    <value>{0} · Changed {1}, skipped {2}, failed {3}.</value>
+  </data>
+  <data name="BatchTitle" xml:space="preserve">
+    <value>{0} for child sessions?</value>
+  </data>
+  <data name="BetaUpdates" xml:space="preserve">
+    <value>Include beta updates</value>
+  </data>
+  <data name="BlockBatch" xml:space="preserve">
+    <value>These apps will no longer start when you sign in to a child session. Your main desktop won't be affected.
+
+Apps to change: {0}
+Unchanged: {1}</value>
+  </data>
+  <data name="BrassGear" xml:space="preserve">
+    <value>Brass gear</value>
+  </data>
+  <data name="BrowserError" xml:space="preserve">
+    <value>Couldn't open your browser</value>
+  </data>
+  <data name="ButtonStyle" xml:space="preserve">
+    <value>Settings button style</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CancelDownload" xml:space="preserve">
+    <value>Cancel download</value>
+  </data>
+  <data name="CancelReconnect" xml:space="preserve">
+    <value>Cancel reconnection</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Canceled.</value>
+  </data>
+  <data name="CannotConfirm" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="CaptureBounds" xml:space="preserve">
+    <value>Screenshot dimensions exceed the supported desktop size.</value>
+  </data>
+  <data name="CaptureEmpty" xml:space="preserve">
+    <value>No area of the child desktop is available to capture.</value>
+  </data>
+  <data name="CaptureError" xml:space="preserve">
+    <value>Couldn't capture the child desktop ({0}). {1}</value>
+  </data>
+  <data name="ChangeDenied" xml:space="preserve">
+    <value>Windows didn't allow your account to change “{0}”.</value>
+  </data>
+  <data name="ChangeFailed" xml:space="preserve">
+    <value>Couldn't change {0}. {1}</value>
+  </data>
+  <data name="ChangePassword" xml:space="preserve">
+    <value>Windows requires a password change. Change your password in Windows, then save the new one here.</value>
+  </data>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>The shortcut for “{0}” is unavailable. Choose another key combination under Global shortcuts.</value>
+  </data>
+  <data name="ChangingAudio" xml:space="preserve">
+    <value>Changing session audio</value>
+  </data>
+  <data name="CheckAccount" xml:space="preserve">
+    <value>In Windows, go to Settings &gt; Accounts &gt; Your info to check your account type. Windows can't show your current password. If you've forgotten it, follow the steps below.</value>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="CheckCredentialError" xml:space="preserve">
+    <value>Windows couldn't verify the credentials.</value>
+  </data>
+  <data name="CheckCredentials" xml:space="preserve">
+    <value>Windows didn't accept your credentials. Check your user name and password</value>
+  </data>
+  <data name="CheckFailed" xml:space="preserve">
+    <value>Check incomplete</value>
+  </data>
+  <data name="CheckInProgress" xml:space="preserve">
+    <value>Wait for the current check to finish before saving again.</value>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="CheckOnStartup" xml:space="preserve">
+    <value>Check for updates on startup</value>
+  </data>
+  <data name="CheckRepair" xml:space="preserve">
+    <value>Check and repair</value>
+  </data>
+  <data name="CheckSignIn" xml:space="preserve">
+    <value>Next time you sign in to Windows, check the sign-in box. If you're at your PC and can unlock it, press Windows key + L to check now.
+
+If it says PIN, you use Windows Hello. Sidetto needs your account password. Look for Password under Sign-in options.</value>
+  </data>
+  <data name="CheckingFiles" xml:space="preserve">
+    <value>Checking installed files…</value>
+  </data>
+  <data name="CheckingUpdates" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="CheckingUu" xml:space="preserve">
+    <value>Checking UU Remote</value>
+  </data>
+  <data name="CheckingVersion" xml:space="preserve">
+    <value>Checking version…</value>
+  </data>
+  <data name="ChecksumMismatch" xml:space="preserve">
+    <value>The SHA-256 checksum didn't match. Installation canceled.</value>
+  </data>
+  <data name="ChildConnectError" xml:space="preserve">
+    <value>Couldn't connect to the child session</value>
+  </data>
+  <data name="ChildDisconnected" xml:space="preserve">
+    <value>Child session disconnected</value>
+  </data>
+  <data name="ChildMessage" xml:space="preserve">
+    <value>Child session {0}: {1}</value>
+  </data>
+  <data name="ChildMissing" xml:space="preserve">
+    <value>Remote Desktop connected, but Windows didn't report a child session for this desktop.</value>
+  </data>
+  <data name="ChildNotReady" xml:space="preserve">
+    <value>The child session isn't ready. Check the sign-in screen or connect manually.</value>
+  </data>
+  <data name="ChildNotStarted" xml:space="preserve">
+    <value>No child session yet</value>
+  </data>
+  <data name="ChildReconnected" xml:space="preserve">
+    <value>Reconnected to child session {0}.</value>
+  </data>
+  <data name="ChildSession" xml:space="preserve">
+    <value>Child session</value>
+  </data>
+  <data name="ChildSessions" xml:space="preserve">
+    <value>Child sessions</value>
+  </data>
+  <data name="ChildShortcutUnavailable" xml:space="preserve">
+    <value>Main desktop only</value>
+  </data>
+  <data name="ChildSignIn" xml:space="preserve">
+    <value>Child session sign-in</value>
+  </data>
+  <data name="ChildStatus" xml:space="preserve">
+    <value>Child session {0}  ·  {1}</value>
+  </data>
+  <data name="ChildSummary" xml:space="preserve">
+    <value>Child session: {0}.</value>
+  </data>
+  <data name="ChinaPreferred" xml:space="preserve">
+    <value>Best in China</value>
+  </data>
+  <data name="CleanupAdmin" xml:space="preserve">
+    <value>Administrator access is required to remove the protected startup helper.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CloseFailed" xml:space="preserve">
+    <value>Couldn't close the window</value>
+  </data>
+  <data name="CloseOnly" xml:space="preserve">
+    <value>Close window only</value>
+  </data>
+  <data name="CloseOnlyBody" xml:space="preserve">
+    <value>Closing this window keeps the child session and its apps running in the background.&#xD;
+Next time you open {0}, select Reconnect to return.</value>
+  </data>
+  <data name="CloseSignOut" xml:space="preserve">
+    <value>Sign out of child session {0} and close the window?&#xD;
+&#xD;
+All apps in the child session will close. You'll lose any unsaved work.</value>
+  </data>
+  <data name="CloseStateChanged" xml:space="preserve">
+    <value>The connection or child session changed. Close the window again to review your options.</value>
+  </data>
+  <data name="CloseStatusError" xml:space="preserve">
+    <value>Couldn't confirm the child session status while closing. {0}</value>
+  </data>
+  <data name="CloseTitle" xml:space="preserve">
+    <value>Close {0}</value>
+  </data>
+  <data name="CloseUnverified" xml:space="preserve">
+    <value>Sidetto can't verify which session to sign out of. Disconnect and close the window while keeping the session running?</value>
+  </data>
+  <data name="ClosingPreview" xml:space="preserve">
+    <value>Disconnecting the preview.</value>
+  </data>
+  <data name="CnbSource" xml:space="preserve">
+    <value>CNB (recommended in China)</value>
+  </data>
+  <data name="Collapse" xml:space="preserve">
+    <value>Collapse sidebar</value>
+  </data>
+  <data name="CompositeTask" xml:space="preserve">
+    <value>Task with multiple triggers or actions</value>
+  </data>
+  <data name="ConfigureCredentials" xml:space="preserve">
+    <value>Set up</value>
+  </data>
+  <data name="ConfirmRemove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="ConfirmUnverified" xml:space="preserve">
+    <value>{0}
+
+Saving will replace any existing credentials. Windows may ask for your password again when you connect.</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ConnectAnyway" xml:space="preserve">
+    <value>Connect now</value>
+  </data>
+  <data name="ConnectChild" xml:space="preserve">
+    <value>Connect to a child session</value>
+  </data>
+  <data name="ConnectError" xml:space="preserve">
+    <value>Couldn't connect to the child session</value>
+  </data>
+  <data name="ConnectHint" xml:space="preserve">
+    <value>Select Connect to open the child session</value>
+  </data>
+  <data name="ConnectLocalHint" xml:space="preserve">
+    <value>Select Connect to start a local child session</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="ConnectedFitHint" xml:space="preserve">
+    <value>You can change scaling now. Disconnect to change the resolution.</value>
+  </data>
+  <data name="ConnectedSession" xml:space="preserve">
+    <value>Connected · Session {0}</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="ConnectingChild" xml:space="preserve">
+    <value>Connecting to the child session</value>
+  </data>
+  <data name="ConnectingLocal" xml:space="preserve">
+    <value>Connecting to the local child session</value>
+  </data>
+  <data name="ConnectingState" xml:space="preserve">
+    <value>Connecting</value>
+  </data>
+  <data name="ConnectionFailed" xml:space="preserve">
+    <value>Connection failed: {0}</value>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>Child session disconnected. Reason {0}, extended reason {1}, fatal error {2}.</value>
+  </data>
+  <data name="ConsoleChanged" xml:space="preserve">
+    <value>The local console changed while waiting. Skipped recovery.</value>
+  </data>
+  <data name="ConsoleCheck" xml:space="preserve">
+    <value>Couldn't confirm that the local console is free.</value>
+  </data>
+  <data name="ConsoleOccupied" xml:space="preserve">
+    <value>The local console is in use or its status is unknown.</value>
+  </data>
+  <data name="ControlAndMouse" xml:space="preserve">
+    <value>Control and relative mouse input restored</value>
+  </data>
+  <data name="ControlBack" xml:space="preserve">
+    <value>Control restored</value>
+  </data>
+  <data name="ControlFailed" xml:space="preserve">
+    <value>Couldn't initialize the Remote Desktop control. {0}</value>
+  </data>
+  <data name="ControlRestored" xml:space="preserve">
+    <value>Control restored.</value>
+  </data>
+  <data name="ControlUnknown" xml:space="preserve">
+    <value>Take control (status unknown)</value>
+  </data>
+  <data name="ControllingChild" xml:space="preserve">
+    <value>Connected to child session</value>
+  </data>
+  <data name="ControllingMain" xml:space="preserve">
+    <value>Connected to main desktop</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="CredentialLabel" xml:space="preserve">
+    <value>Sidetto child session credentials</value>
+  </data>
+  <data name="CredentialMigration" xml:space="preserve">
+    <value>Couldn't migrate saved credentials. Sidetto will try again next time.</value>
+  </data>
+  <data name="Credentials" xml:space="preserve">
+    <value>Sign-in credentials</value>
+  </data>
+  <data name="CredentialsBusy" xml:space="preserve">
+    <value>Another window is updating credentials.</value>
+  </data>
+  <data name="CredentialsError" xml:space="preserve">
+    <value>Couldn't update credentials: {0}</value>
+  </data>
+  <data name="CredentialsNotSaved" xml:space="preserve">
+    <value>Credentials not saved</value>
+  </data>
+  <data name="CredentialsPrivacy" xml:space="preserve">
+    <value>Windows protects these credentials under your account on this PC. Sidetto passes them to Remote Desktop when you connect. They aren't uploaded.</value>
+  </data>
+  <data name="CredentialsRemoved" xml:space="preserve">
+    <value>Saved credentials removed.</value>
+  </data>
+  <data name="CredentialsSuggested" xml:space="preserve">
+    <value>Not saved</value>
+  </data>
+  <data name="CredentialsUpdated" xml:space="preserve">
+    <value>Updated the child session credentials in Windows Credential Manager.</value>
+  </data>
+  <data name="CurrentChild" xml:space="preserve">
+    <value>Current child session</value>
+  </data>
+  <data name="CurrentSession" xml:space="preserve">
+    <value>Current session</value>
+  </data>
+  <data name="CurrentUser" xml:space="preserve">
+    <value>your Windows account</value>
+  </data>
+  <data name="CurrentVersion" xml:space="preserve">
+    <value>Installed version {0}   →   {1}</value>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>Custom…</value>
+  </data>
+  <data name="CustomSize" xml:space="preserve">
+    <value>Custom…</value>
+  </data>
+  <data name="DataMigration" xml:space="preserve">
+    <value>Couldn't migrate your data. Sidetto will try again next time.</value>
+  </data>
+  <data name="DefinitionChanged" xml:space="preserve">
+    <value>Task definition changed</value>
+  </data>
+  <data name="DeleteCredentialError" xml:space="preserve">
+    <value>Couldn't remove child session credentials from Windows.</value>
+  </data>
+  <data name="DeleteCredentialsPrompt" xml:space="preserve">
+    <value>Remove the credentials Sidetto saved on this PC?</value>
+  </data>
+  <data name="DeleteSavedCredentials" xml:space="preserve">
+    <value>Remove saved credentials</value>
+  </data>
+  <data name="DeletedLocally" xml:space="preserve">
+    <value>Removed the credentials saved on this PC.</value>
+  </data>
+  <data name="DesktopLaunchError" xml:space="preserve">
+    <value>Couldn't start the app normally for this user on this desktop.</value>
+  </data>
+  <data name="DesktopRestored" xml:space="preserve">
+    <value>3 / 3  {0} switched to the main desktop.</value>
+  </data>
+  <data name="DesktopSize" xml:space="preserve">
+    <value>The child desktop is {0}×{1}. Expected {2}×{3}.</value>
+  </data>
+  <data name="DesktopUnconfirmed" xml:space="preserve">
+    <value>3 / 3  Couldn't confirm whether {0} switched to the main desktop.</value>
+  </data>
+  <data name="DevBuild" xml:space="preserve">
+    <value>Development build</value>
+  </data>
+  <data name="DeviceRestriction" xml:space="preserve">
+    <value>This account can't sign in on this PC. Check the account or contact your administrator.</value>
+  </data>
+  <data name="DimensionRange" xml:space="preserve">
+    <value>Enter a whole number from 200 to 8192.</value>
+  </data>
+  <data name="DirectoryMissing" xml:space="preserve">
+    <value>Working directory not found: {0}</value>
+  </data>
+  <data name="DisableAll" xml:space="preserve">
+    <value>Turn all off</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="DisabledByWindows" xml:space="preserve">
+    <value>Disabled in Windows</value>
+  </data>
+  <data name="Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="DisconnectAudio" xml:space="preserve">
+    <value>1 / 2  Disconnecting briefly. Your apps will stay open.</value>
+  </data>
+  <data name="DisconnectAudioMode" xml:space="preserve">
+    <value>Disconnect before changing child session audio.</value>
+  </data>
+  <data name="DisconnectClose" xml:space="preserve">
+    <value>Disconnect and close</value>
+  </data>
+  <data name="DisconnectDenied" xml:space="preserve">
+    <value>Windows denied the disconnect request</value>
+  </data>
+  <data name="DisconnectError" xml:space="preserve">
+    <value>Couldn't disconnect from the child session</value>
+  </data>
+  <data name="DisconnectFailed" xml:space="preserve">
+    <value>Couldn't disconnect: {0}</value>
+  </data>
+  <data name="DisconnectRepair" xml:space="preserve">
+    <value>Disconnect and repair</value>
+  </data>
+  <data name="DisconnectRepairBody" xml:space="preserve">
+    <value>Repair requires disconnecting Remote Desktop. The child session and its apps will keep running.</value>
+  </data>
+  <data name="DisconnectRepairPrompt" xml:space="preserve">
+    <value>Disconnect and repair?</value>
+  </data>
+  <data name="DisconnectResolution" xml:space="preserve">
+    <value>Resolution is set when you connect. Disconnect before changing it.</value>
+  </data>
+  <data name="DisconnectUnknown" xml:space="preserve">
+    <value>Couldn't confirm that the original session disconnected. Skipped recovery.</value>
+  </data>
+  <data name="DisconnectUpdate" xml:space="preserve">
+    <value>Disconnect and update</value>
+  </data>
+  <data name="DisconnectUpdateBody" xml:space="preserve">
+    <value>Installing the update requires disconnecting Remote Desktop. The child session and its apps will keep running.</value>
+  </data>
+  <data name="DisconnectUpdatePrompt" xml:space="preserve">
+    <value>Disconnect and update?</value>
+  </data>
+  <data name="Disconnected" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="Disconnecting" xml:space="preserve">
+    <value>Disconnecting</value>
+  </data>
+  <data name="DisplayAudio" xml:space="preserve">
+    <value>Display and audio</value>
+  </data>
+  <data name="DisplayBusy" xml:space="preserve">
+    <value>Wait for the connection to finish before changing display settings.</value>
+  </data>
+  <data name="DisplayChangeError" xml:space="preserve">
+    <value>Couldn't change display settings</value>
+  </data>
+  <data name="DisplayDetails" xml:space="preserve">
+    <value>Display settings: {0}, {1}, {2}.</value>
+  </data>
+  <data name="DisplayError" xml:space="preserve">
+    <value>Couldn't change display settings</value>
+  </data>
+  <data name="DisplayHint" xml:space="preserve">
+    <value>You can change scaling, aspect ratio, and mouse input while connected. Changing the audio setting briefly reconnects the session. Disconnect first to change the resolution.</value>
+  </data>
+  <data name="DisplayNotSaved" xml:space="preserve">
+    <value>Display settings applied but couldn't be saved.</value>
+  </data>
+  <data name="DisplaySettings" xml:space="preserve">
+    <value>Display settings: {0}, {1}, {2}.</value>
+  </data>
+  <data name="Domain" xml:space="preserve">
+    <value>Domain</value>
+  </data>
+  <data name="DomainCollapse" xml:space="preserve">
+    <value>Advanced (domain accounts) -</value>
+  </data>
+  <data name="DomainDuplicate" xml:space="preserve">
+    <value>The user name already includes a domain. Clear the Domain field under Advanced.</value>
+  </data>
+  <data name="DomainExpand" xml:space="preserve">
+    <value>Advanced (domain accounts) +</value>
+  </data>
+  <data name="DomainHint" xml:space="preserve">
+    <value>Leave blank for a local account. For a work or school domain account such as ACME\user, enter ACME.</value>
+  </data>
+  <data name="DomainOptions" xml:space="preserve">
+    <value>Advanced (domain accounts)</value>
+  </data>
+  <data name="DomainPlaceholder" xml:space="preserve">
+    <value>Leave blank for local accounts</value>
+  </data>
+  <data name="DomainSyntax" xml:space="preserve">
+    <value>Enter domain\username or enter the domain separately under Advanced.</value>
+  </data>
+  <data name="DomainUnavailable" xml:space="preserve">
+    <value>Couldn't reach the domain. Check the domain name and network connection. Leave Domain blank for a local account.</value>
+  </data>
+  <data name="DontAsk" xml:space="preserve">
+    <value>Don't ask again</value>
+  </data>
+  <data name="DownloadAgain" xml:space="preserve">
+    <value>Couldn't verify the installer. Download it again.</value>
+  </data>
+  <data name="DownloadCanceled" xml:space="preserve">
+    <value>Download canceled.</value>
+  </data>
+  <data name="DownloadFailed" xml:space="preserve">
+    <value>Download incomplete. Check your connection and try again.</value>
+  </data>
+  <data name="DownloadRepair" xml:space="preserve">
+    <value>Download installer</value>
+  </data>
+  <data name="DownloadSource" xml:space="preserve">
+    <value>Download from</value>
+  </data>
+  <data name="DownloadUpdate" xml:space="preserve">
+    <value>Download update</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="DownloadingInstaller" xml:space="preserve">
+    <value>Downloading installer…</value>
+  </data>
+  <data name="DownloadingRepair" xml:space="preserve">
+    <value>Downloading installer for repair…</value>
+  </data>
+  <data name="DuplicatePipe" xml:space="preserve">
+    <value>Duplicate --pipe-name argument.</value>
+  </data>
+  <data name="DuplicateShortcut" xml:space="preserve">
+    <value>Already assigned</value>
+  </data>
+  <data name="DuplicateToken" xml:space="preserve">
+    <value>Duplicate --authentication-token argument.</value>
+  </data>
+  <data name="EditionUnknown" xml:space="preserve">
+    <value>Windows (unknown edition)</value>
+  </data>
+  <data name="ElevatedTask" xml:space="preserve">
+    <value>Runs with elevated privileges</value>
+  </data>
+  <data name="ElevationCanceled" xml:space="preserve">
+    <value>Administrator access declined. Running with standard permissions.</value>
+  </data>
+  <data name="ElevationFailed" xml:space="preserve">
+    <value>Couldn't open the Windows permission prompt.</value>
+  </data>
+  <data name="ElevationMissing" xml:space="preserve">
+    <value>Windows didn't return an elevated process. Running with standard permissions.</value>
+  </data>
+  <data name="ElevationReadError" xml:space="preserve">
+    <value>Couldn't read startup permissions. Running without administrator privileges. {0}</value>
+  </data>
+  <data name="ElevationSaveError" xml:space="preserve">
+    <value>Couldn't save startup permissions</value>
+  </data>
+  <data name="ElevationStartError" xml:space="preserve">
+    <value>Windows couldn't start Sidetto as administrator (error {0}). {1} Running with standard permissions.</value>
+  </data>
+  <data name="ElevationWrongUser" xml:space="preserve">
+    <value>Couldn't elevate the current account. Running with standard permissions.</value>
+  </data>
+  <data name="EmptyProcess" xml:space="preserve">
+    <value>Windows returned an empty process object.</value>
+  </data>
+  <data name="EmptyScan" xml:space="preserve">
+    <value>No scan results.</value>
+  </data>
+  <data name="EmptyValue" xml:space="preserve">
+    <value>(empty)</value>
+  </data>
+  <data name="Enable" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="EnableAll" xml:space="preserve">
+    <value>Turn all on</value>
+  </data>
+  <data name="EnableAssistant" xml:space="preserve">
+    <value>Enable session assistant</value>
+  </data>
+  <data name="EnableCanceled" xml:space="preserve">
+    <value>Canceled enabling child sessions.</value>
+  </data>
+  <data name="EnableChild" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="EnableError" xml:space="preserve">
+    <value>Couldn't enable child sessions</value>
+  </data>
+  <data name="EnableFirst" xml:space="preserve">
+    <value>Windows child sessions are disabled. Enable them before connecting.</value>
+  </data>
+  <data name="EnableRejected" xml:space="preserve">
+    <value>Windows processed the request, but child sessions are still disabled.</value>
+  </data>
+  <data name="EnableToConnect" xml:space="preserve">
+    <value>Enable child sessions to connect</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="EnterPassword" xml:space="preserve">
+    <value>Enter your Windows account password.</value>
+  </data>
+  <data name="EnterUsername" xml:space="preserve">
+    <value>Enter your Windows user name.</value>
+  </data>
+  <data name="EntryChanged" xml:space="preserve">
+    <value>This entry changed or is read-only. Check the list again.</value>
+  </data>
+  <data name="EntryRestored" xml:space="preserve">
+    <value>Original startup entry restored</value>
+  </data>
+  <data name="ExecutableMissing" xml:space="preserve">
+    <value>Executable not found: {0}</value>
+  </data>
+  <data name="ExecutablePathError" xml:space="preserve">
+    <value>Couldn't verify that process {0} is running the requested executable.</value>
+  </data>
+  <data name="ExitSignalError" xml:space="preserve">
+    <value>Couldn't send the exit notification to the updater.</value>
+  </data>
+  <data name="ExitWatchFirst" xml:space="preserve">
+    <value>Turn off view-only mode first</value>
+  </data>
+  <data name="ExplorerMissing" xml:space="preserve">
+    <value>Couldn't find File Explorer on this desktop.</value>
+  </data>
+  <data name="FetchingManifest" xml:space="preserve">
+    <value>Getting the file list for this version and checking the app, fonts and license files.</value>
+  </data>
+  <data name="FileCheckFailed" xml:space="preserve">
+    <value>Couldn't check which files are in use. Try again. {0}</value>
+  </data>
+  <data name="FileMismatch" xml:space="preserve">
+    <value>Modified    {0}</value>
+  </data>
+  <data name="FilesChanging" xml:space="preserve">
+    <value>File usage is changing. Try again shortly.</value>
+  </data>
+  <data name="FilesInUse" xml:space="preserve">
+    <value>Sidetto files are still in use (PID {0}). Close other Sidetto windows or wait for the task to finish, then try again. To keep a child session running, disconnect before closing its window.</value>
+  </data>
+  <data name="FilesIntact" xml:space="preserve">
+    <value>All files verified</value>
+  </data>
+  <data name="FilesMigration" xml:space="preserve">
+    <value>Some older files are in use or couldn't be moved. Sidetto will try again next time.</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Fill</value>
+  </data>
+  <data name="FindPassword" xml:space="preserve">
+    <value>Which password do I need?</value>
+  </data>
+  <data name="FitAspect" xml:space="preserve">
+    <value>keep aspect ratio</value>
+  </data>
+  <data name="FitHint" xml:space="preserve">
+    <value>Resolution applies when you connect. Keep the aspect ratio to avoid stretching the picture.</value>
+  </data>
+  <data name="FitWindow" xml:space="preserve">
+    <value>Fit to window</value>
+  </data>
+  <data name="FixTaskPrompt" xml:space="preserve">
+    <value>The sign-in task for “{0}” uses an account Windows can't find (“{1}”).
+
+Switch the task to “{2}” and apply this change? The new account will still be used if you restore the startup setting.</value>
+  </data>
+  <data name="FixedResolutionError" xml:space="preserve">
+    <value>Couldn't configure RDP ActiveX to show a local child session at a fixed resolution.</value>
+  </data>
+  <data name="FontCredit" xml:space="preserve">
+    <value>This app uses HarmonyOS Sans SC.
+Copyright 2021 Huawei Device Co., Ltd.</value>
+  </data>
+  <data name="FontMissing" xml:space="preserve">
+    <value>Couldn't load the preview font. {0}</value>
+  </data>
+  <data name="FrameGeneration" xml:space="preserve">
+    <value>Frame generation, including DLSS Frame Generation, can add input lag when you look around. If the camera feels sluggish, try turning it off in the game's graphics settings.</value>
+  </data>
+  <data name="GameMouse" xml:space="preserve">
+    <value>Relative mouse (experimental)</value>
+  </data>
+  <data name="GameMouseHelp" xml:space="preserve">
+    <value>About relative mouse input</value>
+  </data>
+  <data name="GameMouseStopped" xml:space="preserve">
+    <value>Relative mouse input stopped</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="GlobalShortcuts" xml:space="preserve">
+    <value>Global shortcuts</value>
+  </data>
+  <data name="GotIt" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="GuideReadError" xml:space="preserve">
+    <value>Couldn't load your sign-in prompt preference.</value>
+  </data>
+  <data name="GuideWriteError" xml:space="preserve">
+    <value>Couldn't save your sign-in prompt preference for next time.</value>
+  </data>
+  <data name="HandoffError" xml:space="preserve">
+    <value>The updater couldn't verify the installer or identify this process. Sidetto is still open.</value>
+  </data>
+  <data name="HandshakeMismatch" xml:space="preserve">
+    <value>Session agent handshake ID mismatch.</value>
+  </data>
+  <data name="HandshakeTimeout" xml:space="preserve">
+    <value>Timed out waiting for the session agent.</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Height</value>
+  </data>
+  <data name="HeightRange" xml:space="preserve">
+    <value>Enter a height between {0} and {1} pixels.</value>
+  </data>
+  <data name="HeightShort" xml:space="preserve">
+    <value>H</value>
+  </data>
+  <data name="HelperInUse" xml:space="preserve">
+    <value>{0} still uses the startup helper ({1}).</value>
+  </data>
+  <data name="HelperMismatch" xml:space="preserve">
+    <value>The startup helper version or file contents don't match.</value>
+  </data>
+  <data name="HiddenUntilVerified" xml:space="preserve">
+    <value>The desktop will appear after verification</value>
+  </data>
+  <data name="HidePassword" xml:space="preserve">
+    <value>Hide password</value>
+  </data>
+  <data name="HideReadOnly" xml:space="preserve">
+    <value>Hide read-only entries</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="HomeCompatibility" xml:space="preserve">
+    <value>Windows Home compatibility</value>
+  </data>
+  <data name="HomeSupport" xml:space="preserve">
+    <value>Windows Home can't accept Remote Desktop connections from other PCs. {0} connects to a child session on this PC. Try connecting to see if Windows lets you sign in.</value>
+  </data>
+  <data name="HookModeMismatch" xml:space="preserve">
+    <value>KeyboardHookMode returned {0}. Expected {1}.</value>
+  </data>
+  <data name="HostEdition" xml:space="preserve">
+    <value>Remote Desktop host requirements</value>
+  </data>
+  <data name="IconMissing" xml:space="preserve">
+    <value>Missing app icon for {0}.</value>
+  </data>
+  <data name="IdentityChanged" xml:space="preserve">
+    <value>The child session changed while connecting.</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="InactiveSession" xml:space="preserve">
+    <value>Child session {0} is {1} and isn't active.</value>
+  </data>
+  <data name="Incomplete" xml:space="preserve">
+    <value>Couldn't finish. {0}</value>
+  </data>
+  <data name="IncompleteScan" xml:space="preserve">
+    <value>Windows returned an incomplete list of startup entries.</value>
+  </data>
+  <data name="IndependentSessionError" xml:space="preserve">
+    <value>Couldn't verify a separate child session (parent {0}, target {1}).</value>
+  </data>
+  <data name="InputBounds" xml:space="preserve">
+    <value>Remote coordinates must be within the {0} desktop.</value>
+  </data>
+  <data name="InputCheckFailed" xml:space="preserve">
+    <value>Reconnected the main desktop, but the child session still failed the input check.</value>
+  </data>
+  <data name="InputCheckPending" xml:space="preserve">
+    <value>Windows accepted the request. Couldn't finish checking input in the child session. {0}</value>
+  </data>
+  <data name="InputConflict" xml:space="preserve">
+    <value>An input check can't run with a screenshot or app launch.</value>
+  </data>
+  <data name="InputDisconnected" xml:space="preserve">
+    <value>Connect to the child session before sending input.</value>
+  </data>
+  <data name="InputFocus" xml:space="preserve">
+    <value>Couldn't return keyboard focus to Remote Desktop after restoring input.</value>
+  </data>
+  <data name="InputReadback" xml:space="preserve">
+    <value>Failed to confirm the Remote Desktop input setting.</value>
+  </data>
+  <data name="InputUnknown" xml:space="preserve">
+    <value>Couldn't verify the Remote Desktop input window.</value>
+  </data>
+  <data name="InputWindowMissing" xml:space="preserve">
+    <value>Couldn't find the Remote Desktop input window to check its state.</value>
+  </data>
+  <data name="InputWorking" xml:space="preserve">
+    <value>Input is working in the original child session. No changes made.</value>
+  </data>
+  <data name="InstallBadge" xml:space="preserve">
+    <value>Settings · Ready to install</value>
+  </data>
+  <data name="InstallLater" xml:space="preserve">
+    <value>Update not installed. You can resume later.</value>
+  </data>
+  <data name="InstallRestart" xml:space="preserve">
+    <value>Install and restart</value>
+  </data>
+  <data name="InstallationRecordError" xml:space="preserve">
+    <value>Couldn't read the updated installation record.</value>
+  </data>
+  <data name="Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="InstalledVersion" xml:space="preserve">
+    <value>Current version: {0}</value>
+  </data>
+  <data name="InstallerChanged" xml:space="preserve">
+    <value>The installer doesn't match the release you checked.</value>
+  </data>
+  <data name="InstallerExit" xml:space="preserve">
+    <value>Installation didn't finish (exit code {0}). See the log at
+{1}</value>
+  </data>
+  <data name="InstallerFailed" xml:space="preserve">
+    <value>Couldn't start the installer.</value>
+  </data>
+  <data name="InstallerPercent" xml:space="preserve">
+    <value>Downloading installer… {0}%</value>
+  </data>
+  <data name="InstallerSize" xml:space="preserve">
+    <value>The installer size differs from the expected size.</value>
+  </data>
+  <data name="InstallerTooLarge" xml:space="preserve">
+    <value>The installer exceeds the size limit.</value>
+  </data>
+  <data name="InvalidArgument" xml:space="preserve">
+    <value>Argument {0} contains a null character, which Windows command lines don't support.</value>
+  </data>
+  <data name="InvalidDimensions" xml:space="preserve">
+    <value>Remote desktop dimensions must be positive.</value>
+  </data>
+  <data name="InvalidFrame" xml:space="preserve">
+    <value>Invalid launch protocol frame length ({0}).</value>
+  </data>
+  <data name="InvalidLockPoint" xml:space="preserve">
+    <value>The cursor lock point is outside the child desktop.</value>
+  </data>
+  <data name="InvalidLockReply" xml:space="preserve">
+    <value>Invalid cursor lock response length.</value>
+  </data>
+  <data name="InvalidLogonUser" xml:space="preserve">
+    <value>The account in the logon trigger is no longer valid.</value>
+  </data>
+  <data name="InvalidMessage" xml:space="preserve">
+    <value>Invalid launch protocol message.</value>
+  </data>
+  <data name="InvalidPasswordData" xml:space="preserve">
+    <value>The saved password is in an invalid format.</value>
+  </data>
+  <data name="InvalidPngHeader" xml:space="preserve">
+    <value>The child session PNG has an invalid IHDR header.</value>
+  </data>
+  <data name="InvalidPngLength" xml:space="preserve">
+    <value>The child session returned an invalid PNG length.</value>
+  </data>
+  <data name="InvalidPngSize" xml:space="preserve">
+    <value>Received a {0}×{1} PNG. Expected {2}×{3}.</value>
+  </data>
+  <data name="InvalidSessionBuffer" xml:space="preserve">
+    <value>{0} returned an invalid session status buffer ({1} bytes).</value>
+  </data>
+  <data name="InvalidSessionId" xml:space="preserve">
+    <value>{0} returned an invalid session ID (0xFFFFFFFF).</value>
+  </data>
+  <data name="InvalidShortcut" xml:space="preserve">
+    <value>Try another shortcut</value>
+  </data>
+  <data name="InvalidShortcutNotice" xml:space="preserve">
+    <value>Invalid child session shortcut notification.</value>
+  </data>
+  <data name="InvalidShortcutReply" xml:space="preserve">
+    <value>Invalid shortcut registration response.</value>
+  </data>
+  <data name="InvalidStateBuffer" xml:space="preserve">
+    <value>Windows returned an invalid connection state buffer.</value>
+  </data>
+  <data name="InvalidTaskPath" xml:space="preserve">
+    <value>Invalid task path.</value>
+  </data>
+  <data name="KeepAspect" xml:space="preserve">
+    <value>Keep aspect ratio</value>
+  </data>
+  <data name="KeepSession" xml:space="preserve">
+    <value>Disconnect and keep the child session and its apps running.</value>
+  </data>
+  <data name="KeepUu" xml:space="preserve">
+    <value>Keep UU on main desktop</value>
+  </data>
+  <data name="KeptCredentials" xml:space="preserve">
+    <value>Changes weren't saved. Your existing credentials are unchanged.</value>
+  </data>
+  <data name="LastScan" xml:space="preserve">
+    <value>Last scan {0:g} · Total: {1}</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="LaunchInactive" xml:space="preserve">
+    <value>Can't start the app. Child session {0} is {1} and isn't active.</value>
+  </data>
+  <data name="LaunchLockUnknown" xml:space="preserve">
+    <value>Couldn't verify that child session {0} is unlocked.</value>
+  </data>
+  <data name="LaunchLocked" xml:space="preserve">
+    <value>Child session {0} is locked. Unlock it in the preview.</value>
+  </data>
+  <data name="LaunchRejected" xml:space="preserve">
+    <value>Windows declined the launch request.</value>
+  </data>
+  <data name="LaunchUnverified" xml:space="preserve">
+    <value>Can't start the app. Couldn't verify session {0} as a child session.</value>
+  </data>
+  <data name="LaunchWrongChild" xml:space="preserve">
+    <value>Can't start the app. Requested session {0} differs from the active child session ({1}).</value>
+  </data>
+  <data name="LeaveOn" xml:space="preserve">
+    <value>If you're unsure, leave this on.</value>
+  </data>
+  <data name="ListenError" xml:space="preserve">
+    <value>Couldn't monitor Remote Desktop disconnections. Session recovery is unavailable (Windows error {0}).</value>
+  </data>
+  <data name="Listening" xml:space="preserve">
+    <value>Listening</value>
+  </data>
+  <data name="LiveView" xml:space="preserve">
+    <value>Live view</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="LocalAccount" xml:space="preserve">
+    <value>Local account</value>
+  </data>
+  <data name="LocalAccountHelp" xml:space="preserve">
+    <value>Use the password you set for this account on this PC. To reset it, select Password on the sign-in screen, select the arrow next to the password box, then OK &gt; Reset password. Answer your security questions.</value>
+  </data>
+  <data name="LocalBuild" xml:space="preserve">
+    <value>This test build isn't connected to a release repository.</value>
+  </data>
+  <data name="LocalConnectionError" xml:space="preserve">
+    <value>Couldn't configure a secure local child session connection. Connection canceled.</value>
+  </data>
+  <data name="LocalDisconnect" xml:space="preserve">
+    <value>This PC ended the connection (RDP code 1).</value>
+  </data>
+  <data name="LocalShortcutOnly" xml:space="preserve">
+    <value>Only shortcuts to local EXE, CMD or BAT files are supported</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="LockedSession" xml:space="preserve">
+    <value>Child session {0} is locked. Unlock it in the preview.</value>
+  </data>
+  <data name="LockoutWarning" xml:space="preserve">
+    <value>Each time you save, Windows checks your password once. Too many failed attempts can lock your account. Check your password before trying again.</value>
+  </data>
+  <data name="LogDirectoryLink" xml:space="preserve">
+    <value>The log folder is a file system link.</value>
+  </data>
+  <data name="LogOpenError" xml:space="preserve">
+    <value>Couldn't open the log folder: {0}</value>
+  </data>
+  <data name="LogRetention" xml:space="preserve">
+    <value>Shows the latest {0} entries. Logs are kept for {1} days. The oldest files are removed first if the folder exceeds {2} MiB or {3} files.</value>
+  </data>
+  <data name="LogTruncated" xml:space="preserve">
+    <value>… (entry truncated)</value>
+  </data>
+  <data name="LogWriteError" xml:space="preserve">
+    <value>[{0:HH:mm:ss}] WARNING  Couldn't write to the local log: {1}</value>
+  </data>
+  <data name="LoginPending" xml:space="preserve">
+    <value>Sign-in hasn't finished in the child session.</value>
+  </data>
+  <data name="LogonFailure" xml:space="preserve">
+    <value>Disconnected because sign-in failed (RDP code 2055).</value>
+  </data>
+  <data name="MachineRun" xml:space="preserve">
+    <value>All users</value>
+  </data>
+  <data name="MainDesktop" xml:space="preserve">
+    <value>Main desktop</value>
+  </data>
+  <data name="MainResolutionError" xml:space="preserve">
+    <value>Couldn't read the main display resolution. Restoring only the UU stream (0x{0:X8}).</value>
+  </data>
+  <data name="ManageCredentialsError" xml:space="preserve">
+    <value>Couldn't manage saved credentials</value>
+  </data>
+  <data name="ManagedByPolicy" xml:space="preserve">
+    <value>Managed by system policy</value>
+  </data>
+  <data name="ManagedSessionChanged" xml:space="preserve">
+    <value>Process {0} is now in session {2} instead of child session {1}.</value>
+  </data>
+  <data name="ManagedSessionError" xml:space="preserve">
+    <value>Couldn't read the current session ID for managed process {0}.</value>
+  </data>
+  <data name="ManifestInvalid" xml:space="preserve">
+    <value>Couldn't verify the file list for this version. Check stopped.</value>
+  </data>
+  <data name="ManifestSize" xml:space="preserve">
+    <value>Unexpected manifest or signature size.</value>
+  </data>
+  <data name="ManifestUnavailable" xml:space="preserve">
+    <value>Couldn't download the file list for this version. Check your connection and try again.</value>
+  </data>
+  <data name="ManualSignIn" xml:space="preserve">
+    <value>Windows requires manual sign-in. Remote Desktop disconnected (code 8455).</value>
+  </data>
+  <data name="Maximize" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="MicrosoftAccount" xml:space="preserve">
+    <value>Microsoft account</value>
+  </data>
+  <data name="MicrosoftAccountHelp" xml:space="preserve">
+    <value>Use the password for the Microsoft account you use to sign in to this PC. If you've forgotten it, verify your identity on Microsoft's website to reset it.</value>
+  </data>
+  <data name="MicrosoftMaintenance" xml:space="preserve">
+    <value>Microsoft product maintenance</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="MinimizeTray" xml:space="preserve">
+    <value>Minimize to system tray</value>
+  </data>
+  <data name="MissingArguments" xml:space="preserve">
+    <value>The agent requires both --pipe-name and --authentication-token.</value>
+  </data>
+  <data name="MissingEntryBackup" xml:space="preserve">
+    <value>Original entry backup missing</value>
+  </data>
+  <data name="MissingFile" xml:space="preserve">
+    <value>Missing    {0}</value>
+  </data>
+  <data name="MissingFrame" xml:space="preserve">
+    <value>Home screen frame missing.</value>
+  </data>
+  <data name="MissingInputReply" xml:space="preserve">
+    <value>The session agent didn't return an input test result.</value>
+  </data>
+  <data name="MissingLoop" xml:space="preserve">
+    <value>A running UI message loop is required. Only one connection is allowed.</value>
+  </data>
+  <data name="MissingPng" xml:space="preserve">
+    <value>The child session didn't return a PNG image.</value>
+  </data>
+  <data name="MissingShortcutBackup" xml:space="preserve">
+    <value>Original shortcut backup missing</value>
+  </data>
+  <data name="MissingTarget" xml:space="preserve">
+    <value>Target file unavailable</value>
+  </data>
+  <data name="MissingUsername" xml:space="preserve">
+    <value>The Windows credential doesn't contain a user name.</value>
+  </data>
+  <data name="MouseAdmin" xml:space="preserve">
+    <value>The active app in the child session is running as administrator. Run Sidetto as administrator to use relative mouse input.</value>
+  </data>
+  <data name="MouseButton" xml:space="preserve">
+    <value>Only the left, right and middle mouse buttons are supported.</value>
+  </data>
+  <data name="MouseDisabledTip" xml:space="preserve">
+    <value>Turn off view-only mode to use relative mouse input.</value>
+  </data>
+  <data name="MouseElevation" xml:space="preserve">
+    <value>The elevated mouse helper requires an elevated host running under the same account.</value>
+  </data>
+  <data name="MouseNotReady" xml:space="preserve">
+    <value>The child desktop can't receive mouse input right now.</value>
+  </data>
+  <data name="MouseNotReceived" xml:space="preserve">
+    <value>The child session didn't receive mouse movement.</value>
+  </data>
+  <data name="MouseOff" xml:space="preserve">
+    <value>Relative mouse input off</value>
+  </data>
+  <data name="MouseOn" xml:space="preserve">
+    <value>Relative mouse input on</value>
+  </data>
+  <data name="MouseOnly" xml:space="preserve">
+    <value>The elevated helper only accepts mouse movement.</value>
+  </data>
+  <data name="MousePauseHint" xml:space="preserve">
+    <value>Relative mouse input will resume when you turn off view-only mode.</value>
+  </data>
+  <data name="MousePaused" xml:space="preserve">
+    <value>Relative mouse input paused</value>
+  </data>
+  <data name="MouseReady" xml:space="preserve">
+    <value>Relative mouse input is ready.</value>
+  </data>
+  <data name="MouseRejected" xml:space="preserve">
+    <value>The Windows Remote Desktop control couldn't enable relative mouse input.</value>
+  </data>
+  <data name="MouseSaveError" xml:space="preserve">
+    <value>Relative mouse settings applied but couldn't be saved.</value>
+  </data>
+  <data name="MouseSettingsMissing" xml:space="preserve">
+    <value>The Remote Desktop control didn't return mouse settings.</value>
+  </data>
+  <data name="MouseStopped" xml:space="preserve">
+    <value>Relative mouse input turned off. {0}</value>
+  </data>
+  <data name="MouseTip" xml:space="preserve">
+    <value>The pointer stays in the game while you look around and moves freely in menus. Hold Alt to move it outside the window.</value>
+  </data>
+  <data name="MultipleToDesk" xml:space="preserve">
+    <value>Multiple ToDesk remote control processes found. Keeping the current connection.</value>
+  </data>
+  <data name="MustChangePassword" xml:space="preserve">
+    <value>Change your password before signing in</value>
+  </data>
+  <data name="Mute" xml:space="preserve">
+    <value>Mute session audio</value>
+  </data>
+  <data name="MuteTip" xml:space="preserve">
+    <value>Turn this off to play session audio on this PC. Changing the setting briefly reconnects Sidetto. Your apps stay open, but Windows may ask you to sign in again if you haven't saved your credentials.</value>
+  </data>
+  <data name="NativeMouse" xml:space="preserve">
+    <value>Configure native mouse mode before connecting. Use ChildMouseRelay while connected.</value>
+  </data>
+  <data name="NetworkInterrupted" xml:space="preserve">
+    <value>Connection lost. Try again later.</value>
+  </data>
+  <data name="NetworkRetry" xml:space="preserve">
+    <value>Connection lost. Retrying…</value>
+  </data>
+  <data name="NoActionBackup" xml:space="preserve">
+    <value>The original task action backup is missing.</value>
+  </data>
+  <data name="NoChild" xml:space="preserve">
+    <value>No child session.</value>
+  </data>
+  <data name="NoChildSession" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="NoCredentialTip" xml:space="preserve">
+    <value>Save your Windows account password to fill it in automatically, or enter it when you connect.</value>
+  </data>
+  <data name="NoEditableItems" xml:space="preserve">
+    <value>No startup apps are available to change for this account.</value>
+  </data>
+  <data name="NoLogonServers" xml:space="preserve">
+    <value>Windows couldn't reach a sign-in server. Check your work or school network connection.</value>
+  </data>
+  <data name="NoMessageLoop" xml:space="preserve">
+    <value>No window message loop is available.</value>
+  </data>
+  <data name="NoOriginalSession" xml:space="preserve">
+    <value>The child session ended or changed. Reconnection canceled.</value>
+  </data>
+  <data name="NoReleaseNotes" xml:space="preserve">
+    <value>No release notes are available for this version.</value>
+  </data>
+  <data name="NoReleases" xml:space="preserve">
+    <value>The release server returned an empty response.</value>
+  </data>
+  <data name="NoRemote" xml:space="preserve">
+    <value>No remote connection</value>
+  </data>
+  <data name="NoRemoteHistory" xml:space="preserve">
+    <value>No recent remote connections.</value>
+  </data>
+  <data name="NoRepair" xml:space="preserve">
+    <value>Online repair isn't available for this build.</value>
+  </data>
+  <data name="NoRepository" xml:space="preserve">
+    <value>No release repository is configured for this build.</value>
+  </data>
+  <data name="NoSession" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="NoSignOutTarget" xml:space="preserve">
+    <value>There's no child session to sign out of.</value>
+  </data>
+  <data name="NoStream" xml:space="preserve">
+    <value>No active stream</value>
+  </data>
+  <data name="NotConfirmed" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="NotConnectedHere" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="NotConnectedPreview" xml:space="preserve">
+    <value>The preview isn't connected.</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="NotReceived" xml:space="preserve">
+    <value>not received</value>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>Changes weren't saved.</value>
+  </data>
+  <data name="NoticeDate" xml:space="preserve">
+    <value>MMM d, yyyy</value>
+  </data>
+  <data name="NoticeStateError" xml:space="preserve">
+    <value>Couldn't load or save the read status for project announcements.</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>Project news   ·   {0}</value>
+  </data>
+  <data name="NullArgument" xml:space="preserve">
+    <value>Argument {0} is null.</value>
+  </data>
+  <data name="ObserverMissing" xml:space="preserve">
+    <value>Couldn't create a session observer. Connection canceled.</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="OnlineRepairMissing" xml:space="preserve">
+    <value>Online repair is unavailable. Reinstall using the installer for this version.</value>
+  </data>
+  <data name="OpenAdvanced" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="OpenIssueError" xml:space="preserve">
+    <value>Couldn't open issue #5. {0}</value>
+  </data>
+  <data name="OpenLogs" xml:space="preserve">
+    <value>Open log folder</value>
+  </data>
+  <data name="Os" xml:space="preserve">
+    <value>Operating system</value>
+  </data>
+  <data name="OtherSessions" xml:space="preserve">
+    <value>Another session is active or connecting.</value>
+  </data>
+  <data name="OtherTask" xml:space="preserve">
+    <value>Shared task or another user's task</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>Session overview</value>
+  </data>
+  <data name="PackageStartup" xml:space="preserve">
+    <value>Packaged app</value>
+  </data>
+  <data name="PaperClip" xml:space="preserve">
+    <value>Paper clip</value>
+  </data>
+  <data name="ParentEqualsChild" xml:space="preserve">
+    <value>Can't start the app. Windows reported the same ID for both sessions ({0}).</value>
+  </data>
+  <data name="ParentRestored" xml:space="preserve">
+    <value>Reconnected the main desktop to the local console. Input works in the child session.</value>
+  </data>
+  <data name="ParentSession" xml:space="preserve">
+    <value>Parent session</value>
+  </data>
+  <data name="ParentSignOutBlocked" xml:space="preserve">
+    <value>Can't sign out of session {0} because it's the parent session.</value>
+  </data>
+  <data name="ParentTimeout" xml:space="preserve">
+    <value>Windows accepted the request. Timed out waiting for both desktops to be ready.</value>
+  </data>
+  <data name="ParentWithoutChild" xml:space="preserve">
+    <value>Can't start the app. Parent session {0} has no child session.</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="PasswordHelp" xml:space="preserve">
+    <value>PIN or password? How do I reset my password?</value>
+  </data>
+  <data name="PasswordHint" xml:space="preserve">
+    <value>Enter your Windows account password here. A Windows Hello PIN won't work.</value>
+  </data>
+  <data name="PasswordRequired" xml:space="preserve">
+    <value>Enter your Windows account password.</value>
+  </data>
+  <data name="PasswordTooLong" xml:space="preserve">
+    <value>The password exceeds the Windows Credential Manager size limit.</value>
+  </data>
+  <data name="Pause15" xml:space="preserve">
+    <value>Pause for 15 min</value>
+  </data>
+  <data name="Pause30" xml:space="preserve">
+    <value>Pause for 30 min</value>
+  </data>
+  <data name="PauseHour" xml:space="preserve">
+    <value>Pause for 1 hour</value>
+  </data>
+  <data name="PauseRemaining" xml:space="preserve">
+    <value>Automatic recovery paused ({0} min left).</value>
+  </data>
+  <data name="PauseUntilSignOut" xml:space="preserve">
+    <value>Until sign-out</value>
+  </data>
+  <data name="PausedUntilSignOut" xml:space="preserve">
+    <value>Automatic recovery is paused until you sign out of this child session.</value>
+  </data>
+  <data name="PipeIdentityError" xml:space="preserve">
+    <value>The named pipe client isn't the expected agent in the target session.</value>
+  </data>
+  <data name="PipeQueryError" xml:space="preserve">
+    <value>Couldn't read the named pipe client's process ID (Win32 {0}).</value>
+  </data>
+  <data name="PreferenceNotSaved" xml:space="preserve">
+    <value>Couldn't save your selection.</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Getting ready</value>
+  </data>
+  <data name="PreparingConnection" xml:space="preserve">
+    <value>Connecting with {0} at {1}.</value>
+  </data>
+  <data name="PreparingInstall" xml:space="preserve">
+    <value>Preparing to install. {0} will reopen when it's done.</value>
+  </data>
+  <data name="PreparingReconnect" xml:space="preserve">
+    <value>Getting ready to reconnect</value>
+  </data>
+  <data name="PreparingRepair" xml:space="preserve">
+    <value>Preparing to repair…</value>
+  </data>
+  <data name="PressShortcut" xml:space="preserve">
+    <value>Press a shortcut</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="PreviewBusy" xml:space="preserve">
+    <value>Wait until Remote Desktop connects before changing preview settings.</value>
+  </data>
+  <data name="PreviewChanged" xml:space="preserve">
+    <value>The original session has changed.</value>
+  </data>
+  <data name="PreviewRegion" xml:space="preserve">
+    <value>Couldn't update the rounded corners of the preview window.</value>
+  </data>
+  <data name="PreviewScale" xml:space="preserve">
+    <value>Scaling</value>
+  </data>
+  <data name="PreviewUnavailable" xml:space="preserve">
+    <value>Preview unavailable</value>
+  </data>
+  <data name="ProcessPathError" xml:space="preserve">
+    <value>Couldn't verify the full path of process {0}.</value>
+  </data>
+  <data name="ProcessStartTime" xml:space="preserve">
+    <value>Couldn't read the start time of process {0}.</value>
+  </data>
+  <data name="ProcessingStartup" xml:space="preserve">
+    <value>Updating startup entries ({0})…</value>
+  </data>
+  <data name="ProtectedAction" xml:space="preserve">
+    <value>Check the original protected action</value>
+  </data>
+  <data name="ProtectedLink" xml:space="preserve">
+    <value>The protected startup folder is a reparse point.</value>
+  </data>
+  <data name="ProtectedPermissions" xml:space="preserve">
+    <value>Unexpected permissions on the protected startup folder.</value>
+  </data>
+  <data name="ProtectedTask" xml:space="preserve">
+    <value>Elevated tasks require a fixed, protected folder.</value>
+  </data>
+  <data name="ProtocolVersion" xml:space="preserve">
+    <value>Unsupported protocol version {0}.</value>
+  </data>
+  <data name="QueryFailed" xml:space="preserve">
+    <value>Check failed</value>
+  </data>
+  <data name="RdpAdvanced" xml:space="preserve">
+    <value>RDP ActiveX doesn't provide AdvancedSettings9.</value>
+  </data>
+  <data name="RdpConnected" xml:space="preserve">
+    <value>Remote Desktop connected. Waiting for Windows sign-in.</value>
+  </data>
+  <data name="RdpConnecting" xml:space="preserve">
+    <value>Connecting to Remote Desktop on this PC.</value>
+  </data>
+  <data name="RdpConnection" xml:space="preserve">
+    <value>RDP connection</value>
+  </data>
+  <data name="RdpDisconnectError" xml:space="preserve">
+    <value>Couldn't disconnect Remote Desktop</value>
+  </data>
+  <data name="RdpDisconnected" xml:space="preserve">
+    <value>Remote Desktop disconnected (code {0}).</value>
+  </data>
+  <data name="RdpDisposed" xml:space="preserve">
+    <value>The Remote Desktop control has been released.</value>
+  </data>
+  <data name="RdpFatal" xml:space="preserve">
+    <value>The Remote Desktop control reported a fatal error (code {0}).</value>
+  </data>
+  <data name="RdpNotCreated" xml:space="preserve">
+    <value>Create the RDP ActiveX control before accessing its COM interfaces.</value>
+  </data>
+  <data name="RdpPropertyUnconfirmed" xml:space="preserve">
+    <value>Couldn't verify that RDP ActiveX enabled {0}.</value>
+  </data>
+  <data name="RdpRecoveryHelp" xml:space="preserve">
+    <value>When you disconnect from this PC after using Windows Remote Desktop, the child session may stop responding to keyboard and mouse input. {0} tries to reconnect the main desktop to the local console if it's available, then checks input again. If you locked the PC, it stays locked. Requires administrator access.</value>
+  </data>
+  <data name="RdpRefused" xml:space="preserve">
+    <value>Remote Desktop declined to disconnect (0x{0:X8}).</value>
+  </data>
+  <data name="RdpSignedIn" xml:space="preserve">
+    <value>Windows sign-in complete.</value>
+  </data>
+  <data name="RdpSta" xml:space="preserve">
+    <value>RDP ActiveX requires an STA UI thread.</value>
+  </data>
+  <data name="RdpStringMismatch" xml:space="preserve">
+    <value>RDP ActiveX property {0} returned “{1}”. Expected “{2}”.</value>
+  </data>
+  <data name="RdpThread" xml:space="preserve">
+    <value>Call RDP ActiveX on the UI thread that created it.</value>
+  </data>
+  <data name="RdpTimeout" xml:space="preserve">
+    <value>The Remote Desktop connection timed out (code 264).</value>
+  </data>
+  <data name="RdpUnknown" xml:space="preserve">
+    <value>Unknown Remote Desktop event ({0}, code {1}).</value>
+  </data>
+  <data name="RdpUnknownState" xml:space="preserve">
+    <value>RDP status unknown</value>
+  </data>
+  <data name="RdpValueMismatch" xml:space="preserve">
+    <value>RDP ActiveX property {0} returned {1}. Expected {2}.</value>
+  </data>
+  <data name="ReadCredentialError" xml:space="preserve">
+    <value>Couldn't read child session credentials from Windows.</value>
+  </data>
+  <data name="ReadFailed" xml:space="preserve">
+    <value>Read failed</value>
+  </data>
+  <data name="ReadInterrupted" xml:space="preserve">
+    <value>Connection lost while reading the download.</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="ReadStartupError" xml:space="preserve">
+    <value>Couldn't read startup entries. {0}</value>
+  </data>
+  <data name="ReadStartupFailed" xml:space="preserve">
+    <value>Couldn't read startup entries. Scan again.</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="ReadyToInstall" xml:space="preserve">
+    <value>{0} is ready to install.</value>
+  </data>
+  <data name="Reconnect" xml:space="preserve">
+    <value>Reconnect</value>
+  </data>
+  <data name="ReconnectAfterSwitch" xml:space="preserve">
+    <value>2 / 3  Sidetto will reconnect shortly. Your apps will stay open.</value>
+  </data>
+  <data name="ReconnectCanceled" xml:space="preserve">
+    <value>The original child session changed. Automatic reconnection canceled.</value>
+  </data>
+  <data name="ReconnectError" xml:space="preserve">
+    <value>Couldn't reconnect to the original child session. {0}</value>
+  </data>
+  <data name="ReconnectOptions" xml:space="preserve">
+    <value>Windows is showing reconnection options</value>
+  </data>
+  <data name="ReconnectingChild" xml:space="preserve">
+    <value>Reconnecting to the child session</value>
+  </data>
+  <data name="RecoveryAction" xml:space="preserve">
+    <value>Recovery</value>
+  </data>
+  <data name="RecoveryChanged" xml:space="preserve">
+    <value>The main desktop is still connected, or the child session changed or locked.</value>
+  </data>
+  <data name="RecoveryError" xml:space="preserve">
+    <value>Child session {0} couldn't restore the main desktop automatically: {1}</value>
+  </data>
+  <data name="RecoveryOff" xml:space="preserve">
+    <value>Desktop recovery off</value>
+  </data>
+  <data name="RecoveryPermission" xml:space="preserve">
+    <value>Desktop recovery permissions</value>
+  </data>
+  <data name="RecoveryReadError" xml:space="preserve">
+    <value>Couldn't load session recovery settings. Automatic recovery is off for now.</value>
+  </data>
+  <data name="RedirectLimit" xml:space="preserve">
+    <value>Too many redirects from the download source.</value>
+  </data>
+  <data name="RedirectUnsupported" xml:space="preserve">
+    <value>The download source redirected to an unsupported address.</value>
+  </data>
+  <data name="ReleaseListLimit" xml:space="preserve">
+    <value>Too many releases to check them all.</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>What's new</value>
+  </data>
+  <data name="ReleasePaused" xml:space="preserve">
+    <value>Installation is paused for this version. Check for updates or try again later.</value>
+  </data>
+  <data name="RemindLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="ReminderSaveError" xml:space="preserve">
+    <value>Couldn't save your choice to stop reminders.</value>
+  </data>
+  <data name="RemoteAccess" xml:space="preserve">
+    <value>Remote access</value>
+  </data>
+  <data name="RemoteCheckFailed" xml:space="preserve">
+    <value>Couldn't check remote access. See the activity log on the main desktop.</value>
+  </data>
+  <data name="RemoteConnections" xml:space="preserve">
+    <value>Remote access</value>
+  </data>
+  <data name="RemoteControlActive" xml:space="preserve">
+    <value>Under remote control</value>
+  </data>
+  <data name="RemoteDesktop" xml:space="preserve">
+    <value>Remote Desktop</value>
+  </data>
+  <data name="RemoteDisconnect" xml:space="preserve">
+    <value>The remote user disconnected (RDP code 2).</value>
+  </data>
+  <data name="RemoteInChild" xml:space="preserve">
+    <value>{0} · Viewing child session</value>
+  </data>
+  <data name="RemoteResolution" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="RemoveCredentials" xml:space="preserve">
+    <value>Remove credentials</value>
+  </data>
+  <data name="RemoveCredentialsDetail" xml:space="preserve">
+    <value>This removes the sign-in details {0} saved for child sessions. Your Windows account stays on this PC.</value>
+  </data>
+  <data name="RemoveCredentialsError" xml:space="preserve">
+    <value>Couldn't remove saved credentials</value>
+  </data>
+  <data name="RemoveCredentialsQuestion" xml:space="preserve">
+    <value>Remove saved credentials?</value>
+  </data>
+  <data name="RemoveSaved" xml:space="preserve">
+    <value>Remove saved credentials</value>
+  </data>
+  <data name="RepairApply" xml:space="preserve">
+    <value>Repair and apply</value>
+  </data>
+  <data name="RepairCanceled" xml:space="preserve">
+    <value>Repair canceled. Your session is still connected.</value>
+  </data>
+  <data name="RepairCount" xml:space="preserve">
+    <value>Files that need repair: {0}</value>
+  </data>
+  <data name="RepairDamaged" xml:space="preserve">
+    <value>The repair tool is damaged. Use Advanced settings in Sidetto to repair it.</value>
+  </data>
+  <data name="RepairDetail" xml:space="preserve">
+    <value>Sidetto will download the installer for this version ({0:0.#} MB). Your settings and saved credentials will be kept.</value>
+  </data>
+  <data name="RepairEntryError" xml:space="preserve">
+    <value>Couldn't verify the repair tool.</value>
+  </data>
+  <data name="RepairFailed" xml:space="preserve">
+    <value>Sidetto repair incomplete</value>
+  </data>
+  <data name="RepairIncomplete" xml:space="preserve">
+    <value>Repair incomplete</value>
+  </data>
+  <data name="RepairLink" xml:space="preserve">
+    <value>Repair stopped because the installation folder contains a link. Check {0}</value>
+  </data>
+  <data name="RepairLocation" xml:space="preserve">
+    <value>This folder or version doesn't match the installed copy. Open Sidetto Repair Tool from the Start menu.</value>
+  </data>
+  <data name="RepairMismatch" xml:space="preserve">
+    <value>Some files still differ from the release manifest. Download the installer again.</value>
+  </data>
+  <data name="RepairOffline" xml:space="preserve">
+    <value>Online repair is unavailable. Use the installer for this version to reinstall Sidetto.</value>
+  </data>
+  <data name="RepairPercent" xml:space="preserve">
+    <value>Downloading installer for repair… {0}%</value>
+  </data>
+  <data name="RepairProgress" xml:space="preserve">
+    <value>Repair progress</value>
+  </data>
+  <data name="RepairReady" xml:space="preserve">
+    <value>Installer verified. Repair replaces the files for this version and restarts Sidetto.</value>
+  </data>
+  <data name="RepairRestart" xml:space="preserve">
+    <value>Repair and restart</value>
+  </data>
+  <data name="RepairTasks" xml:space="preserve">
+    <value>Repair sign-in tasks</value>
+  </data>
+  <data name="RepairTasksHint" xml:space="preserve">
+    <value>Select the tasks to repair. They will keep using the new account even if you restore their startup settings.</value>
+  </data>
+  <data name="RepairTitle" xml:space="preserve">
+    <value>Sidetto Repair Tool</value>
+  </data>
+  <data name="RepeatPolicyUnknown" xml:space="preserve">
+    <value>Unknown policy for overlapping tasks.</value>
+  </data>
+  <data name="RepeatUnknown" xml:space="preserve">
+    <value>The app may limit how many instances can run.</value>
+  </data>
+  <data name="RequestDisconnect" xml:space="preserve">
+    <value>Disconnecting Remote Desktop. The child session will stay open.</value>
+  </data>
+  <data name="RequiresAdmin" xml:space="preserve">
+    <value>Run Sidetto as administrator to enable this option.</value>
+  </data>
+  <data name="Rescan" xml:space="preserve">
+    <value>Scan again to see the current settings. {0}</value>
+  </data>
+  <data name="ReservedSessionId" xml:space="preserve">
+    <value>Windows reserves 0xFFFFFFFF for invalid session IDs.</value>
+  </data>
+  <data name="ResetAtSignIn" xml:space="preserve">
+    <value>On the Windows sign-in screen, select Password, then I forgot my password.</value>
+  </data>
+  <data name="ResetMicrosoft" xml:space="preserve">
+    <value>Reset your Microsoft account password</value>
+  </data>
+  <data name="Resetting" xml:space="preserve">
+    <value>Resetting</value>
+  </data>
+  <data name="ResolutionBeforeRecovery" xml:space="preserve">
+    <value>Before UU recovery, the main display was {0} × {1} and the child session was {2} × {3}.</value>
+  </data>
+  <data name="ResolutionCheckError" xml:space="preserve">
+    <value>Couldn't verify the main display settings after UU recovery (0x{0:X8}).</value>
+  </data>
+  <data name="ResolutionInvalid" xml:space="preserve">
+    <value>Desktop dimensions must meet the RemoteDesktopResolution limits.</value>
+  </data>
+  <data name="ResolutionKept" xml:space="preserve">
+    <value>The main display changed after UU recovery. Keeping {0} × {1}.</value>
+  </data>
+  <data name="ResolutionRestored" xml:space="preserve">
+    <value>The main display changed to {0} × {1} after UU recovery. Restored {2}.</value>
+  </data>
+  <data name="ResolutionUnconfirmed" xml:space="preserve">
+    <value>Couldn't confirm the display returned to {0}. Check Windows display settings.</value>
+  </data>
+  <data name="ResponseMismatch" xml:space="preserve">
+    <value>The agent returned a different session ID.</value>
+  </data>
+  <data name="RestartFailed" xml:space="preserve">
+    <value>Sidetto couldn't restart automatically</value>
+  </data>
+  <data name="RestartFallback" xml:space="preserve">
+    <value>Couldn't restart from the desktop. Using your startup settings. {0}</value>
+  </data>
+  <data name="RestartManually" xml:space="preserve">
+    <value>Update installed. Open Sidetto from the Start menu.
+
+{0}</value>
+  </data>
+  <data name="AssistantRestarting" xml:space="preserve">
+    <value>Restarting the assistant in session {0}.</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="RestoreAfterDisconnect" xml:space="preserve">
+    <value>Restore on disconnect</value>
+  </data>
+  <data name="RestoreBatch" xml:space="preserve">
+    <value>These apps will follow your Windows startup settings when you sign in to a child session.
+
+Apps to change: {0}
+Unchanged: {1}</value>
+  </data>
+  <data name="RestoreDesktop" xml:space="preserve">
+    <value>Switch to main desktop…</value>
+  </data>
+  <data name="RestoreInputHint" xml:space="preserve">
+    <value>Try to restore keyboard and mouse input in the child session when another device disconnects from Remote Desktop. Your main desktop may appear on this PC's screen.</value>
+  </data>
+  <data name="RestoreKeyboard" xml:space="preserve">
+    <value>Couldn't restore keyboard input on the sign-in screen. {0}</value>
+  </data>
+  <data name="RestoreNow" xml:space="preserve">
+    <value>Switch now</value>
+  </data>
+  <data name="RestoreOnly" xml:space="preserve">
+    <value>Restore only</value>
+  </data>
+  <data name="RestoreReminder" xml:space="preserve">
+    <value>Show UU reminders again</value>
+  </data>
+  <data name="RestoreStream" xml:space="preserve">
+    <value>Switch to main desktop…</value>
+  </data>
+  <data name="RestoreUuBody" xml:space="preserve">
+    <value>UU Remote is showing the child session. Switching desktops will briefly disconnect UU Remote and may pause running scripts.&#xD;
+&#xD;
+You can also switch back later under Remote access.</value>
+  </data>
+  <data name="RestoreUuTitle" xml:space="preserve">
+    <value>Switch UU Remote back to the main desktop?</value>
+  </data>
+  <data name="RetryDownload" xml:space="preserve">
+    <value>Download again</value>
+  </data>
+  <data name="RetryOnce" xml:space="preserve">
+    <value>Will try again shortly.</value>
+  </data>
+  <data name="Retrying" xml:space="preserve">
+    <value>Retrying connection</value>
+  </data>
+  <data name="RunAsAdmin" xml:space="preserve">
+    <value>Run as administrator on startup</value>
+  </data>
+  <data name="RunPathLimit" xml:space="preserve">
+    <value>The startup path exceeds the Windows Run key length limit.</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="RuntimeParameters" xml:space="preserve">
+    <value>Task takes arguments at run time</value>
+  </data>
+  <data name="SaveAnyway" xml:space="preserve">
+    <value>Save anyway</value>
+  </data>
+  <data name="SaveCredentialError" xml:space="preserve">
+    <value>Couldn't save child session credentials in Windows.</value>
+  </data>
+  <data name="SaveCredentials" xml:space="preserve">
+    <value>Save credentials</value>
+  </data>
+  <data name="SaveCredentialsPrivacy" xml:space="preserve">
+    <value>Save your credentials to sign in automatically next time. They're stored in Windows Credential Manager on this PC and aren't uploaded.</value>
+  </data>
+  <data name="SaveCredentialsPrompt" xml:space="preserve">
+    <value>Save your sign-in credentials?</value>
+  </data>
+  <data name="SaveCredentialsReason" xml:space="preserve">
+    <value>Using your Windows account password can make signing in more reliable. If you usually use a PIN and connect without saving credentials, Windows may ask you to sign in again.</value>
+  </data>
+  <data name="SaveRecoveryError" xml:space="preserve">
+    <value>Session recovery settings applied but couldn't be saved.</value>
+  </data>
+  <data name="SaveUuError" xml:space="preserve">
+    <value>UU Remote settings applied but couldn't be saved.</value>
+  </data>
+  <data name="SavedCredentialTip" xml:space="preserve">
+    <value>Sidetto will use the credentials saved in Windows Credential Manager on this PC.</value>
+  </data>
+  <data name="SavedCredentials" xml:space="preserve">
+    <value>saved credentials</value>
+  </data>
+  <data name="SavedLocally" xml:space="preserve">
+    <value>Saved on this PC</value>
+  </data>
+  <data name="SavedLocallyUpdated" xml:space="preserve">
+    <value>Updated the credentials saved on this PC.</value>
+  </data>
+  <data name="SavedSignIn" xml:space="preserve">
+    <value>Connecting with credentials saved on this PC.</value>
+  </data>
+  <data name="Scaling" xml:space="preserve">
+    <value>Scaling</value>
+  </data>
+  <data name="ScalingHint" xml:space="preserve">
+    <value>Resolution applies when you connect. Fit to window can preserve proportions or stretch to fill.</value>
+  </data>
+  <data name="ScalingInvalid" xml:space="preserve">
+    <value>Unsupported scaling mode.</value>
+  </data>
+  <data name="ScanComplete" xml:space="preserve">
+    <value>Scan complete. Startup entries: {0} · Time: {1:F1} s</value>
+  </data>
+  <data name="ScanError" xml:space="preserve">
+    <value>Couldn't scan startup apps. {0}</value>
+  </data>
+  <data name="ScanNow" xml:space="preserve">
+    <value>Scan now</value>
+  </data>
+  <data name="ScanOnStartup" xml:space="preserve">
+    <value>Scan on startup</value>
+  </data>
+  <data name="ScanRetry" xml:space="preserve">
+    <value>Scan failed. Select Scan now to try again.</value>
+  </data>
+  <data name="ScanSaveError" xml:space="preserve">
+    <value>Couldn't save scan settings.</value>
+  </data>
+  <data name="ScanSettings" xml:space="preserve">
+    <value>Scan settings</value>
+  </data>
+  <data name="ScanTimeout" xml:space="preserve">
+    <value>Scan timed out.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Scanning startup apps…</value>
+  </data>
+  <data name="ScheduledLogon" xml:space="preserve">
+    <value>Scheduled task at logon</value>
+  </data>
+  <data name="SchedulerAction" xml:space="preserve">
+    <value>Couldn't configure the interactive Task Scheduler action.</value>
+  </data>
+  <data name="SchedulerConnect" xml:space="preserve">
+    <value>Couldn't connect to Windows Task Scheduler.</value>
+  </data>
+  <data name="SchedulerDenied" xml:space="preserve">
+    <value>Task Scheduler declined to start the temporary agent in session {0}.</value>
+  </data>
+  <data name="SchedulerMethod" xml:space="preserve">
+    <value>Task Scheduler COM method {0} returned null.</value>
+  </data>
+  <data name="SchedulerNull" xml:space="preserve">
+    <value>Schedule.Service returned null.</value>
+  </data>
+  <data name="SchedulerProperty" xml:space="preserve">
+    <value>Task Scheduler COM property {0} returned null.</value>
+  </data>
+  <data name="SchedulerRange" xml:space="preserve">
+    <value>Session ID {0} exceeds the Task Scheduler limit.</value>
+  </data>
+  <data name="SchedulerUnavailable" xml:space="preserve">
+    <value>Schedule.Service isn't registered. Can't launch a process in the child session.</value>
+  </data>
+  <data name="SecuredSettingsMissing" xml:space="preserve">
+    <value>RDP ActiveX doesn't provide SecuredSettings2.</value>
+  </data>
+  <data name="SecurityNotification" xml:space="preserve">
+    <value>Windows Security notification</value>
+  </data>
+  <data name="SeeSignIn" xml:space="preserve">
+    <value>Check the Windows sign-in screen</value>
+  </data>
+  <data name="SelectionSaveError" xml:space="preserve">
+    <value>Couldn't save your choice. The previous setting will apply next time.</value>
+  </data>
+  <data name="ServerDisconnect" xml:space="preserve">
+    <value>The Remote Desktop host closed the connection (code 3).</value>
+  </data>
+  <data name="ServiceError" xml:space="preserve">
+    <value>Service check failed</value>
+  </data>
+  <data name="ServicePaused" xml:space="preserve">
+    <value>Service paused</value>
+  </data>
+  <data name="ServicePausing" xml:space="preserve">
+    <value>Service pausing</value>
+  </data>
+  <data name="ServiceReadError" xml:space="preserve">
+    <value>Couldn't check Remote Desktop Services (TermService) on this PC. {0}</value>
+  </data>
+  <data name="ServiceResuming" xml:space="preserve">
+    <value>Service resuming</value>
+  </data>
+  <data name="ServiceStarting" xml:space="preserve">
+    <value>Service starting</value>
+  </data>
+  <data name="ServiceStopped" xml:space="preserve">
+    <value>Service stopped</value>
+  </data>
+  <data name="ServiceStopping" xml:space="preserve">
+    <value>Service stopping</value>
+  </data>
+  <data name="ServiceSummary" xml:space="preserve">
+    <value>Remote Desktop Services (TermService): {0}. The Remote Desktop control is ready.</value>
+  </data>
+  <data name="ServiceUnknown" xml:space="preserve">
+    <value>Service status unknown</value>
+  </data>
+  <data name="SessionConflict" xml:space="preserve">
+    <value>Windows reported a session conflict</value>
+  </data>
+  <data name="SessionDetails" xml:space="preserve">
+    <value>Parent session {0} {1}. Child sessions: {2}. Child session: {3}. Preview: {4}</value>
+  </data>
+  <data name="SessionIdChanged" xml:space="preserve">
+    <value>The session ID changed. Confirm again.</value>
+  </data>
+  <data name="SessionIdError" xml:space="preserve">
+    <value>Couldn't read the session ID for process {0}.</value>
+  </data>
+  <data name="SessionMismatch" xml:space="preserve">
+    <value>Process {0} isn't in session {1}.</value>
+  </data>
+  <data name="SessionMuted" xml:space="preserve">
+    <value>Session audio muted.</value>
+  </data>
+  <data name="SessionReadError" xml:space="preserve">
+    <value>Couldn't read session status. {0}</value>
+  </data>
+  <data name="SessionReplaced" xml:space="preserve">
+    <value>The original child session ended or changed. Sidetto won't start a replacement session.</value>
+  </data>
+  <data name="SessionSummary" xml:space="preserve">
+    <value>Child sessions: {0}. Main desktop: {1}. </value>
+  </data>
+  <data name="SessionTimeout" xml:space="preserve">
+    <value>No active child session after 30 seconds. Preview: {0}. Target: {1}{2}. Desktop locked: {3}. RDP sign-in complete: {4}. Sign-in code: {5}.</value>
+  </data>
+  <data name="SessionsEnabled" xml:space="preserve">
+    <value>Windows child sessions enabled.</value>
+  </data>
+  <data name="SessionsOff" xml:space="preserve">
+    <value>Child sessions are off</value>
+  </data>
+  <data name="SettingsMigration" xml:space="preserve">
+    <value>Couldn't migrate some settings. Sidetto will try again next time.</value>
+  </data>
+  <data name="SetupTask" xml:space="preserve">
+    <value>One-time setup or maintenance</value>
+  </data>
+  <data name="SharedEntry" xml:space="preserve">
+    <value>Shared by all users</value>
+  </data>
+  <data name="SharedStartup" xml:space="preserve">
+    <value>Startup folder (all users)</value>
+  </data>
+  <data name="ShortcutConflict" xml:space="preserve">
+    <value>This shortcut is in use in the child session. Choose another one.</value>
+  </data>
+  <data name="ShortcutFormat" xml:space="preserve">
+    <value>Use Ctrl, Alt or F1–F11</value>
+  </data>
+  <data name="ShortcutInUse" xml:space="preserve">
+    <value>Another app in the child session already uses {0}.</value>
+  </data>
+  <data name="ShortcutInvalid" xml:space="preserve">
+    <value>Invalid shortcut request.</value>
+  </data>
+  <data name="ShortcutKeys" xml:space="preserve">
+    <value>Use one to three distinct keys for the shortcut.</value>
+  </data>
+  <data name="ShortcutNoticeError" xml:space="preserve">
+    <value>Couldn't display shortcut feedback. {0}</value>
+  </data>
+  <data name="ShortcutOnly" xml:space="preserve">
+    <value>Only standard shortcuts are supported</value>
+  </data>
+  <data name="ShortcutSaveError" xml:space="preserve">
+    <value>Shortcut applied but couldn't be saved.</value>
+  </data>
+  <data name="ShortcutSuffix" xml:space="preserve">
+    <value> shortcut</value>
+  </data>
+  <data name="ShortcutTaken" xml:space="preserve">
+    <value>In use on this PC</value>
+  </data>
+  <data name="ShortcutTakenHint" xml:space="preserve">
+    <value>This shortcut is already in use on this PC. Choose a different shortcut.</value>
+  </data>
+  <data name="ShortcutTip" xml:space="preserve">
+    <value>Click to change. Press Esc to cancel or Delete to clear.</value>
+  </data>
+  <data name="ShortcutUnavailable" xml:space="preserve">
+    <value>Shortcuts aren't available in the remote desktop. {0}</value>
+  </data>
+  <data name="ShortcutUnreadable" xml:space="preserve">
+    <value>Couldn't read the shortcut</value>
+  </data>
+  <data name="ShowAssistant" xml:space="preserve">
+    <value>Show assistant</value>
+  </data>
+  <data name="ShowPassword" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="ShowReadOnly" xml:space="preserve">
+    <value>Show read-only entries ({0})</value>
+  </data>
+  <data name="SignInCode" xml:space="preserve">
+    <value>{0} (sign-in code {1}).</value>
+  </data>
+  <data name="SignInContinuing" xml:space="preserve">
+    <value>Windows is signing you in</value>
+  </data>
+  <data name="SignInDenied" xml:space="preserve">
+    <value>You don't have permission to sign in</value>
+  </data>
+  <data name="SignInEnding" xml:space="preserve">
+    <value>Windows is ending this sign-in attempt</value>
+  </data>
+  <data name="SignInFailed" xml:space="preserve">
+    <value>Windows couldn't sign you in and returned to the sign-in screen</value>
+  </data>
+  <data name="SignInFirst" xml:space="preserve">
+    <value>Sign in to the child session first</value>
+  </data>
+  <data name="SignInHours" xml:space="preserve">
+    <value>Your account can't sign in at this time of day. Try again later.</value>
+  </data>
+  <data name="SignInNotice" xml:space="preserve">
+    <value>Windows sent a sign-in notification</value>
+  </data>
+  <data name="SignInProperty" xml:space="preserve">
+    <value>RDP ActiveX rejected the sign-in property {0}.</value>
+  </data>
+  <data name="SignInRestricted" xml:space="preserve">
+    <value>Account restrictions prevented sign-in</value>
+  </data>
+  <data name="SignOutAccepted" xml:space="preserve">
+    <value>Windows accepted the request to sign out of child session {0}.</value>
+  </data>
+  <data name="SignOutAction" xml:space="preserve">
+    <value>Sign out of child session…</value>
+  </data>
+  <data name="SignOutChild" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="SignOutClose" xml:space="preserve">
+    <value>Sign out and close</value>
+  </data>
+  <data name="SignOutDetail" xml:space="preserve">
+    <value>All apps in the child session will close. You'll lose any unsaved work.</value>
+  </data>
+  <data name="SignOutError" xml:space="preserve">
+    <value>Couldn't sign out of the child session</value>
+  </data>
+  <data name="SignOutFailed" xml:space="preserve">
+    <value>Sign-out failed: {0}</value>
+  </data>
+  <data name="SignOutId" xml:space="preserve">
+    <value>Sign out of child session {0}?</value>
+  </data>
+  <data name="SignOutPrompt" xml:space="preserve">
+    <value>Sign out of the child session?</value>
+  </data>
+  <data name="SignOutRequested" xml:space="preserve">
+    <value>Windows accepted the request to sign out of the child session.</value>
+  </data>
+  <data name="SignOutSystemError" xml:space="preserve">
+    <value>{0} couldn't sign out of session {1} (Win32 {2}): {3}</value>
+  </data>
+  <data name="SignOutUnknown" xml:space="preserve">
+    <value>Couldn't verify child session {0} (Win32 {1}). Sign-out canceled.</value>
+  </data>
+  <data name="SignatureInvalid" xml:space="preserve">
+    <value>Invalid release signature. Update stopped.</value>
+  </data>
+  <data name="SkipAll" xml:space="preserve">
+    <value>Skip all</value>
+  </data>
+  <data name="SkipCredentialReminder" xml:space="preserve">
+    <value>Always connect without asking</value>
+  </data>
+  <data name="SkipNext" xml:space="preserve">
+    <value>Skip at next child session sign-in</value>
+  </data>
+  <data name="SkipSaveError" xml:space="preserve">
+    <value>Skipped for now. Couldn't save your choice for next time.</value>
+  </data>
+  <data name="SkipVersion" xml:space="preserve">
+    <value>Skip this version</value>
+  </data>
+  <data name="SourceIconMissing" xml:space="preserve">
+    <value>Download source icon missing for {0}</value>
+  </data>
+  <data name="SourceSaveError" xml:space="preserve">
+    <value>Download source changed but couldn't be saved.</value>
+  </data>
+  <data name="SourceSwitched" xml:space="preserve">
+    <value>Download interrupted. Switched to {0}.</value>
+  </data>
+  <data name="StandardActive" xml:space="preserve">
+    <value>You can connect to a child session. Run Sidetto as administrator to manage startup apps, restore your main desktop, or switch UU Remote and ToDesk back to it.</value>
+  </data>
+  <data name="StandardIcon" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="StandardRestore" xml:space="preserve">
+    <value>Restore the original action in the user folder with standard permissions</value>
+  </data>
+  <data name="StandardTask" xml:space="preserve">
+    <value>Use standard user permissions for this task</value>
+  </data>
+  <data name="StandardUser" xml:space="preserve">
+    <value>Standard user</value>
+  </data>
+  <data name="StartNull" xml:space="preserve">
+    <value>Process.Start returned null.</value>
+  </data>
+  <data name="StartOnSignIn" xml:space="preserve">
+    <value>Run at child session sign-in</value>
+  </data>
+  <data name="StartRepairError" xml:space="preserve">
+    <value>Couldn't start the repair. Reopen Sidetto Repair Tool.</value>
+  </data>
+  <data name="StartupAccess" xml:space="preserve">
+    <value>Startup app permissions</value>
+  </data>
+  <data name="StartupApps" xml:space="preserve">
+    <value>Startup apps</value>
+  </data>
+  <data name="StartupBusy" xml:space="preserve">
+    <value>Another window is changing startup settings.</value>
+  </data>
+  <data name="StartupFolder" xml:space="preserve">
+    <value>Startup folder</value>
+  </data>
+  <data name="StartupHint" xml:space="preserve">
+    <value>Turn an entry off to skip it the next time you sign in to a child session. Some apps can only run one instance at a time.</value>
+  </data>
+  <data name="StartupMigration" xml:space="preserve">
+    <value>Startup entries still using the old settings: {0}. Sidetto will try again next time.</value>
+  </data>
+  <data name="StartupMigrationFailed" xml:space="preserve">
+    <value>Couldn't migrate startup entries. Sidetto will try again next time.</value>
+  </data>
+  <data name="StartupOwner" xml:space="preserve">
+    <value>Couldn't identify the account for this startup entry.</value>
+  </data>
+  <data name="StartupPending" xml:space="preserve">
+    <value>Wait for Sidetto to finish updating startup apps before closing the window.</value>
+  </data>
+  <data name="StartupQueryError" xml:space="preserve">
+    <value>Couldn't start the Windows query.</value>
+  </data>
+  <data name="StartupReadError" xml:space="preserve">
+    <value>Windows couldn't read all startup entries.</value>
+  </data>
+  <data name="StateUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Session {0} · {1}</value>
+  </data>
+  <data name="StatusError" xml:space="preserve">
+    <value>Couldn't read session status: {0}</value>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>Couldn't read status</value>
+  </data>
+  <data name="StatusPending" xml:space="preserve">
+    <value>Session {0} · Unknown ({1})</value>
+  </data>
+  <data name="StatusSuffix" xml:space="preserve">
+    <value> status</value>
+  </data>
+  <data name="StatusUnavailable" xml:space="preserve">
+    <value>Session status unavailable&#xD;
+{0}</value>
+  </data>
+  <data name="StillSignedIn" xml:space="preserve">
+    <value>Child session {0} is still signed in</value>
+  </data>
+  <data name="StopsExisting" xml:space="preserve">
+    <value>Stops the running task before starting again</value>
+  </data>
+  <data name="StreamingChild" xml:space="preserve">
+    <value>Streaming child session</value>
+  </data>
+  <data name="StreamingMain" xml:space="preserve">
+    <value>Streaming main desktop</value>
+  </data>
+  <data name="Stretch" xml:space="preserve">
+    <value>stretch to fill</value>
+  </data>
+  <data name="StyleSaveError" xml:space="preserve">
+    <value>Button style applied but couldn't be saved.</value>
+  </data>
+  <data name="Sunlogin" xml:space="preserve">
+    <value>Sunlogin</value>
+  </data>
+  <data name="SunloginHint" xml:space="preserve">
+    <value>Sunlogin connects to your main desktop. Open {0} there to control a connected child session.</value>
+  </data>
+  <data name="SwitchDetail" xml:space="preserve">
+    <value>The other device will be able to see and control your main desktop.&#xD;
+&#xD;
+{0}&#xD;
+&#xD;
+Apps in the child session will stay open. Running scripts may pause.</value>
+  </data>
+  <data name="SwitchTitle" xml:space="preserve">
+    <value>Switch {0} to the main desktop?</value>
+  </data>
+  <data name="SwitchingDesktop" xml:space="preserve">
+    <value>1 / 3  Disconnecting briefly so {0} can switch to the main desktop.</value>
+  </data>
+  <data name="SwitchingSource" xml:space="preserve">
+    <value>Download interrupted. Switching sources…</value>
+  </data>
+  <data name="SwitchingUu" xml:space="preserve">
+    <value>Switching UU Remote to the main desktop</value>
+  </data>
+  <data name="SystemCallError" xml:space="preserve">
+    <value>{0} failed (Win32 {1}): {2}</value>
+  </data>
+  <data name="SystemCheck" xml:space="preserve">
+    <value>System check</value>
+  </data>
+  <data name="SystemFolder" xml:space="preserve">
+    <value>System or driver folder</value>
+  </data>
+  <data name="TakeControl" xml:space="preserve">
+    <value>Take control</value>
+  </data>
+  <data name="TargetChanged" xml:space="preserve">
+    <value>The connected session changed. Check the session again.</value>
+  </data>
+  <data name="TargetVerified" xml:space="preserve">
+    <value>Verified child session {0}</value>
+  </data>
+  <data name="TaskAccessUnknown" xml:space="preserve">
+    <value>Couldn't verify write access to this task</value>
+  </data>
+  <data name="TaskAdmin" xml:space="preserve">
+    <value>Administrator access required to edit this task</value>
+  </data>
+  <data name="TaskAdminRequired" xml:space="preserve">
+    <value>Administrator access is required to change this user's task.</value>
+  </data>
+  <data name="TaskBackupMissing" xml:space="preserve">
+    <value>Original task action backup missing</value>
+  </data>
+  <data name="TaskChanged" xml:space="preserve">
+    <value>The scheduled task changed.</value>
+  </data>
+  <data name="TaskIgnore" xml:space="preserve">
+    <value>Skips the new instance if the task is already running.</value>
+  </data>
+  <data name="TaskLaunchFailed" xml:space="preserve">
+    <value>Task Scheduler or the session agent couldn't finish starting the process.</value>
+  </data>
+  <data name="TaskNotFound" xml:space="preserve">
+    <value>Couldn't locate the original task.</value>
+  </data>
+  <data name="TaskParallel" xml:space="preserve">
+    <value>Starts another instance alongside the running task.</value>
+  </data>
+  <data name="TaskQueue" xml:space="preserve">
+    <value>Waits for the running task to finish.</value>
+  </data>
+  <data name="TaskStop" xml:space="preserve">
+    <value>Stops the running task before starting a new instance.</value>
+  </data>
+  <data name="TaskUnreadable" xml:space="preserve">
+    <value>Couldn't read the task definition</value>
+  </data>
+  <data name="TasksNeedingRepair" xml:space="preserve">
+    <value>Sign-in tasks to repair</value>
+  </data>
+  <data name="TimedOut" xml:space="preserve">
+    <value>Timed out. Try again later.</value>
+  </data>
+  <data name="Timeout" xml:space="preserve">
+    <value>The operation timed out. Try again later.</value>
+  </data>
+  <data name="ToDeskAuto" xml:space="preserve">
+    <value>Automatic desktop switching for ToDesk</value>
+  </data>
+  <data name="ToDeskBrief" xml:space="preserve">
+    <value>ToDesk connects to the child session each time. Turn this on to let {0} switch it back to the main desktop.</value>
+  </data>
+  <data name="ToDeskCheckError" xml:space="preserve">
+    <value>Couldn't check ToDesk. {0}</value>
+  </data>
+  <data name="ToDeskDetails" xml:space="preserve">
+    <value>Each time ToDesk connects to the child session, {0} will briefly disconnect RDP, wait for ToDesk to switch to the main desktop, then try to reconnect to the same session.&#xD;
+&#xD;
+The other device will be able to control your main desktop. Apps will stay open, but scripts may pause. Sidetto won't ask again.</value>
+  </data>
+  <data name="ToDeskDetected" xml:space="preserve">
+    <value>ToDesk connected to the main desktop. Reconnecting to the child session.</value>
+  </data>
+  <data name="ToDeskDisabled" xml:space="preserve">
+    <value>Automatic switching for ToDesk is off.</value>
+  </data>
+  <data name="ToDeskDisconnect" xml:space="preserve">
+    <value>ToDesk connected to the child session. Disconnecting RDP briefly. The session will stay open.</value>
+  </data>
+  <data name="ToDeskEffect" xml:space="preserve">
+    <value>{0} will disconnect from the child session, wait for ToDesk to switch to the main desktop, then try to reconnect to the same session.</value>
+  </data>
+  <data name="ToDeskEnabled" xml:space="preserve">
+    <value>Automatic switching is on. Sidetto will briefly reconnect when ToDesk connects to the child session.</value>
+  </data>
+  <data name="ToDeskHelp" xml:space="preserve">
+    <value>Each new ToDesk connection from another device opens the connected child session. When this happens, {0} tries to switch ToDesk back to the main desktop and reconnect to the same child session. The picture on the other device may briefly cut out.</value>
+  </data>
+  <data name="ToDeskMissing" xml:space="preserve">
+    <value>Install ToDesk to enable this option.</value>
+  </data>
+  <data name="ToDeskPath" xml:space="preserve">
+    <value>Couldn't verify the ToDesk service path.</value>
+  </data>
+  <data name="ToDeskPermission" xml:space="preserve">
+    <value>ToDesk permissions</value>
+  </data>
+  <data name="ToDeskProcess" xml:space="preserve">
+    <value>Couldn't verify the ToDesk remote control process.</value>
+  </data>
+  <data name="ToDeskPrompt" xml:space="preserve">
+    <value>Switch ToDesk back automatically?</value>
+  </data>
+  <data name="ToDeskReadError" xml:space="preserve">
+    <value>Couldn't load ToDesk settings. Recovery is off for now.</value>
+  </data>
+  <data name="ToDeskSaveError" xml:space="preserve">
+    <value>ToDesk settings applied but couldn't be saved.</value>
+  </data>
+  <data name="ToDeskSignature" xml:space="preserve">
+    <value>Couldn't verify ToDesk's digital signature.</value>
+  </data>
+  <data name="ToDeskTimeout" xml:space="preserve">
+    <value>The ToDesk check timed out.</value>
+  </data>
+  <data name="ToDeskUnconfirmed" xml:space="preserve">
+    <value>Couldn't confirm that ToDesk switched back. Check the screen on your other device.</value>
+  </data>
+  <data name="ToDeskUnknown" xml:space="preserve">
+    <value>Couldn't verify the ToDesk connection (0x{0:X8}).</value>
+  </data>
+  <data name="ToggleGameMouse" xml:space="preserve">
+    <value>Relative mouse</value>
+  </data>
+  <data name="ToggleWatch" xml:space="preserve">
+    <value>View-only mode</value>
+  </data>
+  <data name="TransferInterrupted" xml:space="preserve">
+    <value>The installer download was interrupted.</value>
+  </data>
+  <data name="TryAdmin" xml:space="preserve">
+    <value>Try running Sidetto as administrator.</value>
+  </data>
+  <data name="TryControl" xml:space="preserve">
+    <value>{0}
+Try taking control again under Current session.</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Not set</value>
+  </data>
+  <data name="UnassignedId" xml:space="preserve">
+    <value>unassigned</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="UnknownArgument" xml:space="preserve">
+    <value>Unknown agent argument {0}.</value>
+  </data>
+  <data name="UnknownCompatibility" xml:space="preserve">
+    <value>Compatibility unknown</value>
+  </data>
+  <data name="UnknownLock" xml:space="preserve">
+    <value>The lock status of child session {0} is unknown.</value>
+  </data>
+  <data name="UnknownOriginal" xml:space="preserve">
+    <value>Couldn't identify the original app.</value>
+  </data>
+  <data name="UnknownStartupState" xml:space="preserve">
+    <value>Couldn't verify startup status</value>
+  </data>
+  <data name="UnknownState" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="UnknownTaskPolicy" xml:space="preserve">
+    <value>Unrecognized policy for overlapping tasks</value>
+  </data>
+  <data name="UnlockChild" xml:space="preserve">
+    <value>Unlock the child session in the preview.</value>
+  </data>
+  <data name="UnlockRemote" xml:space="preserve">
+    <value>Unlock the remote desktop.</value>
+  </data>
+  <data name="UntrustedSource" xml:space="preserve">
+    <value>This build has no trusted update source or release key.</value>
+  </data>
+  <data name="Unverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="UnverifiedId" xml:space="preserve">
+    <value>ID {0}, status unknown ({1})</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>You're up to date.</value>
+  </data>
+  <data name="UpdateAvailable" xml:space="preserve">
+    <value>A new version of {0} is available</value>
+  </data>
+  <data name="UpdateBadge" xml:space="preserve">
+    <value>Settings · Update available</value>
+  </data>
+  <data name="UpdateChanged" xml:space="preserve">
+    <value>This update has changed or is on hold. Check for updates again.</value>
+  </data>
+  <data name="UpdateChangedTitle" xml:space="preserve">
+    <value>Update changed</value>
+  </data>
+  <data name="UpdateCheckError" xml:space="preserve">
+    <value>Couldn't check for updates. Try again later.</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>Sidetto update incomplete</value>
+  </data>
+  <data name="UpdateLocation" xml:space="preserve">
+    <value>Open the installed copy of Sidetto from the Start menu to update it.</value>
+  </data>
+  <data name="UpdateProgress" xml:space="preserve">
+    <value>Update download progress</value>
+  </data>
+  <data name="UpdateReady" xml:space="preserve">
+    <value>Download verified. {0} will reopen after installation.</value>
+  </data>
+  <data name="UpdateRequester" xml:space="preserve">
+    <value>Couldn't verify the app that requested the update.</value>
+  </data>
+  <data name="UpdateStartError" xml:space="preserve">
+    <value>Couldn't start the update</value>
+  </data>
+  <data name="UpdateTitle" xml:space="preserve">
+    <value>{0} update</value>
+  </data>
+  <data name="UpdaterExited" xml:space="preserve">
+    <value>The updater closed early. Reopen {0} and try again.</value>
+  </data>
+  <data name="UpdaterLaunchError" xml:space="preserve">
+    <value>Couldn't start the updater.</value>
+  </data>
+  <data name="UpdaterUserError" xml:space="preserve">
+    <value>Windows couldn't start the updater for this account.</value>
+  </data>
+  <data name="UpdaterVerification" xml:space="preserve">
+    <value>Couldn't verify the updater. Sidetto is still open.</value>
+  </data>
+  <data name="UserAccessError" xml:space="preserve">
+    <value>Couldn't verify the current user's permissions.</value>
+  </data>
+  <data name="UserNoAccess" xml:space="preserve">
+    <value>Your account can't edit this task</value>
+  </data>
+  <data name="UserRun" xml:space="preserve">
+    <value>Current user</value>
+  </data>
+  <data name="UserStartup" xml:space="preserve">
+    <value>Startup folder (current user)</value>
+  </data>
+  <data name="UserUnknown" xml:space="preserve">
+    <value>Couldn't identify the current Windows user.</value>
+  </data>
+  <data name="UsernameSyntax" xml:space="preserve">
+    <value>Check the format of your Windows user name and domain.</value>
+  </data>
+  <data name="UuAsk" xml:space="preserve">
+    <value>UU desktop recovery enabled. Sidetto will ask before reconnecting.</value>
+  </data>
+  <data name="UuAutoBrief" xml:space="preserve">
+    <value>If UU Remote restarts or updates, Sidetto can switch it back without asking.</value>
+  </data>
+  <data name="UuAutoHelp" xml:space="preserve">
+    <value>If UU Remote switches to the child session while {0} is running, Sidetto will switch it back to your main desktop automatically. The child session briefly disconnects and reconnects. Your apps stay open.</value>
+  </data>
+  <data name="UuAutoOn" xml:space="preserve">
+    <value>UU desktop recovery enabled. Sidetto can reconnect automatically.</value>
+  </data>
+  <data name="UuBriefDisconnect" xml:space="preserve">
+    <value>2 / 3  UU Remote will disconnect briefly. Sidetto will reconnect to the child session automatically.</value>
+  </data>
+  <data name="UuChanged" xml:space="preserve">
+    <value>The UU stream changed. Leaving it connected.</value>
+  </data>
+  <data name="UuCheckError" xml:space="preserve">
+    <value>Couldn't check UU Remote. {0}</value>
+  </data>
+  <data name="UuConfirm" xml:space="preserve">
+    <value>UU Remote will disconnect briefly and {0} will reconnect to the same child session. Your apps will stay open. Running scripts may pause.</value>
+  </data>
+  <data name="UuDesktopError" xml:space="preserve">
+    <value>Couldn't verify the main desktop. Skipped UU recovery. {0}</value>
+  </data>
+  <data name="UuDisconnect" xml:space="preserve">
+    <value>UU Remote is streaming the child session. Disconnecting RDP briefly. The session will stay open.</value>
+  </data>
+  <data name="UuEffect" xml:space="preserve">
+    <value>UU Remote will disconnect briefly. You may need to reconnect.&#xD;
+{0} will disconnect from the child session and try to reconnect to it.</value>
+  </data>
+  <data name="UuLater" xml:space="preserve">
+    <value>Connection unchanged. To switch back later, go to Advanced settings &gt; Remote access.</value>
+  </data>
+  <data name="UuMainBrief" xml:space="preserve">
+    <value>When you connect, {0} keeps UU Remote on your main desktop.</value>
+  </data>
+  <data name="UuMainHelp" xml:space="preserve">
+    <value>When you connect to a child session, {0} checks which desktop UU Remote is showing. If UU Remote restarts or updates and switches to the child session, {1} will ask if you want to switch back. Doing so briefly reconnects the child session.
+If you use UU Remote and you're unsure, leave this on.</value>
+  </data>
+  <data name="UuMissing" xml:space="preserve">
+    <value>Install UU Remote to enable this option.</value>
+  </data>
+  <data name="UuMultiple" xml:space="preserve">
+    <value>Multiple UU streams detected. No changes made.</value>
+  </data>
+  <data name="UuName" xml:space="preserve">
+    <value>UU Remote</value>
+  </data>
+  <data name="UuOff" xml:space="preserve">
+    <value>UU desktop recovery turned off.</value>
+  </data>
+  <data name="UuOwner" xml:space="preserve">
+    <value>Couldn't verify the UU service and stream belong together. Leaving the stream connected.</value>
+  </data>
+  <data name="UuPermission" xml:space="preserve">
+    <value>UU Remote permissions</value>
+  </data>
+  <data name="UuPreferenceError" xml:space="preserve">
+    <value>Couldn't load your UU Remote preference. Reminders are on for now.</value>
+  </data>
+  <data name="UuReadError" xml:space="preserve">
+    <value>Couldn't load UU Remote settings. Recovery is off for now.</value>
+  </data>
+  <data name="UuReminderError" xml:space="preserve">
+    <value>Your UU Remote reminder preference will apply until you close Sidetto.</value>
+  </data>
+  <data name="UuSessionChanged" xml:space="preserve">
+    <value>The child session changed or reconnected. Recovery canceled.</value>
+  </data>
+  <data name="UuStarted" xml:space="preserve">
+    <value>UU Remote resumed streaming the main desktop.</value>
+  </data>
+  <data name="UuStopped" xml:space="preserve">
+    <value>UU Remote didn't switch back to the main desktop. Automatic recovery stopped.</value>
+  </data>
+  <data name="UuStreamTimeout" xml:space="preserve">
+    <value>Timed out waiting for the stream. Check that UU Remote is running.</value>
+  </data>
+  <data name="UuTarget" xml:space="preserve">
+    <value>Couldn't verify the UU stream target or administrator privileges.</value>
+  </data>
+  <data name="UuTimeout" xml:space="preserve">
+    <value>The UU Remote check timed out. Recovery stopped.</value>
+  </data>
+  <data name="UuUnknown" xml:space="preserve">
+    <value>Couldn't verify the UU stream. Skipped recovery (0x{0:X8}).</value>
+  </data>
+  <data name="UuWaiting" xml:space="preserve">
+    <value>Asked UU Remote to end the child session stream. Waiting for it to select a desktop.</value>
+  </data>
+  <data name="VerificationError" xml:space="preserve">
+    <value>Windows couldn't verify your credentials (error {0}). Try again later.</value>
+  </data>
+  <data name="VerificationRestricted" xml:space="preserve">
+    <value>Your account policy prevents this check. Windows can verify your credentials when you connect.</value>
+  </data>
+  <data name="VerificationUnavailable" xml:space="preserve">
+    <value>Couldn't verify your credentials</value>
+  </data>
+  <data name="VerifiedFiles" xml:space="preserve">
+    <value>Files checked: {0}. All match this version. No repair needed.</value>
+  </data>
+  <data name="VerifyActionError" xml:space="preserve">
+    <value>Couldn't verify the scheduled task action. Kept the backup.</value>
+  </data>
+  <data name="VerifyAfterConnect" xml:space="preserve">
+    <value>Wait for Remote Desktop to connect before verifying the child session.</value>
+  </data>
+  <data name="VerifyBackupError" xml:space="preserve">
+    <value>Couldn't verify the task backup after migration.</value>
+  </data>
+  <data name="VerifyCommandError" xml:space="preserve">
+    <value>Couldn't verify the restored startup command. Kept the backup.</value>
+  </data>
+  <data name="VerifyCredentialsError" xml:space="preserve">
+    <value>Couldn't verify the new credentials. Kept the previous ones.</value>
+  </data>
+  <data name="VerifyShortcutError" xml:space="preserve">
+    <value>Couldn't verify the restored shortcut. Kept the backup.</value>
+  </data>
+  <data name="Verifying" xml:space="preserve">
+    <value>Verifying…</value>
+  </data>
+  <data name="VerifyingSession" xml:space="preserve">
+    <value>Verifying</value>
+  </data>
+  <data name="VerifyingTarget" xml:space="preserve">
+    <value>Verifying the session</value>
+  </data>
+  <data name="VerifyingUpdate" xml:space="preserve">
+    <value>Verifying update…</value>
+  </data>
+  <data name="VersionAvailable" xml:space="preserve">
+    <value>Update to {0}</value>
+  </data>
+  <data name="VersionError" xml:space="preserve">
+    <value>Couldn't read the Windows version: {0}</value>
+  </data>
+  <data name="VersionFound" xml:space="preserve">
+    <value>{0} {1} is available.</value>
+  </data>
+  <data name="VersionSkipped" xml:space="preserve">
+    <value>Skipped {0}.</value>
+  </data>
+  <data name="ViewIssue" xml:space="preserve">
+    <value>View issue #5</value>
+  </data>
+  <data name="ViewPending" xml:space="preserve">
+    <value>View downloaded update</value>
+  </data>
+  <data name="ViewUpdate" xml:space="preserve">
+    <value>View update</value>
+  </data>
+  <data name="VirtualKey" xml:space="preserve">
+    <value>Invalid Windows virtual key.</value>
+  </data>
+  <data name="WaitingConnection" xml:space="preserve">
+    <value>Waiting for connection</value>
+  </data>
+  <data name="WaitingForStatus" xml:space="preserve">
+    <value>Waiting for Windows to report session status</value>
+  </data>
+  <data name="WaitingForToDesk" xml:space="preserve">
+    <value>Waiting for ToDesk to switch desktops</value>
+  </data>
+  <data name="WaitingForWindows" xml:space="preserve">
+    <value>Session verified. Waiting for Windows sign-in.</value>
+  </data>
+  <data name="WaitingSignIn" xml:space="preserve">
+    <value>Waiting for sign-in</value>
+  </data>
+  <data name="WaitingToRetry" xml:space="preserve">
+    <value>Waiting to retry</value>
+  </data>
+  <data name="WaitingUnlock" xml:space="preserve">
+    <value>Waiting for unlock</value>
+  </data>
+  <data name="WaitingVerification" xml:space="preserve">
+    <value>Waiting for session verification: {0}</value>
+  </data>
+  <data name="WatchError" xml:space="preserve">
+    <value>Couldn't change view-only mode. {0}</value>
+  </data>
+  <data name="WatchExit" xml:space="preserve">
+    <value>turn off View-only mode in Advanced settings</value>
+  </data>
+  <data name="WatchExitShortcut" xml:space="preserve">
+    <value>turn off View-only mode in Advanced settings or press {0}</value>
+  </data>
+  <data name="WatchExplanation" xml:space="preserve">
+    <value>Your mouse and keyboard input won't reach the child session.
+
+To take control, {0}.</value>
+  </data>
+  <data name="WatchFailed" xml:space="preserve">
+    <value>Couldn't change view-only mode</value>
+  </data>
+  <data name="WatchMode" xml:space="preserve">
+    <value>View-only mode</value>
+  </data>
+  <data name="WatchOn" xml:space="preserve">
+    <value>View-only mode on</value>
+  </data>
+  <data name="WatchSaveError" xml:space="preserve">
+    <value>View-only mode changed for this connection but couldn't be saved.</value>
+  </data>
+  <data name="WatchStarted" xml:space="preserve">
+    <value>View-only mode is on. Keyboard and mouse input paused.</value>
+  </data>
+  <data name="WatchTip" xml:space="preserve">
+    <value>Keep watching the live desktop without sending mouse or keyboard input to the child session.</value>
+  </data>
+  <data name="Watching" xml:space="preserve">
+    <value>View-only mode is on</value>
+  </data>
+  <data name="WhichPassword" xml:space="preserve">
+    <value>Do I use a PIN or a password?</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Width</value>
+  </data>
+  <data name="WidthRange" xml:space="preserve">
+    <value>Enter a width between {0} and {1} pixels.</value>
+  </data>
+  <data name="WidthShort" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="WindowBusy" xml:space="preserve">
+    <value>The window didn't close. Update canceled.</value>
+  </data>
+  <data name="WindowMinimized" xml:space="preserve">
+    <value>Session window minimized. Remote Desktop is still connected.</value>
+  </data>
+  <data name="WindowRestored" xml:space="preserve">
+    <value>Restored the session window.</value>
+  </data>
+  <data name="WindowsCredentials" xml:space="preserve">
+    <value>Windows credentials</value>
+  </data>
+  <data name="WindowsDisabled" xml:space="preserve">
+    <value>Disabled in Windows</value>
+  </data>
+  <data name="WindowsEnabled" xml:space="preserve">
+    <value>Enabled in Windows</value>
+  </data>
+  <data name="WindowsMaintenance" xml:space="preserve">
+    <value>Windows maintenance</value>
+  </data>
+  <data name="WindowsManaged" xml:space="preserve">
+    <value>Startup command managed by Windows</value>
+  </data>
+  <data name="WindowsPassword" xml:space="preserve">
+    <value>Windows account password</value>
+  </data>
+  <data name="WindowsRdp" xml:space="preserve">
+    <value>Remote Desktop (RDP)</value>
+  </data>
+  <data name="WindowsSignIn" xml:space="preserve">
+    <value>Connecting with your current Windows account.</value>
+  </data>
+  <data name="WindowsStatusError" xml:space="preserve">
+    <value>Couldn't read the Windows session status&#xD;
+{0}</value>
+  </data>
+  <data name="WindowsUnknown" xml:space="preserve">
+    <value>Windows status unknown</value>
+  </data>
+  <data name="WindowsUser" xml:space="preserve">
+    <value>Windows user name</value>
+  </data>
+  <data name="WorkAccount" xml:space="preserve">
+    <value>Work or school account</value>
+  </data>
+  <data name="WorkAccountHelp" xml:space="preserve">
+    <value>Use your work or school password. If you've forgotten it, contact your administrator.</value>
+  </data>
+  <data name="WrongProcessSession" xml:space="preserve">
+    <value>Process {0} is in session {1}. Expected session {2}.</value>
+  </data>
+  <data name="WrongReconnect" xml:space="preserve">
+    <value>Expected to reconnect to session {0}. Windows assigned session {1}.</value>
+  </data>
+  <data name="WrongSessionData" xml:space="preserve">
+    <value>WTSInfoEx returned an unexpected level or session ID.</value>
+  </data>
+  <data name="WrongSessionStopped" xml:space="preserve">
+    <value>Stopped managing process {0}. It's in session {1} instead of {2}.</value>
+  </data>
+  <data name="WrongVersion" xml:space="preserve">
+    <value>The manifest is for a different version.</value>
+  </data>
+  <data name="WrongViewport" xml:space="preserve">
+    <value>The viewport must contain the scrolling panel.</value>
+  </data>
+  <data name="WtsError" xml:space="preserve">
+    <value>, WTS query error: {0}</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language / 语言</value>
+  </data>
+  <data name="WindowsLanguage" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="LanguageRestartTitle" xml:space="preserve">
+    <value>Restart Sidetto now?</value>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>Restart now</value>
+  </data>
+  <data name="LanguageNextLaunch" xml:space="preserve">
+    <value>Restart to switch languages, or choose Later to apply the change the next time you open Sidetto.</value>
+  </data>
+  <data name="LanguageRestartConnected" xml:space="preserve">
+    <value>Restarting disconnects you but keeps the child session signed in. Select Reconnect when Sidetto reopens.
+If a script is running, we recommend choosing Later.</value>
+  </data>
+  <data name="LanguageBusy" xml:space="preserve">
+    <value>Sidetto is busy. Your language preference is saved and will take effect the next time you open Sidetto.</value>
+  </data>
+  <data name="LanguageRetry" xml:space="preserve">
+    <value>Your language preference is saved. Please reopen Sidetto manually.</value>
+  </data>
+  <data name="LanguageSaveError" xml:space="preserve">
+    <value>Sidetto couldn't save your language preference. Try again.</value>
+  </data>
+  <data name="Detail" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="PackageManaged" xml:space="preserve">
+    <value>Managed by the app package</value>
+  </data>
+</root>

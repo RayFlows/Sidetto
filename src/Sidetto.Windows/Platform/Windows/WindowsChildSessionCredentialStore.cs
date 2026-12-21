@@ -69,7 +69,7 @@ public sealed class WindowsChildSessionCredentialStore
             if (!HasCurrentEntry()) SaveCurrent(old);
             using var saved = ReadCurrent();
             using var latest = _previous.Read();
-            if (saved == null) throw new InvalidDataException("未能核实新版凭据，已保留旧版凭据。");
+            if (saved == null) throw new InvalidDataException(UiText.VerifyCredentialsError);
             if (latest != null && Matches(saved, old) && Matches(latest, old)) _previous.DeleteCurrent();
         });
     }
@@ -104,7 +104,7 @@ public sealed class WindowsChildSessionCredentialStore
         using var mutex = new Mutex(false, @"Global\Sidetto.CredentialStore." + identity.User!.Value);
         try
         {
-            if (!mutex.WaitOne(3000)) throw new Win32Exception(170, "其他窗口正在更新登录凭据。");
+            if (!mutex.WaitOne(3000)) throw new Win32Exception(170, UiText.CredentialsBusy);
         }
         catch (AbandonedMutexException) { }
         try { operation(); }
@@ -130,7 +130,7 @@ public sealed class WindowsChildSessionCredentialStore
         try
         {
             string storedAccount = Marshal.PtrToStringUni(credential.UserName)
-                ?? throw new InvalidDataException("Windows 凭据条目没有账户名。");
+                ?? throw new InvalidDataException(UiText.MissingUsername);
             (string domain, string userName) = SplitStoredAccount(storedAccount);
             using SecureString password = ReadPassword(credential);
             return new WindowsChildSessionCredentials(userName, domain, password);
@@ -166,7 +166,7 @@ public sealed class WindowsChildSessionCredentialStore
         if (CredRead(_targetName, GenericCredentialType, flags: 0, out pointer)) return true;
         int errorCode = Marshal.GetLastPInvokeError();
         if (errorCode == CredentialNotFound) return false;
-        throw new Win32Exception(errorCode, "读取 Windows 子会话凭据失败。");
+        throw new Win32Exception(errorCode, UiText.ReadCredentialError);
     }
 
     /// <summary>
@@ -202,7 +202,7 @@ public sealed class WindowsChildSessionCredentialStore
         int blobSize = checked(password.Length * sizeof(char));
         if (blobSize > MaximumCredentialBlobSize)
         {
-            throw new ArgumentException("账户密码超过 Windows 凭据库的容量上限。", nameof(credentials));
+            throw new ArgumentException(UiText.PasswordTooLong, nameof(credentials));
         }
 
         IntPtr passwordPointer = Marshal.SecureStringToBSTR(password);
@@ -212,7 +212,7 @@ public sealed class WindowsChildSessionCredentialStore
         try
         {
             targetPointer = Marshal.StringToHGlobalUni(_targetName);
-            commentPointer = Marshal.StringToHGlobalUni("Sidetto 子会话登录凭据");
+            commentPointer = Marshal.StringToHGlobalUni(UiText.CredentialLabel);
             string accountName = string.IsNullOrWhiteSpace(credentials.Domain)
                 ? credentials.UserName
                 : $"{credentials.Domain}\\{credentials.UserName}";
@@ -232,7 +232,7 @@ public sealed class WindowsChildSessionCredentialStore
             {
                 throw new Win32Exception(
                     Marshal.GetLastPInvokeError(),
-                    "保存 Windows 子会话凭据失败。");
+                    UiText.SaveCredentialError);
             }
         }
         finally
@@ -265,7 +265,7 @@ public sealed class WindowsChildSessionCredentialStore
         int errorCode = Marshal.GetLastPInvokeError();
         if (errorCode != CredentialNotFound)
         {
-            throw new Win32Exception(errorCode, "删除 Windows 子会话凭据失败。");
+            throw new Win32Exception(errorCode, UiText.DeleteCredentialError);
         }
     }
 
@@ -282,7 +282,7 @@ public sealed class WindowsChildSessionCredentialStore
             || credential.CredentialBlobSize > MaximumCredentialBlobSize
             || credential.CredentialBlobSize % sizeof(char) != 0)
         {
-            throw new InvalidDataException("Windows 子会话凭据中的密码数据格式无效。");
+            throw new InvalidDataException(UiText.InvalidPasswordData);
         }
 
         int characterCount = checked((int)credential.CredentialBlobSize / sizeof(char));

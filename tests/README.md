@@ -4,7 +4,14 @@
 
 ```powershell
 dotnet build Sidetto.slnx -c Release
-dotnet test Sidetto.slnx -c Release --no-build
+dotnet test --solution Sidetto.slnx -c Release --no-build
+```
+
+改了界面上的文字，可以在同一台电脑上把英文和中文各测一次。下面的选项只对这次测试生效，您自己用的 Sidetto 还是原来的语言。
+
+```powershell
+dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUAGE=en-US
+dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUAGE=zh-CN
 ```
 
 ## 我的测试写在哪里？

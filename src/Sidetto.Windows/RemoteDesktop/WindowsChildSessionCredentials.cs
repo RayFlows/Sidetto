@@ -46,7 +46,7 @@ public sealed class WindowsChildSessionCredentials : IDisposable
         ArgumentNullException.ThrowIfNull(password);
         if (password.Length == 0)
         {
-            throw new ArgumentException("Windows 账户密码不能为空。", nameof(password));
+            throw new ArgumentException(UiText.PasswordRequired, nameof(password));
         }
 
         UserName = userName.Trim();

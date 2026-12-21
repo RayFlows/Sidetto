@@ -32,7 +32,7 @@ public static class WindowsChildSessionCredentialVerifier
             int error = Marshal.GetLastPInvokeError();
             using (token)
             {
-                if (!accepted) throw new Win32Exception(error, "Windows 未能验证登录凭据。");
+                if (!accepted) throw new Win32Exception(error, UiText.CheckCredentialError);
             }
         }
         finally { Marshal.ZeroFreeGlobalAllocUnicode(buffer); }
@@ -45,15 +45,15 @@ public static class WindowsChildSessionCredentialVerifier
         if (separator >= 0)
         {
             if (domain.Length != 0)
-                throw new ArgumentException("账户名已包含域，请清空高级选项里的所属域。");
+                throw new ArgumentException(UiText.DomainDuplicate);
             domain = user[..separator];
             user = user[(separator + 1)..];
             if (string.IsNullOrWhiteSpace(domain) || string.IsNullOrWhiteSpace(user) ||
                 domain != domain.Trim() || user != user.Trim())
-                throw new ArgumentException("请按「域\\账户名」填写，或在高级选项里单独填写所属域。");
+                throw new ArgumentException(UiText.DomainSyntax);
         }
         if (domain.Contains('\\') || user.Contains('\\') || user.Contains('\0') || domain.Contains('\0'))
-            throw new ArgumentException("请检查 Windows 账户名和所属域的格式。");
+            throw new ArgumentException(UiText.UsernameSyntax);
 
         // MicrosoftAccount\邮箱等显式限定的账户保留原域，不能把其中的邮箱单独当作 UPN。
         if (domain.Length > 0) return (user, domain);

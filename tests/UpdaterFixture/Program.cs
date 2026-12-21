@@ -4,6 +4,7 @@
  */
 using System.Security.Principal;
 using System.Diagnostics;
+using Sidetto;
 using Sidetto.App;
 
 namespace Sidetto.App
@@ -19,6 +20,9 @@ internal static class Program
     {
         string dir = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(dir, "fixture-only.txt"))) return 2;
+        string? id = Directory.GetParent(Path.TrimEndingDirectorySeparator(dir))?.Name;
+        if (!Guid.TryParseExact(id, "D", out _)) return 2;
+        DisplayLanguage.Apply(DisplayLanguage.Read($@"Software\Sidetto.Tests\{id}"));
         // 隔离宿主不登记任何启动项；卸载器的恢复请求可以直接确认完成。
         if (args is ["--restore-startup-items", "--silent"]) return 0;
         if (args is ["--hold-installation"])
@@ -27,9 +31,6 @@ internal static class Program
             await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(45));
             return 0;
         }
-        // 等待中的启动器和测试窗口来自同一份安装；还原生产参数，验证只排除本窗口的启动器。
-        if (args is ["--authorized-window", _, "--fixture-busy", var package, var digest, _])
-            return await CheckBusyAsync(dir, new(package, digest));
         if (args.Length == 0 || args is ["--authorized-window", _, ..]) return CheckRestart(dir, args);
         if (args is [_, _, _, "--expect-elevated"])
         {
@@ -37,7 +38,10 @@ internal static class Program
             args = args[..3];
         }
         if (args is not [var action, var path, var hash]) return 2;
-        if (action == "busy") return await RunWaitingLauncherAsync(path, hash);
+        if (action == "busy") return await CheckBusyAsync(dir, new(path, hash));
+        string next = Path.Combine(dir, "..", "next-language.txt");
+        if (action == "install" && File.Exists(next) &&
+            !DisplayLanguage.Save($@"Software\Sidetto.Tests\{id}", File.ReadAllText(next))) return 6;
         // 只在旧宿主的进程树设置标记。桌面正常启动的新版应取得桌面自己的环境。
         Environment.SetEnvironmentVariable("SIDETTO_FIXTURE_OLD_HOST", "1");
         // 在取消后重试的用例中主动保留短暂的只读锁，稳定复现上一个更新器尚未退出的情形。
@@ -51,19 +55,6 @@ internal static class Program
         using var ticket = await preparation;
         if (action == "install") ticket.Commit();
         return 0;
-    }
-
-    /// <summary>保持父进程存活，直到测试窗口放行本启动器、拦住另一个实例并成功重试。</summary>
-    private static async Task<int> RunWaitingLauncherAsync(string path, string hash)
-    {
-        using var identity = WindowsIdentity.GetCurrent();
-        var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] { "--authorized-window", identity.User!.Value, "--fixture-busy", path, hash,
-                                    $"--waiting-launcher={Environment.ProcessId}" })
-            start.ArgumentList.Add(arg);
-        using var child = Process.Start(start) ?? throw new IOException("无法启动隔离的更新窗口。");
-        await child.WaitForExitAsync();
-        return child.ExitCode;
     }
 
     /// <summary>打开同一份程序的另一个实例，检查交接在关闭当前宿主前被拒绝，并在占用解除后成功重试。</summary>
@@ -110,6 +101,8 @@ internal static class Program
         if (route == StartupRoute.DifferentAccount) return StartupElevation.DifferentAccountExitCode;
         if (route == StartupRoute.Home)
         {
+            StartupElevation.ConfirmLaunch(args);
+            File.WriteAllText(Path.Combine(dir, "restarted-language.txt"), System.Globalization.CultureInfo.CurrentUICulture.Name);
             File.WriteAllText(Path.Combine(dir, "restarted-entry.txt"), Path.GetFileName(Environment.ProcessPath));
             File.WriteAllText(Path.Combine(dir, "restarted.txt"), elevated ? "administrator" : "standard");
         }

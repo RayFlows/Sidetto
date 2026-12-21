@@ -1,7 +1,7 @@
 /*
  * 文件名称：StartupElevation.cs
  * 文件职责：保存当前用户的启动权限偏好，并在普通启动器与经 UAC 授权的主窗口之间分派启动请求。
- * 交接约定：启动器只等待自己创建的进程，仅在取消授权或账户不匹配时继续显示主窗口。
+ * 交接约定：管理员进程确认账户并接管主窗口后，普通启动器即可退出。
  */
 using System.ComponentModel;
 using System.Diagnostics;
@@ -20,6 +20,7 @@ internal static class StartupElevation
     internal const string ExecutableName = "Sidetto.exe";
     private const string Preference = "RequestAdministratorOnStartup";
     private const string AuthorizedArgument = "--authorized-window";
+    private const string ReadyArgument = "--launch-ready=";
     internal const int DifferentAccountExitCode = 21842;
 
     /// <summary>只检查当前进程有效的管理员角色，能区分管理员账户的普通令牌与已授权令牌。</summary>
@@ -45,12 +46,12 @@ internal static class StartupElevation
                 value = previous?.GetValue(Preference);
             }
             if (value is null or 1) return true;
-            if (value is not 0) report?.Invoke("启动权限设置值无效，本次以普通权限运行。");
+            if (value is not 0) report?.Invoke(UiText.BadElevationPreference);
             return false;
         }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            report?.Invoke($"无法读取启动权限设置，本次以普通权限运行。{ex.Message}");
+            report?.Invoke(string.Format(UiText.ElevationReadError, ex.Message));
             return false;
         }
     }
@@ -79,7 +80,7 @@ internal static class StartupElevation
     }
 
     /// <summary>构造交给 Windows 的授权请求。升级后安装目录可能仍叫 SideStage，入口使用新版文件名。</summary>
-    internal static ProcessStartInfo CreateRequest(bool classic, string sid)
+    internal static ProcessStartInfo CreateRequest(bool classic, string sid, Guid id)
     {
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, ExecutableName))
         {
@@ -88,34 +89,61 @@ internal static class StartupElevation
         info.ArgumentList.Add(AuthorizedArgument);
         info.ArgumentList.Add(sid);
         if (classic) info.ArgumentList.Add("--classic");
-        info.ArgumentList.Add($"--waiting-launcher={Environment.ProcessId}");
+        info.ArgumentList.Add($"{ReadyArgument}{id:N}");
         return info;
+    }
+
+    /// <summary>为本次授权单独命名回执事件，只通知同一 Windows 会话里的启动器。</summary>
+    internal static string ReadyName(Guid id) => $@"Local\Sidetto.LaunchReady.{id:N}";
+
+    /// <summary>只在账户及管理员身份核对通过后，通知本次启动器。启动器提前退出时主窗口照常打开。</summary>
+    internal static void ConfirmLaunch(string[] args)
+    {
+        if (args is not [AuthorizedArgument, _, .., var last] ||
+            !last.StartsWith(ReadyArgument, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(last.AsSpan(ReadyArgument.Length), "N", out Guid id)) return;
+        if (EventWaitHandle.TryOpenExisting(ReadyName(id), out var ready))
+            using (ready) ready.Set();
+    }
+
+    /// <summary>换账户授权时子进程会先退出。就绪通知丢失时也给启动器的等待设上限。</summary>
+    internal static int WaitForAcceptance(Process child, EventWaitHandle ready)
+    {
+        long deadline = Environment.TickCount64 + 30_000;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (ready.WaitOne(50)) return 0;
+            if (child.HasExited) return child.ExitCode;
+        }
+        return 0;
     }
 
     /// <summary>通过 Windows 授权窗口启动同目录的固定宿主。取消或启动失败时原进程继续提供普通权限界面。</summary>
     internal static int Request(bool classic, string sid, Action<string> report)
     {
-        var info = CreateRequest(classic, sid);
+        Guid id = Guid.NewGuid();
+        using var ready = new EventWaitHandle(false, EventResetMode.AutoReset, ReadyName(id));
+        var info = CreateRequest(classic, sid, id);
         Process? child;
         try { child = Process.Start(info); }
         catch (Win32Exception ex)
         {
             report(ex.NativeErrorCode == 1223
-                ? "已取消 Windows 管理员授权，本次以普通权限运行。"
-                : $"Windows 未能启动管理员窗口（错误 {ex.NativeErrorCode}）：{ex.Message}。本次以普通权限运行。");
+                ? UiText.ElevationCanceled
+                : string.Format(UiText.ElevationStartError, ex.NativeErrorCode, ex.Message));
             return DifferentAccountExitCode;
         }
         if (child is null)
         {
-            report("Windows 没有返回管理员窗口进程，本次以普通权限运行。");
+            report(UiText.ElevationMissing);
             return DifferentAccountExitCode;
         }
         using (child)
         {
-            child.WaitForExit();
-            if (child.ExitCode == DifferentAccountExitCode)
-                report("授权窗口未取得当前用户的管理员权限，本次以普通权限运行。");
-            return child.ExitCode;
+            int result = WaitForAcceptance(child, ready);
+            if (result == DifferentAccountExitCode)
+                report(UiText.ElevationWrongUser);
+            return result;
         }
     }
 }

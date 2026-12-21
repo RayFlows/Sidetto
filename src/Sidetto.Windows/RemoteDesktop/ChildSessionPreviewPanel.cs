@@ -27,7 +27,7 @@ public sealed class ChildSessionPreviewPanel : Panel
         BackColor = SystemColors.Control,
         ForeColor = SystemColors.ControlText,
         TextAlign = ContentAlignment.MiddleCenter,
-        Text = "子会话尚未建立",
+        Text = UiText.ChildNotStarted,
     };
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class ChildSessionPreviewPanel : Panel
         _previewSurface.Controls.Add(PreviewControl);
         Control host = wrapViewport?.Invoke(_previewSurface) ?? _previewSurface;
         if (host != _previewSurface && !host.Contains(_previewSurface))
-            throw new ArgumentException("视口必须包含传入的滚动面板。", nameof(wrapViewport));
+            throw new ArgumentException(UiText.WrongViewport, nameof(wrapViewport));
         host.Dock = DockStyle.Fill;
         Controls.Add(host);
 
@@ -177,15 +177,15 @@ public sealed class ChildSessionPreviewPanel : Panel
         (string title, string description) = connectionState switch
         {
             RdpPreviewConnectionState.Connecting =>
-                ("正在连接本机子会话", "等待 Windows 返回会话状态"),
+                (UiText.ConnectingLocal, UiText.WaitingForStatus),
             RdpPreviewConnectionState.Disconnected when !childSessionsEnabled =>
-                ("Windows 子会话功能未启用", "启用子会话功能后才能连接预览"),
+                (UiText.SessionsOff, UiText.EnableToConnect),
             RdpPreviewConnectionState.Disconnected when hasChildSession =>
-                ("子会话预览未连接", "点击“连接预览”打开子会话"),
+                (UiText.ChildDisconnected, UiText.ConnectHint),
             RdpPreviewConnectionState.Disconnected =>
-                ("子会话尚未建立", "点击“连接预览”发起本机子会话连接"),
+                (UiText.ChildNotStarted, UiText.ConnectLocalHint),
             RdpPreviewConnectionState.Connected when !isVerifiedChildSession =>
-                ("正在核验预览目标", verificationMessage ?? "目标确认前，预览画面保持隐藏"),
+                (UiText.VerifyingTarget, verificationMessage ?? UiText.HiddenUntilVerified),
             _ => (string.Empty, string.Empty),
         };
         _cover.Text = string.IsNullOrEmpty(description) ? title : $"{title}\r\n{description}";
@@ -202,7 +202,7 @@ public sealed class ChildSessionPreviewPanel : Panel
 
         IsPresentingChildSignIn = false;
         PreviewControl.Enabled = false;
-        _cover.Text = $"会话状态不可用\r\n{message}";
+        _cover.Text = string.Format(UiText.StatusUnavailable, message);
         _cover.Visible = true;
     }
 

@@ -34,6 +34,17 @@ internal sealed partial class ParchmentPreviewForm
     private bool _keepPreviewRunning;
     private FormWindowState _lastExpandedState = FormWindowState.Normal;
 
+    /// <summary>再次启动时回到原预览或正在处理的对话框，保留连接和设置页的状态。</summary>
+    internal void RestoreFromLaunch()
+    {
+        if (_exitingForUpdate) return;
+        if (_backgroundWindow is { IsDisposed: false }) _backgroundWindow.ReturnToPreview();
+        if (WindowState == FormWindowState.Minimized) WindowState = _lastExpandedState;
+        if (_updateWindow is { Visible: true }) _updateWindow.Activate();
+        else if (!Enabled && OwnedForms.FirstOrDefault(form => form.Modal && form.Visible) is { } dialog) dialog.Activate();
+        else Activate();
+    }
+
     /// <summary>连接中的预览使用独立任务栏入口，以便子会话在后台继续出帧。首页沿用系统最小化。</summary>
     private void MinimizePreview()
     {
@@ -47,12 +58,12 @@ internal sealed partial class ParchmentPreviewForm
         {
             PositionSettingsDrawer();
             PositionWatchSurface();
-            AppendLog("预览窗口已从后台还原。");
+            AppendLog(UiText.WindowRestored);
         });
         _shortcutBanner?.Dismiss();
         PositionSettingsDrawer();
         _backgroundWindow.Park();
-        AppendLog("预览窗口已转入后台，保留 RDP 连接。");
+        AppendLog(UiText.WindowMinimized);
     }
 
     /// <summary>标记系统开始移动或调整窗口。等收到实际尺寸变化后，再按当前页面选择绘制方式。</summary>
@@ -121,13 +132,13 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>建立标题栏设置入口和三个窗口按钮，并留出纸面和远程画面共用的空间。</summary>
     private void BuildWindowFrame()
     {
-        _minimizeButton = _caption.CreateButton("最小化", "\uE921", (_, _) => MinimizePreview());
-        _settingsButton = _caption.CreateButton("高级设置", "\uE713", ToggleSettings);
+        _minimizeButton = _caption.CreateButton(UiText.Minimize, "\uE921", (_, _) => MinimizePreview());
+        _settingsButton = _caption.CreateButton(UiText.Advanced, "\uE713", ToggleSettings);
         _settingsButton.Font = _drawerArrowFont;
-        _commandHints.SetToolTip(_settingsButton, "高级设置");
-        _maximizeButton = _caption.CreateButton("最大化", "\uE922", (_, _) =>
+        _commandHints.SetToolTip(_settingsButton, UiText.Advanced);
+        _maximizeButton = _caption.CreateButton(UiText.Maximize, "\uE922", (_, _) =>
             WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized);
-        _closeButton = _caption.CreateButton("关闭", "\uE8BB", (_, _) => Close());
+        _closeButton = _caption.CreateButton(UiText.Close, "\uE8BB", (_, _) => Close());
         _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(165, 58, 48);
         Controls.AddRange([_settingsButton, _minimizeButton, _maximizeButton, _closeButton]);
         UpdateFrameGeometry();
@@ -291,7 +302,7 @@ internal sealed partial class ParchmentPreviewForm
         _closeButton.SetBounds(right - width, edge, width, height);
         bool maximized = WindowState == FormWindowState.Maximized;
         _maximizeButton.Text = maximized ? "\uE923" : "\uE922";
-        _maximizeButton.AccessibleName = maximized ? "还原" : "最大化";
+        _maximizeButton.AccessibleName = maximized ? UiText.Restore : UiText.Maximize;
     }
 
     /// <summary>绘制铜边、标题栏图标与连接状态。Logo 和文字共用标题栏原有的拖动区域。</summary>

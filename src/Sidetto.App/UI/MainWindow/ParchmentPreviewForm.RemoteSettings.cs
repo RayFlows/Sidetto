@@ -19,17 +19,17 @@ internal sealed partial class ParchmentPreviewForm
         try { _recoveryRequested = RecoveryPreferences.Read(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            Shown += (_, _) => AppendLog("无法读取会话恢复设置，本次启动已关闭自动接回。", LogLevel.Warning);
+            Shown += (_, _) => AppendLog(UiText.RecoveryReadError, LogLevel.Warning);
         }
         try { _remotePreferences = RemoteControlPreferences.Read(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            Shown += (_, _) => AppendLog("无法读取 UU 远程设置，本次保持关闭。", LogLevel.Warning);
+            Shown += (_, _) => AppendLog(UiText.UuReadError, LogLevel.Warning);
         }
         try { _toDeskRequested = ToDeskPreferences.Read(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            Shown += (_, _) => AppendLog("无法读取 ToDesk 设置，本次保持关闭。", LogLevel.Warning);
+            Shown += (_, _) => AppendLog(UiText.ToDeskReadError, LogLevel.Warning);
         }
         try
         {
@@ -37,7 +37,7 @@ internal sealed partial class ParchmentPreviewForm
             _hideUuReminder = key?.GetValue("HideUuReminder") is 1;
         }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
-        { Shown += (_, _) => AppendLog("无法读取 UU 远程提醒偏好，本次仍会提醒。", LogLevel.Warning); }
+        { Shown += (_, _) => AppendLog(UiText.UuPreferenceError, LogLevel.Warning); }
     }
 
     /// <summary>按本次运行的状态建立设置页。会话轮询可以在页面关闭期间继续更新恢复目标。</summary>
@@ -48,8 +48,8 @@ internal sealed partial class ParchmentPreviewForm
         AddRecoverySettings(options);
         AddRemoteControlSettings(options);
         AddToDeskSettings(options);
-        AddRemoteHeading(options, "向日葵", RemoteAppIcon.Sunlogin(), null, null, _remoteApps.Sunlogin);
-        AddRemoteNote(options, $"向日葵连接的是主桌面。您可以在主桌面打开 {Program.DisplayName}，操作已连接的子会话。",
+        AddRemoteHeading(options, UiText.Sunlogin, RemoteAppIcon.Sunlogin(), null, null, _remoteApps.Sunlogin);
+        AddRemoteNote(options, string.Format(UiText.SunloginHint, Program.DisplayName),
             _remoteApps.Sunlogin);
         options.Disposed += (_, _) =>
         {
@@ -78,11 +78,11 @@ internal sealed partial class ParchmentPreviewForm
         heading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         heading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         DrawerMetrics.Margin(heading, 0, options.Controls.Count == 0 ? 0 : SectionGap, 0, 6);
-        // 行高由信息按钮决定，标题按实际绘制宽度排版，避免 Label 的默认文字留白在高 DPI 下挤掉末尾的 RDP。
+        // 标题和右侧状态共用一行，较大的字号允许标题折行。
         icon.Enabled = installed != false;
         var title = new SettingsCaption { Text = name, Font = _sectionFont,
             ForeColor = installed == false ? SystemColors.GrayText : TextOnLight,
-            Dock = DockStyle.Fill, Margin = Padding.Empty };
+            AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         heading.Controls.Add(icon, 0, 0);
         heading.Controls.Add(title, 1, 0);
         PaperInfoButton? warning = null;
@@ -96,7 +96,7 @@ internal sealed partial class ParchmentPreviewForm
         {
             var status = new SettingsCaption
             {
-                Text = installed.Value ? "已安装" : "未安装", Font = _labelFont,
+                Text = installed.Value ? UiText.Installed : UiText.NotInstalled, Font = _labelFont,
                 ForeColor = installed.Value ? PaperFieldSurface.EditableInk : SystemColors.GrayText,
                 AutoSize = true, Anchor = AnchorStyles.Right, TextAlign = ContentAlignment.MiddleRight
             };

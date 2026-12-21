@@ -7,11 +7,11 @@ internal sealed class AssistantPause
 {
     private static readonly (AssistantAction Action, string Text)[] Choices =
     [
-        (AssistantAction.Resume, "正常运行"),
-        (AssistantAction.Pause15, "暂停 15 分钟"),
-        (AssistantAction.Pause30, "暂停 30 分钟"),
-        (AssistantAction.Pause60, "暂停 1 小时"),
-        (AssistantAction.PauseSession, "暂停至注销"),
+        (AssistantAction.Resume, UiText.Running),
+        (AssistantAction.Pause15, UiText.Pause15),
+        (AssistantAction.Pause30, UiText.Pause30),
+        (AssistantAction.Pause60, UiText.PauseHour),
+        (AssistantAction.PauseSession, UiText.PauseUntilSignOut),
     ];
     private long _until;
     private AssistantAction _action = AssistantAction.Resume;
@@ -22,8 +22,8 @@ internal sealed class AssistantPause
     internal string Describe(long now) => _action switch
     {
         AssistantAction.Resume => "",
-        AssistantAction.PauseSession => "自动恢复已暂停至本次子会话注销。",
-        _ => $"自动恢复已暂停，剩余 {Math.Max(1, (long)Math.Ceiling((_until - now) / 60000d))} 分钟。"
+        AssistantAction.PauseSession => UiText.PausedUntilSignOut,
+        _ => string.Format(UiText.PauseRemaining, Math.Max(1, (long)Math.Ceiling((_until - now) / 60000d)))
     };
 
     /// <summary>到期时保留当前远控，下一次远控连接恢复自动处理。</summary>

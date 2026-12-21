@@ -9,6 +9,14 @@
 3. 您点「连接」之后，`ConnectPreview` 会先看有没有保存过登录凭据。如果没保存，第一次会直接打开「登录凭据」这个页面，之后再点就会询问您要不要直接连接。（\*如果您之前选了直接连接并勾了「不再提示」，就会跳过这一步。）
 4. 确认连接后，`StartPreviewConnection` 会先把侧栏收起来，再调用 [Sidetto.Windows](../Sidetto.Windows/README.md) 里的 RDP 控件。接下来要显示登录界面还是直接显示子会话的桌面，就看这次连接的实际情况了。
 
+## 已经打开了 Sidetto，再点一次快捷方式呢？
+
+同一个账户在同一个 Windows 会话里打开同一份 Sidetto，[DesktopInstance.cs](./Features/Startup/DesktopInstance.cs) 会把原来的窗口叫回来。假如您已经把子会话最小化了，就直接回到刚才的画面。安装版和您从源码跑起来的 Sidetto 放在不同目录里，可以同时打开。
+
+开了「启动时请求管理员权限」的话，您可能会在任务管理器里短暂看到两个 `Sidetto.exe`。等管理员窗口接手，[普通权限的启动器](./Features/Startup/StartupElevation.cs)就会退出。
+
+（PS：如果您看到的是 `Sidetto.StartupGate.exe`，这个是[子会话启动项](./Features/Startup/README.md)用的。遇到计划任务时，它会等任务启动的程序退出，再把退出码交给 Windows。）
+
 ## 配置和图片放在哪里？
 
 1. **用户的设置。** [Settings](./Settings/README.md) 里可以看到分辨率、静音、快捷键、窗口大小和更新偏好分别存在哪里。

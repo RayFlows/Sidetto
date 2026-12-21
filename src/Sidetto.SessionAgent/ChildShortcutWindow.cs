@@ -34,7 +34,7 @@ internal sealed class ChildShortcutWindow(Stream pipe) : NativeWindow
                 _hotkeys.Add(hotkey);
                 if (hotkey.TryBind(Handle, (Keys)_chords[i])) registered |= 1 << i;
             }
-            if (registered == 0) throw new InvalidOperationException("子会话内的快捷键已被占用，请更换组合。");
+            if (registered == 0) throw new InvalidOperationException(UiText.ShortcutConflict);
             SessionAgentProtocol.WriteFrameAsync(pipe, new SessionAgentLaunchResponse(
                 true, 0, request.ExpectedSessionId, null, null, null, RegisteredShortcuts: registered),
                 handshake).GetAwaiter().GetResult();

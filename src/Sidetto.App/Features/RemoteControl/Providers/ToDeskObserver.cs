@@ -37,7 +37,7 @@ internal sealed class ToDeskObserver : IRemoteStreamObserver
             if (host == null) return null;
             string? path = host.MainModule?.FileName;
             if (path == null || !string.Equals(Path.GetFileName(path), "ToDesk.exe", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("无法核实 ToDesk 服务路径。");
+                throw new InvalidOperationException(UiText.ToDeskPath);
 
             // 本机常驻窗口同样由服务启动，只比对父进程会把它当成一次远控。查询结果不包含命令行。
             using var search = new ManagementObjectSearcher(
@@ -51,14 +51,14 @@ internal sealed class ToDeskObserver : IRemoteStreamObserver
                 token.ThrowIfCancellationRequested();
                 var worker = processes.SingleOrDefault(p => p.Id == (uint)result["ProcessId"]);
                 if (worker == null) return null;
-                if (found != null) throw new InvalidOperationException("检测到多个 ToDesk 远控进程，本次保留当前连接。");
+                if (found != null) throw new InvalidOperationException(UiText.MultipleToDesk);
                 if (worker.StartTime < host.StartTime || !string.Equals(path, worker.MainModule?.FileName, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("无法核实 ToDesk 远控进程。");
+                    throw new InvalidOperationException(UiText.ToDeskProcess);
                 found = new(serviceId, worker.Id, worker.StartTime.ToFileTimeUtc(), new SessionId((uint)worker.SessionId));
             }
             if (found == null || found == _verified) return found;
             if (!RemotePublisher.IsTrusted(path, RemotePublisher.ToDesk))
-                throw new InvalidOperationException("无法核实 ToDesk 的数字签名。");
+                throw new InvalidOperationException(UiText.ToDeskSignature);
             return _verified = found;
         }
         finally { foreach (var process in processes) process.Dispose(); }

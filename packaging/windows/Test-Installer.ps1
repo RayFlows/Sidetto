@@ -10,11 +10,14 @@
     由同目录 Build-Installer.ps1 生成的可信安装包。验收记录保存在 artifacts/checks/installer。
 .PARAMETER PreviousInstaller
     指定上一版可信安装包时，同时验证旧版文件迁移。需要 Iscc 和 Unpacker（innounp）。
+.PARAMETER Language
+    隔离验收使用的安装向导和首页语言，默认简体中文。
 #>
 [CmdletBinding(DefaultParameterSetName='CleanMachine')]
 param([Parameter(Mandatory)][string] $Installer,
     [Parameter(Mandatory, ParameterSetName='IsolatedUpgrade')][string] $PreviousInstaller,
     [Parameter(Mandatory, ParameterSetName='IsolatedUpgrade')][string] $Unpacker,
+    [Parameter(ParameterSetName='IsolatedUpgrade')][ValidateSet('zh-CN', 'en-US')][string] $Language = 'zh-CN',
     [Parameter(Mandatory, ParameterSetName='IsolatedUpgrade')][string] $Iscc)
 $ErrorActionPreference = 'Stop'
 $isolated = $PSCmdlet.ParameterSetName -eq 'IsolatedUpgrade'
@@ -27,10 +30,12 @@ $releaseId = '28C18EA6-CBC7-4C56-AFC2-A5307EAD9573'
 $identity = if ($isolated) { $id } else { $releaseId }
 $key = "Software\Microsoft\Windows\CurrentVersion\Uninstall\{$identity}_is1"
 $userKey = "HKCU:\$key"
+$preferences = "HKCU:\Software\Sidetto.Tests\Installer-$($id.Replace('-',''))"
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Sidetto.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Sidetto.lnk'
 $defaultDir = Join-Path $env:LOCALAPPDATA 'Programs/Sidetto'
 if ($isolated) {
+    if (Test-Path -LiteralPath $preferences) { throw '隔离设置位置已被占用。' }
     $shortcut = Join-Path $run 'links/start/Sidetto.lnk'
     $desktop = Join-Path $run 'links/desktop/Sidetto.lnk'
     $defaultDir = $run
@@ -46,7 +51,9 @@ foreach ($existing in @($userKey, "HKLM:\$key", $shortcut, $desktop, $defaultDir
 }
 
 $exe = Join-Path $dir 'Sidetto.exe'
-$idleTitle = "Sidetto $([char]0x2014) 本窗口未连接"
+$titles = @{ 'zh-CN' = "Sidetto $([char]0x2014) 本窗口未连接"; 'en-US' = "Sidetto $([char]0x2014) Not connected" }
+# 单包测试用实际用户的偏好，隔离升级则必须精确匹配本次指定的语言。
+$idleTitles = if ($isolated) { $titles[$Language] } else { $titles.Values }
 $null = New-Item -ItemType Directory -Path $run
 
 <#
@@ -92,9 +99,11 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
         throw '隔离配方仍可能影响正式安装。'
     }
     [IO.File]::WriteAllText($recipe, $definition, [Text.UTF8Encoding]::new($true))
-    $language = Join-Path $root 'artifacts/tooling/ChineseSimplified-6.5.4.isl'
-    & $Iscc /Q "/DProductName=$product" "/DFilePrefix=$prefix" "/DAppVersion=$version" "/DFileVersion=$(($version -split '-')[0]).0" "/DPublishDir=$payload" `
-        "/DOutputDirPath=$sourceDir" "/DChineseMessages=$language" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" $recipe | Out-Host
+    $messages = Join-Path $root 'artifacts/tooling/ChineseSimplified-6.5.4.isl'
+    $options = @()
+    if ($Name -eq 'current') { $options += '/DEnableRepair' }
+    & $Iscc /Q @options "/DProductName=$product" "/DFilePrefix=$prefix" "/DAppVersion=$version" "/DFileVersion=$(($version -split '-')[0]).0" "/DPublishDir=$payload" `
+        "/DOutputDirPath=$sourceDir" "/DChineseMessages=$messages" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" $recipe | Out-Host
     if ($LASTEXITCODE) { throw '隔离安装包编译失败。' }
     return (Get-Item -LiteralPath (Join-Path $sourceDir "$prefix-$version-Setup-x64.exe")).FullName
 }
@@ -190,7 +199,8 @@ function Get-InstalledEntry([string] $Product = 'Sidetto', [string] $Target = $e
 }
 
 $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
-$installArgs = "$quiet /LANG=zhcn /DIR=`"$dir`""
+$setupLanguage = if ($Language -eq 'en-US') { 'en' } else { 'zhcn' }
+$installArgs = "$quiet /LANG=$setupLanguage /DIR=`"$dir`""
 $oldSetup = $null
 if ($isolated) {
     $oldSetup = New-IsolatedSetup (Get-Item -LiteralPath $PreviousInstaller).FullName 'previous'
@@ -213,8 +223,8 @@ try {
         Start-Sleep -Milliseconds 200
         $app.Refresh()
         if ($app.HasExited) { throw "首页未完成启动，程序退出码：$($app.ExitCode)" }
-    } until ($app.MainWindowTitle -eq $idleTitle -or [DateTime]::UtcNow -ge $deadline)
-    if ($app.MainWindowTitle -ne $idleTitle) { throw '未找到本次安装程序的未连接首页。' }
+    } until ($app.MainWindowTitle -in $idleTitles -or [DateTime]::UtcNow -ge $deadline)
+    if ($app.MainWindowTitle -notin $idleTitles) { throw '未找到本次安装程序的未连接首页。' }
     if ($app.MainModule.FileName -ne $homeHost) { throw '当前窗口不属于本轮验收。' }
     Test-AgentHandshake
     Write-Output "首页启动：$($app.MainWindowTitle)；宿主 $homeHost；试装代理握手通过。"
@@ -223,12 +233,19 @@ try {
     }
 
     if ($isolated) {
+        if ((Get-ItemPropertyValue -LiteralPath $preferences -Name DisplayLanguage) -cne $Language) { throw '首次启动未保存向导语言。' }
+        $other = if ($setupLanguage -eq 'en') { 'zhcn' } else { 'en' }
+        $installAgain = "$quiet /LANG=$other /DIR=`"$dir`""
         # 用户可以另外创建一个仍叫 SideStage 的入口。重装 Sidetto 时应保留它。
         $extraShortcut = Join-Path $run 'links/start/SideStage.lnk'
         Copy-Item -LiteralPath $shortcut -Destination $extraShortcut
-    }
-    Invoke-Setup $setup "$installArgs /LOG=`"$run/reinstall.log`""
+    } else { $installAgain = $installArgs }
+    Invoke-Setup $setup "$installAgain /LOG=`"$run/reinstall.log`""
     if ($isolated) {
+        if ((Get-ItemPropertyValue -LiteralPath $preferences -Name DisplayLanguage) -cne $Language) { throw '重装覆盖了已选语言。' }
+        $expectedLink = if ($other -eq 'en') { 'Sidetto Repair Tool.lnk' } else { 'Sidetto 修复工具.lnk' }
+        $repairLinks = @(Get-ChildItem -LiteralPath "$run/links/start" -Filter 'Sidetto *.lnk')
+        if ($repairLinks.Count -ne 1 -or $repairLinks[0].Name -cne $expectedLink) { throw '切换语言后修复工具快捷方式异常。' }
         if (!(Test-Path -LiteralPath $extraShortcut)) { throw '重装误删了用户创建的同名快捷方式。' }
         Remove-Item -LiteralPath $extraShortcut
     }
@@ -238,12 +255,13 @@ try {
     if ($isolated) {
         Invoke-Setup (Get-OwnedUninstaller) "$quiet /LOG=`"$run/before-upgrade.log`""
         if ((Test-Path -LiteralPath $userKey) -or (Test-Path -LiteralPath $exe)) { throw '未回到干净的试装状态。' }
+        if ((Get-ItemPropertyValue -LiteralPath $preferences -Name DisplayLanguage) -cne $Language) { throw '卸载清除了语言偏好。' }
         Invoke-Setup $oldSetup "$installArgs /TASKS=desktopicon /LOG=`"$run/previous.log`""
         $oldExe = Join-Path $dir ((Split-Path $oldSetup -Leaf).Split('-')[0] + '.exe')
         $oldProduct = if ((Get-Item -LiteralPath $oldExe).VersionInfo.ProductName -eq 'Sidetto') { 'Sidetto' } else { 'SideStage' }
         $null = Get-InstalledEntry -Product $oldProduct -Target $oldExe -DesktopIcon
         $legacyCount = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.dll').Count
-        Invoke-Setup $setup "$quiet /LOG=`"$run/upgrade.log`""
+        Invoke-Setup $setup "$quiet /LANG=$setupLanguage /LOG=`"$run/upgrade.log`""
         if (!(Select-String -LiteralPath "$run/upgrade.log" -SimpleMatch 'Sidetto mode: update' -Quiet)) { throw '未进入覆盖升级分支。' }
         $null = Get-InstalledEntry -DesktopIcon
         if ((Test-Path -LiteralPath "$run/links/start/SideStage.lnk") -or
@@ -260,7 +278,7 @@ finally {
     # 只关闭自己启动且仍未连接的首页。如用户已接管窗口，不中断会话，不强制终止进程。
     if ($app) {
         $app.Refresh()
-        if (-not $app.HasExited -and $app.MainWindowTitle -eq $idleTitle) {
+        if (-not $app.HasExited -and $app.MainWindowTitle -in $idleTitles) {
             $null = $app.CloseMainWindow()
             $null = $app.WaitForExit(10000)
         }
@@ -274,6 +292,7 @@ finally {
         }
     }
     if ($app) { $app.Dispose() }
+    if ($isolated -and (Test-Path -LiteralPath $preferences)) { Remove-Item -LiteralPath $preferences -Recurse -Force }
 }
 
 # 卸载程序可能交由临时副本清理自身，等待文件和注册项实际消失再报告通过。

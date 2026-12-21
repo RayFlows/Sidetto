@@ -19,10 +19,51 @@ internal static class SetupEntry
 {
     private const string OwnerArgument = "/SidettoSetupOwner=";
 
+    /// <summary>用户手动运行安装包时沿用应用语言。首次安装仍由向导提供语言选择。</summary>
+    private static string SavedLanguage()
+    {
+        try
+        {
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Sidetto"))
+            {
+                if (key == null) return null;
+                switch (key.GetValue("DisplayLanguage", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) as string)
+                {
+                    case "en-US": return "/LANG=en";
+                    case "zh-CN": return "/LANG=zhcn";
+                    case "system": return SystemLanguage();
+                    default: return null;
+                }
+            }
+        }
+        catch (System.Security.SecurityException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>安装入口沿用主程序的 Windows 显示语言回退规则。</summary>
+    private static string SystemLanguage()
+    {
+        return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "/LANG=zhcn" : "/LANG=en";
+    }
+
     /// <summary>双击先请求当前账户的管理员令牌。取消授权即退出，任何安装文件都还没有写入。</summary>
     [STAThread]
     private static int Main(string[] args)
     {
+        // 安装向导尚未启动时，优先沿用更新器传入的语言。
+        string language = Array.Find(args, a => a.StartsWith("/LANG=", StringComparison.OrdinalIgnoreCase));
+        if (language == null)
+        {
+            language = SavedLanguage();
+            if (language != null)
+            {
+                Array.Resize(ref args, args.Length + 1);
+                args[args.Length - 1] = language;
+            }
+        }
+        bool chinese = string.Equals(language ?? SystemLanguage(), "/LANG=zhcn", StringComparison.OrdinalIgnoreCase);
+        string title = chinese ? "Sidetto 安装" : "Sidetto Setup";
         // v0.3.0 的更新器仍会带上旧参数，升级时沿用已确认的安装流程。
         bool update = Array.Exists(args, a => string.Equals(a, "/SIDETTOUPDATE=1", StringComparison.OrdinalIgnoreCase)
             || string.Equals(a, "/SIDESTAGEUPDATE=1", StringComparison.OrdinalIgnoreCase))
@@ -36,7 +77,8 @@ internal static class SetupEntry
                 if (args.Length > 0 && args[0].StartsWith(OwnerArgument, StringComparison.OrdinalIgnoreCase))
                 {
                     if (!elevated || !string.Equals(args[0], owner, StringComparison.Ordinal))
-                        throw new InvalidOperationException("请使用打开安装包的 Windows 账户批准授权。");
+                        throw new InvalidOperationException(chinese ? "请使用打开安装包的 Windows 账户批准授权。"
+                            : "Approve the request with the same Windows account you used to start Setup.");
                     var forwarded = new string[args.Length - 1];
                     Array.Copy(args, 1, forwarded, 0, forwarded.Length);
                     args = forwarded;
@@ -53,12 +95,12 @@ internal static class SetupEntry
         catch (Win32Exception ex)
         {
             if (ex.NativeErrorCode == 1223) return 1223;
-            if (!update) MessageBox.Show(ex.Message, "Sidetto 安装", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!update) MessageBox.Show(ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return ex.NativeErrorCode;
         }
         catch (Exception ex)
         {
-            if (!update) MessageBox.Show(ex.Message, "Sidetto 安装", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!update) MessageBox.Show(ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

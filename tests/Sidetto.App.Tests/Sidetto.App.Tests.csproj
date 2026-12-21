@@ -8,6 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../TestDisplayLanguage.cs" Link="TestDisplayLanguage.cs" />
     <ProjectReference Include="../../src/Sidetto.App/Sidetto.App.csproj" />
   </ItemGroup>
 </Project>

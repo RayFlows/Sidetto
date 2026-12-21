@@ -16,7 +16,7 @@ internal sealed partial class ParchmentPreviewForm
     private PaperInfoButton? _assistantWarning;
     private PaperComboBox? _pauseBox;
     private SettingsCaption? _pauseNote;
-    private string _assistantActivity = "暂无远程连接记录。";
+    private string _assistantActivity = UiText.NoRemoteHistory;
     internal bool AssistantEnabled => _assistantPreferences.Enabled;
     internal bool AssistantAllowed => AssistantEnabled && _administrator == true && _assistantPreferences.AllowRestore;
     private bool AutomaticRemote => ToDeskEnabled || (UuEnabled && _remotePreferences.Automatic);
@@ -27,7 +27,7 @@ internal sealed partial class ParchmentPreviewForm
         try { _assistantPreferences = AssistantPreferences.Read(_settingsKey); }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            Shown += (_, _) => AppendLog("无法读取子会话助手设置，本次暂不启动助手。", LogLevel.Warning);
+            Shown += (_, _) => AppendLog(UiText.AssistantReadFailed, LogLevel.Warning);
         }
     }
 
@@ -35,38 +35,37 @@ internal sealed partial class ParchmentPreviewForm
     private void AddAssistantSettings(TableLayoutPanel options)
     {
         options.SuspendLayout();
-        options.Controls.Add(SectionHeading("常规", compact: true));
+        options.Controls.Add(SectionHeading(UiText.General, compact: true));
         var general = new SettingsList();
-        _assistantEnabled = new SettingsSwitch("启用子会话助手", _bodyFont) { Checked = AssistantEnabled };
+        _assistantEnabled = new SettingsSwitch(UiText.EnableAssistant, _bodyFont) { Checked = AssistantEnabled };
         _assistantEnabled.CheckedChanged += ChangeAssistantPreference;
         general.AddRow(_assistantEnabled);
-        _openAssistant = new SettingsActionRow("展开助手", _bodyFont, (_, _) => _assistant?.RequestOpen());
+        _openAssistant = new SettingsActionRow(UiText.ShowAssistant, _bodyFont, (_, _) => _assistant?.RequestOpen());
         general.AddRow(_openAssistant);
         options.Controls.Add(general);
         options.Controls.Add(SettingsCaption.Footnote(
-            "连接子会话时，助手会在桌面右下角展开。最小化后，点击系统托盘中的图标即可打开。", _labelFont));
+            UiText.AssistantHint, _labelFont));
 
         var title = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true };
         title.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         title.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         DrawerMetrics.Margin(title, PaperFieldSurface.TextInset, SectionGap, 0, 6);
-        title.Controls.Add(new SettingsCaption { Text = "远程连接", Font = _sectionFont,
+        title.Controls.Add(new SettingsCaption { Text = UiText.RemoteConnections, Font = _sectionFont,
             ForeColor = TextOnLight, AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty });
         _assistantWarning = PaperInfoButton.PrivilegeWarning(_drawerArrowFont, _labelFont,
-            "子会话助手权限提示", AdministratorPrivilegeHint);
+            UiText.AssistantAccess, AdministratorPrivilegeHint);
         _assistantWarning.Margin = Padding.Empty;
         title.Controls.Add(_assistantWarning);
         options.Controls.Add(title);
         var group = new SettingsList();
-        _assistantPermission = new SettingsSwitch("允许从子会话恢复主桌面", _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, "允许从子会话恢复主桌面",
-                "开启后，操作子会话的人可以通过助手将 UU 远程或 ToDesk 切回主桌面，也可以暂停自动恢复。" +
-                "恢复时会重新连接子会话，正在运行的脚本可能暂停。"));
+        _assistantPermission = new SettingsSwitch(UiText.AllowSwitch, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.AllowSwitch,
+                UiText.AllowSwitchHint));
         group.AddRow(_assistantPermission);
         options.Controls.Add(group);
-        options.Controls.Add(SettingsCaption.Footnote("通过助手恢复后，其他设备可以操作您的主桌面。", _labelFont));
+        options.Controls.Add(SettingsCaption.Footnote(UiText.AssistantWarning, _labelFont));
         var pause = new SettingsList(topGap: SectionGap);
-        _pauseBox = new PaperComboBox("自动恢复") { Font = _bodyFont };
+        _pauseBox = new PaperComboBox(UiText.AutoRecovery) { Font = _bodyFont };
         AssistantPause.Fill(_pauseBox, ChangePause);
         pause.AddRow(_pauseBox);
         options.Controls.Add(pause);
@@ -109,7 +108,7 @@ internal sealed partial class ParchmentPreviewForm
         }
         catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
         {
-            AppendLog("子会话助手设置在本次运行中已生效，但未能保存。", LogLevel.Warning);
+            AppendLog(UiText.AssistantSaveFailed, LogLevel.Warning);
         }
         RefreshAssistantSettings();
     }
@@ -144,7 +143,7 @@ internal sealed partial class ParchmentPreviewForm
             _ = _assistant.StopAsync();
             _assistantChild = null;
             _remoteControl.ChangePause(AssistantAction.Resume);
-            _assistantActivity = "暂无远程连接记录。";
+            _assistantActivity = UiText.NoRemoteHistory;
         }
         if (child is not { IsChildSession: true, IsDesktopReady: true, StateQueryError: null } ||
             verified != child.Id || CurrentProgress != null || _remoteControl.CheckingFirstLogin || !_previewPanel.PreviewControl.LoginCompleted ||
@@ -162,12 +161,12 @@ internal sealed partial class ParchmentPreviewForm
         bool uu = _remoteApps.Uu && (UuEnabled || AssistantAllowed) && connected && _remoteControl.UuStream?.Session == child;
         bool desk = _remoteApps.ToDesk && (ToDeskEnabled || AssistantAllowed) && connected && _remoteControl.ToDeskStream?.Session == child;
         string state = CurrentProgress?.Status ?? (_previewPanel.PreviewControl.VerifiedConnectionTarget == child &&
-            _previewPanel.PreviewControl.LoginCompleted ? "已连接" : "等待重新连接");
+            _previewPanel.PreviewControl.LoginCompleted ? UiText.Connected : UiText.AwaitingReconnect);
         return new(state,
-            !_remoteApps.Uu ? "未安装" : !UuEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" : uu ? "串流位于子会话" :
-                _remoteControl.UuStream?.Session == target?.Parent ? "串流位于主桌面" : "暂未检测到串流",
-            !_remoteApps.ToDesk ? "未安装" : !ToDeskEnabled && !AssistantAllowed ? "未开启主桌面恢复" : !connected ? "等待连接" :
-                desk ? "已连入子会话" : _remoteControl.ToDeskStream?.Session == target?.Parent ? "已连入主桌面" : "暂未检测到远控",
+            !_remoteApps.Uu ? UiText.NotInstalled : !UuEnabled && !AssistantAllowed ? UiText.RecoveryOff : !connected ? UiText.WaitingConnection : uu ? UiText.StreamingChild :
+                _remoteControl.UuStream?.Session == target?.Parent ? UiText.StreamingMain : UiText.NoStream,
+            !_remoteApps.ToDesk ? UiText.NotInstalled : !ToDeskEnabled && !AssistantAllowed ? UiText.RecoveryOff : !connected ? UiText.WaitingConnection :
+                desk ? UiText.ControllingChild : _remoteControl.ToDeskStream?.Session == target?.Parent ? UiText.ControllingMain : UiText.NoRemote,
             AssistantAllowed, uu, desk, AutomaticRemote && connected, _remoteControl.Pause.Describe(Environment.TickCount64),
             _assistantActivity, _remoteControl.Pause.Action);
     }
@@ -196,7 +195,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (!AutomaticRemote || _remoteControl.Active) return;
         _remoteControl.ChangePause(action);
-        _assistantActivity = _remoteControl.Pause.Paused ? "已暂停自动恢复。" : "已恢复自动处理。";
+        _assistantActivity = _remoteControl.Pause.Paused ? UiText.AutoPaused : UiText.AutoResumed;
         AppendLog(_assistantActivity);
         RefreshAssistantSettings();
     }

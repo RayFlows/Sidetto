@@ -43,6 +43,7 @@ internal static class Program
     /// <returns>成功完成握手返回 0；协议或启动失败返回 1。</returns>
     public static async Task<int> Main(string[] args)
     {
+        DisplayLanguage.Apply(DisplayLanguage.Read(@"Software\Sidetto", @"Software\SideStage"));
         try
         {
             AgentArguments agentArguments = ParseArguments(args);
@@ -59,7 +60,7 @@ internal static class Program
             bool elevated = MouseInputPermissions.CurrentIsElevated();
             if (elevated && (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint server) ||
                 MouseInputPermissions.ProcessIsElevated(server, requireSameUser: true) != true))
-                throw new SecurityException("高权限鼠标代理需要同一账户下已提升的宿主。");
+                throw new SecurityException(UiText.MouseElevation);
             await SessionAgentProtocol.WriteFrameAsync(
                     pipe,
                     agentArguments.AuthenticationToken,
@@ -75,7 +76,7 @@ internal static class Program
             {
                 ValidateRequest(request, agentArguments);
                 if (agentArguments.MouseOnly && (!elevated || !request.StreamMouse))
-                    throw new SecurityException("高权限代理只接受鼠标移动请求。");
+                    throw new SecurityException(UiText.MouseOnly);
                 if (request.Shortcuts != null)
                 {
                     new ChildShortcutWindow(pipe).Listen(request, handshakeTimeout.Token);
@@ -83,7 +84,7 @@ internal static class Program
                 }
                 if (request.StreamMouse)
                 {
-                    if (!DesktopInputProbe.TryZeroMove()) throw new InvalidOperationException("子会话桌面暂时不能接收鼠标。");
+                    if (!DesktopInputProbe.TryZeroMove()) throw new InvalidOperationException(UiText.MouseNotReady);
                     await SessionAgentProtocol.WriteFrameAsync(pipe, new SessionAgentLaunchResponse(
                         true, 0, request.ExpectedSessionId, null, null, null), handshakeTimeout.Token);
                     await ReceiveMouseAsync(pipe, elevated, request.OnlyWhenCursorHidden);
@@ -118,7 +119,7 @@ internal static class Program
                             pipe,
                             request,
                             "VerifyTargetSession",
-                            $"目标进程 {process.Id} 的会话编号为 {actualSessionId}，预期为 {request.ExpectedSessionId}。",
+                            string.Format(UiText.WrongProcessSession, process.Id, actualSessionId, request.ExpectedSessionId),
                             nativeErrorCode: null,
                             handshakeTimeout.Token)
                         .ConfigureAwait(false);
@@ -156,7 +157,7 @@ internal static class Program
                         request,
                         request.Shortcuts != null ? "RegisterShortcut" : request.StreamMouse ? "MouseInput" : request.Capture ? "CaptureDesktop" : "StartTargetProcess",
                         request.Shortcuts != null || request.StreamMouse ? ex.Message :
-                            request.Capture ? $"子会话取图失败（{ex.TargetSite?.Name}）。{ex.Message}" : "会话内启动代理无法创建或核验目标进程。",
+                            request.Capture ? string.Format(UiText.CaptureError, ex.TargetSite?.Name, ex.Message) : UiText.AgentProcessError,
                         ex is Win32Exception win32Exception ? win32Exception.NativeErrorCode : ex.HResult,
                         handshakeTimeout.Token)
                     .ConfigureAwait(false);
@@ -256,7 +257,7 @@ internal static class Program
             string option = args[index];
             if (index + 1 >= args.Length)
             {
-                throw new ArgumentException($"代理参数 {option} 缺少值。", nameof(args));
+                throw new ArgumentException(string.Format(UiText.AgentMissingArgument, option), nameof(args));
             }
 
             string value = args[++index];
@@ -272,18 +273,18 @@ internal static class Program
                     mouseOnly = true;
                     break;
                 case "--pipe-name":
-                    throw new ArgumentException("代理参数 --pipe-name 重复。", nameof(args));
+                    throw new ArgumentException(UiText.DuplicatePipe, nameof(args));
                 case "--authentication-token":
-                    throw new ArgumentException("代理参数 --authentication-token 重复。", nameof(args));
+                    throw new ArgumentException(UiText.DuplicateToken, nameof(args));
                 default:
-                    throw new ArgumentException($"代理收到未知参数 {option}。", nameof(args));
+                    throw new ArgumentException(string.Format(UiText.UnknownArgument, option), nameof(args));
             }
         }
 
         if (string.IsNullOrWhiteSpace(pipeName) || string.IsNullOrWhiteSpace(authenticationToken))
         {
             throw new ArgumentException(
-                "代理必须同时收到 --pipe-name 和 --authentication-token。",
+                UiText.MissingArguments,
                 nameof(args));
         }
 
@@ -302,14 +303,14 @@ internal static class Program
         if (request.ProtocolVersion != SessionAgentProtocol.CurrentVersion)
         {
             throw new InvalidDataException(
-                $"代理不支持协议版本 {request.ProtocolVersion}。");
+                string.Format(UiText.ProtocolVersion, request.ProtocolVersion));
         }
 
         if (!CryptographicEquals(
                 request.AuthenticationToken,
                 agentArguments.AuthenticationToken))
         {
-            throw new SecurityException("会话代理认证令牌不匹配。");
+            throw new SecurityException(UiText.AgentAuthentication);
         }
 
         using Process current = Process.GetCurrentProcess();
@@ -317,7 +318,7 @@ internal static class Program
         if (request.ExpectedSessionId != currentSessionId)
         {
             throw new InvalidOperationException(
-                $"代理当前位于会话 {currentSessionId}，但宿主预期会话为 {request.ExpectedSessionId}。");
+                string.Format(UiText.AgentWrongSession, currentSessionId, request.ExpectedSessionId));
         }
 
         if (request.Shortcuts is { } chords)
@@ -325,13 +326,13 @@ internal static class Program
             if (request.Capture || request.ProbeInput || request.StreamMouse || request.ExecutablePath.Length != 0
                 || chords.Length is < 1 or > 3 || chords.Distinct().Count() != chords.Length
                 || chords.Any(key => !Sidetto.Input.SettingsHotkey.IsAllowed((Keys)key)))
-                throw new InvalidDataException("快捷键请求无效。");
+                throw new InvalidDataException(UiText.ShortcutInvalid);
             return;
         }
         if (request.ProbeInput || request.StreamMouse)
         {
             if (request.Capture || (request.ProbeInput && request.StreamMouse) || request.ExecutablePath.Length != 0)
-                throw new InvalidDataException("输入测试不能与截图或启动程序合并。");
+                throw new InvalidDataException(UiText.InputConflict);
             return;
         }
 
@@ -340,7 +341,7 @@ internal static class Program
             if (request.CaptureWidth is < 200 or > 8192
                 || request.CaptureHeight is < 200 or > 8192)
             {
-                throw new InvalidDataException("截图请求尺寸超出支持的远端桌面范围。");
+                throw new InvalidDataException(UiText.CaptureBounds);
             }
 
             return;
@@ -350,14 +351,14 @@ internal static class Program
             || !File.Exists(request.ExecutablePath))
         {
             throw new FileNotFoundException(
-                "代理请求的目标可执行文件不存在或不是绝对路径。");
+                UiText.AgentTargetError);
         }
 
         if (!Path.IsPathFullyQualified(request.WorkingDirectory)
             || !Directory.Exists(request.WorkingDirectory))
         {
             throw new DirectoryNotFoundException(
-                "代理请求的目标工作目录不存在或不是绝对路径。");
+                UiText.AgentDirectoryError);
         }
     }
 
@@ -381,12 +382,12 @@ internal static class Program
         if (bounds.Width != expectedWidth || bounds.Height != expectedHeight)
         {
             throw new InvalidOperationException(
-                $"子会话的桌面尺寸为 {bounds.Width}×{bounds.Height}，预期为 {expectedWidth}×{expectedHeight}。");
+                string.Format(UiText.DesktopSize, bounds.Width, bounds.Height, expectedWidth, expectedHeight));
         }
 
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
-            throw new InvalidOperationException("子会话的桌面没有可捕获的区域。");
+            throw new InvalidOperationException(UiText.CaptureEmpty);
         }
 
         using Bitmap bitmap = new(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
@@ -422,7 +423,7 @@ internal static class Program
         }
 
         return Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Process.Start 返回了 null。");
+            ?? throw new InvalidOperationException(UiText.StartNull);
     }
 
     /// <summary>
@@ -439,7 +440,7 @@ internal static class Program
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
             throw new InvalidOperationException(
-                $"无法读取目标进程 {process.Id} 的会话编号。",
+                string.Format(UiText.SessionIdError, process.Id),
                 ex);
         }
     }

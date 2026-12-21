@@ -100,7 +100,7 @@ internal sealed class BronzeCornerEdges : IDisposable
         }
         if (SetWindowRgn(owner, handle, fullRedraw) != 0) return;
         if (handle != 0) DeleteObject(handle);
-        throw new InvalidOperationException("无法更新预览窗口的圆角裁切区域。");
+        throw new InvalidOperationException(UiText.PreviewRegion);
     }
 
     /// <summary>按宿主屏幕坐标放置边缘。宽度改变时交回常规绘制，避免横向拖动反复上传底边位图。</summary>

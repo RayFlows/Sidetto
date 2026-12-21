@@ -37,8 +37,14 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        if (args is ["--installer-home", var setupId] && Guid.TryParseExact(setupId, "D", out var installerTrial))
+        if (args is ["--language", "en-US" or "zh-CN", var images])
+            return LanguageCheck.Run(args[1], images);
+        if (args is ["--standard"] && Guid.TryParseExact(Environment.GetEnvironmentVariable(LanguageCheck.RestartCheck), "N", out var restartId))
+            return LanguageCheck.Reopen(restartId);
+        if (args is ["--installer-home", var install] && Guid.TryParseExact(install, "D", out var installerTrial))
             return StartupUninstallFixture.ShowHome(installerTrial);
+        // 其余窗口验收按中文按钮名定位控件，避免开发者的 Windows 显示语言影响结果。
+        DisplayLanguage.Apply(DisplayLanguage.Chinese);
         if (args is ["--assistant", var assistantImage]) return AssistantCheck.Run(assistantImage);
         if (args is ["--assistant-process", var assistantApp]) return AssistantCheck.CheckLifetime(assistantApp);
         if (args is ["--assistant-transport", var transportApp]) return AssistantCheck.CheckLifetime(transportApp, viaAgent: true);

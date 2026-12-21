@@ -21,9 +21,9 @@ internal sealed class SettingsStyleOption : RadioButton
         Style = style;
         Text = style switch
         {
-            SettingsEntryStyle.Brass => "黄铜齿轮",
-            SettingsEntryStyle.Paperclip => "回形针",
-            _ => "通用图标",
+            SettingsEntryStyle.Brass => UiText.BrassGear,
+            SettingsEntryStyle.Paperclip => UiText.PaperClip,
+            _ => UiText.StandardIcon,
         };
         Font = text;
         Cursor = Cursors.Hand;

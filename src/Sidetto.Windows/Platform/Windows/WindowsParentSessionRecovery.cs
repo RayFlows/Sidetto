@@ -38,9 +38,9 @@ public static class WindowsParentSessionRecovery
         await delay(TimeSpan.FromMilliseconds(750), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         uint console = requireConsole();
-        if (await probe(token).ConfigureAwait(false)) return (true, "原有子会话输入正常，已保留当前会话状态。");
+        if (await probe(token).ConfigureAwait(false)) return (true, UiText.InputWorking);
 
-        if (requireConsole() != console) return (false, "等待期间本机控制台已变化，已跳过接回。");
+        if (requireConsole() != console) return (false, UiText.ConsoleChanged);
         token.ThrowIfCancellationRequested();
         connect(console);
 
@@ -53,14 +53,14 @@ public static class WindowsParentSessionRecovery
                 if (!isRestored()) continue;
                 reachedConsole = true;
                 if (await probe(token).ConfigureAwait(false) && isRestored())
-                    return (true, "父桌面已接回本机控制台，原有子会话输入复检通过。");
+                    return (true, UiText.ParentRestored);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return (false, $"Windows 已接受接回请求，子会话输入复检未完成。{ex.Message}");
+            return (false, string.Format(UiText.InputCheckPending, ex.Message));
         }
-        return (false, reachedConsole ? "父桌面已接回，但原有子会话输入复检未通过。" :
-            "Windows 已接受接回请求，等待超时，尚未确认父桌面和原有子会话均已就绪。");
+        return (false, reachedConsole ? UiText.InputCheckFailed :
+            UiText.ParentTimeout);
     }
 }

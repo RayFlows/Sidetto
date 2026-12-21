@@ -50,7 +50,7 @@ internal sealed class ChildShortcutBinding
         _stop = stop;
         try
         {
-            var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("没有可用的窗口消息循环。");
+            var ui = SynchronizationContext.Current ?? throw new InvalidOperationException(UiText.NoMessageLoop);
             await _listen(target, keys,
                 key => ui.Post(_ => { if (_stop == stop && Registered.Contains(key)) Pressed?.Invoke(key); }, null),
                 active => ui.Post(_ =>
@@ -59,7 +59,7 @@ internal sealed class ChildShortcutBinding
                     Registered = active;
                     var missing = keys.Except(active).Select(SettingsHotkey.Describe).ToArray();
                     if (missing.Length == 0) return;
-                    Error = $"子会话中已有程序占用了 {string.Join("、", missing)}。";
+                    Error = string.Format(UiText.ShortcutInUse, string.Join(UiText.ListSeparator, missing));
                     ErrorChanged?.Invoke();
                 }, null), stop.Token);
         }
@@ -67,7 +67,7 @@ internal sealed class ChildShortcutBinding
         {
             if (_stop != stop) return;
             Registered = [];
-            Error = $"远程画面内的快捷键不可用。{ex.Message}";
+            Error = string.Format(UiText.ShortcutUnavailable, ex.Message);
             ErrorChanged?.Invoke();
         }
         finally { if (_stop == stop) _stop = null; }
