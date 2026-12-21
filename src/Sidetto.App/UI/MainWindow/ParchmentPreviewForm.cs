@@ -88,8 +88,8 @@ internal sealed partial class ParchmentPreviewForm : Form
 
     // ── 状态 ─────────────────────────────────────────────────────────────
     private bool _refreshInProgress;
-    private readonly AudioPreviewReconnect _audioReconnect = new();
-    private PreviewProgress? CurrentProgress => _audioReconnect.Progress ?? _remoteControl.Progress;
+    private PreviewSharing _sharing = null!;
+    private PreviewProgress? CurrentProgress => _remoteControl.Progress;
     private bool _awaitingReconnect;
     private bool _childNeedsUnlock;
     private bool _synchronizingDisplaySettings;
@@ -121,7 +121,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         _updatePreferences = new(settingsKey);
         _previewPreferences = new(settingsKey);
         InitializeShortcuts();
-        _previewPanel = new(_previewPreferences.Display, _previewPreferences.Audio,
+        _previewPanel = new(_previewPreferences.Display, ChildSessionAudioMode.RedirectToThisComputer,
             surface => new PaperScrollPage(surface) { BackColor = CardLight });
         _startupInventory = startupInventory ?? new StartupInventory(logDirectory == null
             ? Path.Combine(UserDataMigration.Root, "StartupInventory")
@@ -418,10 +418,14 @@ internal sealed partial class ParchmentPreviewForm : Form
         _preserveAspectRatioToggle = new SettingsSwitch(UiText.KeepAspect, _bodyFont) { Checked = true };
         p.AddRow(_preserveAspectRatioToggle);
 
-        // 音频
-        _muteAudioToggle = new SettingsSwitch(UiText.Mute, _bodyFont)
-            { Checked = _previewPreferences.Audio == ChildSessionAudioMode.DoNotPlay };
+        _muteAudioToggle = new SettingsSwitch(UiText.Mute, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.Mute, UiText.MuteTip));
         p.AddRow(_muteAudioToggle);
+        var clipboard = new SettingsSwitch(UiText.ShareClipboard, _bodyFont,
+            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.ShareClipboard, UiText.ClipboardTip));
+        p.AddRow(clipboard);
+        _sharing = new(_previewPanel.PreviewControl, _previewPreferences, _muteAudioToggle, clipboard,
+            (message, level) => AppendLog(message, level));
         var mouseInfo = new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.GameMouseHelp,
             UiText.FrameGeneration);
         _relativeMouseToggle = new SettingsSwitch(UiText.GameMouse, _bodyFont, mouseInfo)
@@ -434,7 +438,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         _resolutionSelector.ConfirmedItemChanged += ChangeDisplaySettings;
         _scalingModeSelector.ConfirmedItemChanged += ChangeDisplaySettings;
         _preserveAspectRatioToggle.CheckedChanged  += ChangeDisplaySettings;
-        _muteAudioToggle.CheckedChanged            += ChangeAudioMode;
 
         SynchronizeDisplaySettingsControls(_previewPanel.Settings, _previewPreferences.CustomResolution);
         return p;
@@ -642,7 +645,11 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             AppendLog(string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution));
             if (_assistantPreferences.Enabled) _assistant?.RequestOpen();
-            if (!PrepareRemoteControl(credentials != null)) _requestPreviewConnection(credentials);
+            if (!PrepareRemoteControl(credentials != null))
+            {
+                _sharing.Prepare();
+                _requestPreviewConnection(credentials);
+            }
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
@@ -699,12 +706,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         SessionId? restore = CurrentProgress == null && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null;
         CancelRemoteControl();
         _recovery.Cancel();
-        bool wasAudioReconnect = _audioReconnect.Active;
-        bool disconnectIssued = _audioReconnect.Cancel();
         try
         {
-            if (wasAudioReconnect) AppendLog(UiText.AudioCanceled);
-            if (!disconnectIssued && preview.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
+            if (preview.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
             {
                 AppendLog(UiText.RequestDisconnect);
                 preview.DisconnectPreview();
@@ -734,7 +738,6 @@ internal sealed partial class ParchmentPreviewForm : Form
                 UiText.SignOutDetail, UiText.SignOutChild)) return;
             _awaitingReconnect = false;
             CancelRemoteControl();
-            _audioReconnect.Cancel();
             _recovery.Cancel();
             _sessionTerminator.LogoffCurrentChildSession(child.Id);
             AppendLog(string.Format(UiText.SignOutAccepted, child.Id.Value), LogLevel.Warning);
@@ -742,28 +745,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         catch (Exception ex) when (IsDisplayable(ex))
         {
             ShowError(UiText.SignOutError, ex);
-        }
-        RefreshSessionStatus();
-    }
-
-    /// <summary>收到第一次切换立即锁住开关。轮询确认新连接或报告失败后再恢复操作。</summary>
-    private void ChangeAudioMode(object? sender, EventArgs e)
-    {
-        if (_muteAudioToggle == null || _audioReconnect.Active || _remoteControl.Active) return;
-        ChildSessionAudioMode mode = _muteAudioToggle.Checked
-            ? ChildSessionAudioMode.DoNotPlay
-            : ChildSessionAudioMode.RedirectToThisComputer;
-        try
-        {
-            _muteAudioToggle.Enabled = false;
-            _audioReconnect.Change(_previewPanel.PreviewControl, mode, BeginReconnect);
-            if (!_previewPreferences.SaveAudio(mode)) AppendLog(UiText.AudioNotSaved, LogLevel.Warning);
-            AppendLog(_audioReconnect.Active ? UiText.AudioWaiting :
-                _muteAudioToggle.Checked ? UiText.SessionMuted : UiText.AudioLocal);
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            ShowError(UiText.AudioError, ex);
         }
         RefreshSessionStatus();
     }
@@ -916,20 +897,6 @@ internal sealed partial class ParchmentPreviewForm : Form
                 child is null ? UiText.NoChildSession : SessionStatus.Describe(child));
             _childNeedsUnlock              = child?.IsLocked == true;
 
-            if (_audioReconnect.Active)
-            {
-                // 音频切换可能发起一次新连接，之前采到的客户端状态已经过期。
-                observedConnection = null;
-                try
-                {
-                    if (_audioReconnect.Poll(_previewPanel.PreviewControl, child, _credentialStore) is { } progress)
-                        AppendLog(progress);
-                }
-                catch (Exception ex) when (IsDisplayable(ex)) { AppendLog(string.Format(UiText.AudioReconnectError, ex.Message), LogLevel.Error); }
-                prev = _previewPanel.PreviewControl.GetConnectionState();
-                observedConnection = prev;
-            }
-
             // 环境检查指示
             UpdateCheckItem(_checkParentIcon, _checkParentText,
                 parent.IsDesktopReady && parent.StateQueryError is null ? CheckResult.Ok : CheckResult.Warn,
@@ -972,7 +939,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             ObserveRemoteControl(parent, verifiedTarget);
             SyncAssistant(child, verifiedTarget);
             if (_connectButton != null)
-                _connectButton.Enabled = enabled && _rdpPrepared && disconnected && !_audioReconnect.Active && !_remoteControl.Active;
+                _connectButton.Enabled = enabled && _rdpPrepared && disconnected && !_remoteControl.Active;
             UpdateSettingsAvailability(prev);
             if (_registeredForSessions && ParentRecoveryEnabled)
                 _recovery.Observe(parent, verifiedTarget);
@@ -985,22 +952,12 @@ internal sealed partial class ParchmentPreviewForm : Form
                 isVerifiedChildSession: verified,
                 verificationMessage:    verificationMessage);
 
-            // 音频开关回写（从实际模式同步，不产生循环事件）
-            if (_muteAudioToggle != null)
-            {
-                _muteAudioToggle.Enabled = !_audioReconnect.Active && !_remoteControl.Active && (disconnected || verified);
-                bool shouldMute = _previewPanel.PreviewControl.AudioMode == ChildSessionAudioMode.DoNotPlay;
-                if (_muteAudioToggle.Checked != shouldMute)
-                {
-                    _muteAudioToggle.CheckedChanged -= ChangeAudioMode;
-                    _muteAudioToggle.Checked = shouldMute;
-                    _muteAudioToggle.CheckedChanged += ChangeAudioMode;
-                }
-            }
+            _sharing.Observe(disconnected);
+            if (_muteAudioToggle != null) _muteAudioToggle.Enabled = !_remoteControl.Active && (disconnected || verified);
 
             UpdateHeaderStatus(prev, verifiedTarget);
             bool targetMatches = disconnected || _previewPanel.PreviewControl.VerifiedConnectionTarget == child?.Id;
-            UpdateSessionCommands(!disconnected || _audioReconnect.Active || _remoteControl.Active,
+            UpdateSessionCommands(!disconnected || _remoteControl.Active,
                 !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
             SwitchMainView(prev);
             TryPresentStartupUpdate();

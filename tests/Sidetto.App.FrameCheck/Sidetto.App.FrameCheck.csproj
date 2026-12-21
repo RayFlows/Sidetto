@@ -7,7 +7,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <ProjectReference Include="../../src/Sidetto.App/Sidetto.App.csproj" />
+    <ProjectReference Include="../../src/Sidetto.Assistant/Sidetto.Assistant.csproj" Condition="'$(SidettoPublishAgentSeparately)' != 'true'" />
     <None Include="../../docs/releases/v0.3.2.md" Link="v0.3.2.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <!-- 体验 ZIP 以 FrameCheck 为唯一入口；保留程序集引用，不分发被引用主程序的启动壳和配置。 -->

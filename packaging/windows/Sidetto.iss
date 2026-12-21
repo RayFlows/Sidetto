@@ -40,7 +40,7 @@ SetupIconFile=..\..\assets\branding\Sidetto.ico
 UninstallDisplayIcon={app}\{#FilePrefix}.exe
 WizardStyle=modern
 Compression=lzma2/normal
-; 两个独立入口包含大量相同的框架代码；加大固实字典，使相邻的两个入口能共享压缩历史。
+; 各入口包含相同的框架代码，固实压缩让相邻文件共享压缩历史。
 LZMADictionarySize=98304
 SolidCompression=yes
 ; 更新遇到已占用的文件时，不自动关闭用户正在使用的远程会话窗口。
@@ -308,6 +308,7 @@ begin
     Result := FmtMessage(CustomMessage('OtherDirectory'), [InstalledDir])
   else begin
     Result := CheckReplaceable('Sidetto.exe');
+    if Result = '' then Result := CheckReplaceable('Sidetto.Assistant.exe');
     if Result = '' then Result := CheckReplaceable('Sidetto.SessionAgent.exe');
     if Result = '' then Result := CheckReplaceable('Sidetto.Updater.exe');
     if ReplacingSideStage then begin

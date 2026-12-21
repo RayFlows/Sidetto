@@ -7,12 +7,12 @@ namespace Sidetto.App;
 /// <summary>控制更新退出前的断开顺序，保留仍在运行的子会话。</summary>
 internal static class UpdateDisconnect
 {
-    /// <summary>停止音频自动重连，仅请求 ActiveX 断开并等待其确认；不调用任何会话终止接口。</summary>
-    internal static async Task WaitAsync(Func<bool> cancelReconnect, Func<bool> connected,
+    /// <summary>已有断开请求时只等 ActiveX 确认，保留子会话。</summary>
+    internal static async Task WaitAsync(Func<bool> disconnectPending, Func<bool> connected,
         Action disconnect, CancellationToken lifetime)
     {
         lifetime.ThrowIfCancellationRequested();
-        bool alreadyRequested = cancelReconnect();
+        bool alreadyRequested = disconnectPending();
         if (!alreadyRequested && connected()) disconnect();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));

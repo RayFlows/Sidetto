@@ -15,6 +15,8 @@
 
 开了「启动时请求管理员权限」的话，您可能会在任务管理器里短暂看到两个 `Sidetto.exe`。等管理员窗口接手，[普通权限的启动器](./Features/Startup/StartupElevation.cs)就会退出。
 
+连进子会话后，任务管理器里还有一个 `Sidetto.Assistant.exe`，这个就是[子会话助手](../Sidetto.Assistant/Program.cs)。主窗口通过 [AssistantLink.cs](./Features/Assistant/AssistantLink.cs) 把当前的连接状态发给助手。关掉主程序，助手也会跟着退出。源码运行时先编译一次 `Sidetto.slnx`，两个入口就都在主程序的输出目录里了。
+
 （PS：如果您看到的是 `Sidetto.StartupGate.exe`，这个是[子会话启动项](./Features/Startup/README.md)用的。遇到计划任务时，它会等任务启动的程序退出，再把退出码交给 Windows。）
 
 ## 配置和图片放在哪里？

@@ -36,6 +36,7 @@
     <AssemblyMetadata Include="Sidetto.CnbRepository" Value="$(SidettoCnbRepository)" />
     <AssemblyMetadata Include="Sidetto.UpdatePublicKey" Value="$(SidettoUpdatePublicKey)" />
     <InternalsVisibleTo Include="Sidetto.App.Tests" />
+    <InternalsVisibleTo Include="Sidetto.Assistant" />
     <PackageReference Include="Svg" Version="3.4.8" />
     <PackageReference Include="System.Management" Version="10.0.11" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.11" />

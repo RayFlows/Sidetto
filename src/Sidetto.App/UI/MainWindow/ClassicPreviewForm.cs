@@ -74,7 +74,7 @@ internal sealed class ClassicPreviewForm : Form
     private string _lastTransientStatus = string.Empty;
     private bool _refreshInProgress;
     private bool _childNeedsUnlock;
-    private readonly AudioPreviewReconnect _audioReconnect = new();
+    private PreviewSharing _sharing = null!;
     private bool _synchronizingDisplaySettings;
 
     /// <summary>
@@ -84,7 +84,7 @@ internal sealed class ClassicPreviewForm : Form
     {
         _previewPreferences = new(preferenceKey);
         _credentialGuide = new(preferenceKey);
-        _previewPanel = new(_previewPreferences.Display, _previewPreferences.Audio);
+        _previewPanel = new(_previewPreferences.Display, ChildSessionAudioMode.RedirectToThisComputer);
         Program.ApplyIdentity(this);
         BackColor = WindowColor;
         ForeColor = TextColor;
@@ -138,7 +138,7 @@ internal sealed class ClassicPreviewForm : Form
             BackColor = WindowColor,
         };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 142));
 
@@ -238,7 +238,8 @@ internal sealed class ClassicPreviewForm : Form
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            AutoSize = true,
+            WrapContents = true,
             Padding = new Padding(0, 7, 0, 7),
             BackColor = WindowColor,
         };
@@ -247,17 +248,22 @@ internal sealed class ClassicPreviewForm : Form
         ConfigureButton(_credentialButton, UiText.Credentials, ManageCredentials, RaisedColor, TextColor);
         ConfigureButton(_disconnectButton, UiText.Disconnect, DisconnectPreview, RaisedColor, TextColor);
         ConfigureButton(_logoffButton, UiText.SignOutChild, LogoffChildSession, SurfaceColor, ErrorColor);
-        _muteChildAudioToggle.AutoSize = false;
-        _muteChildAudioToggle.Size = new Size(110, 36);
+        _muteChildAudioToggle.AutoSize = true;
         _muteChildAudioToggle.Text = UiText.Mute;
-        _muteChildAudioToggle.Checked = _previewPreferences.Audio == ChildSessionAudioMode.DoNotPlay;
         _muteChildAudioToggle.FlatStyle = FlatStyle.Flat;
         _muteChildAudioToggle.BackColor = WindowColor;
         _muteChildAudioToggle.ForeColor = TextColor;
         _muteChildAudioToggle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
-        _muteChildAudioToggle.Margin = new Padding(4, 0, 8, 0);
+        _muteChildAudioToggle.Margin = new Padding(4, 7, 8, 0);
         _muteChildAudioToggle.Cursor = Cursors.Hand;
-        _muteChildAudioToggle.CheckedChanged += ChangeChildAudioMode;
+        var clipboard = new CheckBox
+        {
+            AutoSize = true, Text = UiText.ShareClipboard, FlatStyle = FlatStyle.Flat, ForeColor = TextColor,
+            Font = _muteChildAudioToggle.Font, Margin = _muteChildAudioToggle.Margin, Cursor = Cursors.Hand
+        };
+        _sharing = new(_previewPanel.PreviewControl, _previewPreferences, _muteChildAudioToggle, clipboard,
+            (message, level) => AppendLog(message, level));
+        _audioModeToolTip.SetToolTip(clipboard, UiText.ClipboardTip);
         _audioModeToolTip.SetToolTip(
             _muteChildAudioToggle,
             UiText.MuteTip);
@@ -266,46 +272,11 @@ internal sealed class ClassicPreviewForm : Form
 
         toolbar.Controls.Add(_connectButton);
         toolbar.Controls.Add(_muteChildAudioToggle);
+        toolbar.Controls.Add(clipboard);
         toolbar.Controls.Add(_credentialButton);
         toolbar.Controls.Add(_disconnectButton);
         toolbar.Controls.Add(_logoffButton);
         return toolbar;
-    }
-
-    /// <summary>
-    /// 应用工具栏中的子会话静音选项；活动预览会自动断开并重新连接以应用新模式。
-    /// </summary>
-    /// <param name="sender">静音复选框。</param>
-    /// <param name="eventArgs">复选框状态变化参数。</param>
-    private void ChangeChildAudioMode(object? sender, EventArgs eventArgs)
-    {
-        if (_audioReconnect.Active) return;
-        ChildSessionAudioMode audioMode = _muteChildAudioToggle.Checked
-            ? ChildSessionAudioMode.DoNotPlay
-            : ChildSessionAudioMode.RedirectToThisComputer;
-        try
-        {
-            _muteChildAudioToggle.Enabled = false;
-            _audioReconnect.Change(_previewPanel.PreviewControl, audioMode);
-            if (!_previewPreferences.SaveAudio(audioMode)) AppendLog(UiText.AudioNotSaved);
-
-            string modeMessage = _muteChildAudioToggle.Checked
-                ? UiText.AudioMuted
-                : UiText.AudioForwarded;
-            AppendLog(_audioReconnect.Active
-                ? string.Format(UiText.AudioReconnect, modeMessage)
-                : string.Format(UiText.AudioNext, modeMessage));
-            RefreshSessionStatus();
-        }
-        catch (Exception exception) when (IsDisplayableOperationFailure(exception))
-        {
-            // 断开请求失败时保留原模式，并让复选框继续反映实际设置。
-            _muteChildAudioToggle.CheckedChanged -= ChangeChildAudioMode;
-            _muteChildAudioToggle.Checked =
-                _previewPanel.PreviewControl.AudioMode == ChildSessionAudioMode.DoNotPlay;
-            _muteChildAudioToggle.CheckedChanged += ChangeChildAudioMode;
-            ShowOperationError(UiText.AudioError, exception);
-        }
     }
 
     /// <summary>
@@ -868,6 +839,7 @@ internal sealed class ClassicPreviewForm : Form
             if (savedCredentials is not null)
             {
                 AppendLog(UiText.SavedSignIn);
+                _sharing.Prepare();
                 _previewPanel.PreviewControl.ConnectPreview(savedCredentials);
             }
             else
@@ -877,6 +849,7 @@ internal sealed class ClassicPreviewForm : Form
                 if (choice == CredentialChoice.Direct)
                 {
                     AppendLog(UiText.WindowsSignIn);
+                    _sharing.Prepare();
                     _previewPanel.PreviewControl.ConnectPreview();
                 }
                 else
@@ -923,13 +896,9 @@ internal sealed class ClassicPreviewForm : Form
     /// <param name="eventArgs">按钮事件参数。</param>
     private void DisconnectPreview(object? sender, EventArgs eventArgs)
     {
-        bool canceledAudioReconnect = _audioReconnect.Active;
-        bool disconnectIssued = _audioReconnect.Cancel();
-
         try
         {
-            if (canceledAudioReconnect) AppendLog(UiText.AudioCanceled);
-            if (!disconnectIssued && _previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
+            if (_previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
             {
                 AppendLog(UiText.RequestDisconnect);
                 _previewPanel.PreviewControl.DisconnectPreview();
@@ -955,8 +924,6 @@ internal sealed class ClassicPreviewForm : Form
         {
             return;
         }
-
-        _audioReconnect.Cancel();
 
         try
         {
@@ -993,23 +960,12 @@ internal sealed class ClassicPreviewForm : Form
             RdpPreviewConnectionState previewState =
                 _previewPanel.PreviewControl.GetConnectionState();
 
-            if (_audioReconnect.Active)
-            {
-                try
-                {
-                    if (_audioReconnect.Poll(_previewPanel.PreviewControl, child, _credentialStore) is { } progress)
-                        AppendLog(progress);
-                }
-                catch (Exception ex) when (IsDisplayableOperationFailure(ex)) { AppendLog(string.Format(UiText.AudioReconnectError, ex.Message), LogLevel.Error); }
-                previewState = _previewPanel.PreviewControl.GetConnectionState();
-            }
-
             _connectButton.Enabled =
-                childSessionsEnabled && !_audioReconnect.Active &&
+                childSessionsEnabled &&
                 previewState == RdpPreviewConnectionState.Disconnected;
             UpdateDisplaySettingsAvailability(previewState);
             _disconnectButton.Enabled =
-                previewState != RdpPreviewConnectionState.Disconnected || _audioReconnect.Active;
+                previewState != RdpPreviewConnectionState.Disconnected;
             _logoffButton.Enabled = child is { StateQueryError: null } && child.Id != parent.Id;
 
             bool verifiedChildSession = false;
@@ -1049,16 +1005,8 @@ internal sealed class ClassicPreviewForm : Form
                 childSessionsEnabled: childSessionsEnabled,
                 isVerifiedChildSession: verifiedChildSession,
                 verificationMessage: verificationMessage);
-            _muteChildAudioToggle.Enabled = !_audioReconnect.Active &&
-                (previewState == RdpPreviewConnectionState.Disconnected || verifiedChildSession);
-            bool shouldMuteChildAudio =
-                _previewPanel.PreviewControl.AudioMode == ChildSessionAudioMode.DoNotPlay;
-            if (_muteChildAudioToggle.Checked != shouldMuteChildAudio)
-            {
-                _muteChildAudioToggle.CheckedChanged -= ChangeChildAudioMode;
-                _muteChildAudioToggle.Checked = shouldMuteChildAudio;
-                _muteChildAudioToggle.CheckedChanged += ChangeChildAudioMode;
-            }
+            _sharing.Observe(previewState == RdpPreviewConnectionState.Disconnected);
+            _muteChildAudioToggle.Enabled = previewState == RdpPreviewConnectionState.Disconnected || verifiedChildSession;
             if (verificationMessage is not null)
             {
                 AppendTransientStatus(_previewPanel.IsPresentingChildSignIn

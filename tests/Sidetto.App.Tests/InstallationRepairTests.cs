@@ -16,7 +16,7 @@ public sealed class InstallationRepairTests
     /// <summary>每项只有一个字节，可区分长度不同与长度相同但摘要不同。</summary>
     private static InstallManifest Sample() => new("sidetto/v2/manifest", Current.Text, "win-x64",
         Guid.NewGuid().ToString("N"), ReleaseOffer.InstallerName(Current, true), 1, Hash,
-        new[] { "Sidetto.exe", "Sidetto.Updater.exe", "Sidetto.SessionAgent.exe", "Licenses/Sidetto-LICENSE.txt",
+        new[] { "Sidetto.exe", "Sidetto.Updater.exe", "Sidetto.SessionAgent.exe", "Sidetto.Assistant.exe", "Licenses/Sidetto-LICENSE.txt",
          "Licenses/UpdateSources.txt", "Artwork/Fonts/LICENSE_Fonts.txt", "Artwork/Fonts/HarmonyOS_Sans_SC_Bold.ttf",
          "Artwork/Fonts/HarmonyOS_Sans_SC_Regular.ttf" }.Select(path => new InstalledFile(path, 1, Hash)).ToArray());
 
@@ -75,8 +75,10 @@ public sealed class InstallationRepairTests
             File.WriteAllBytes(app, [2]);
             File.Delete(Path.Combine(root.FullName, "Sidetto.Updater.exe"));
             File.WriteAllBytes(Path.Combine(root.FullName, "Sidetto.SessionAgent.exe"), []);
+            File.Delete(Path.Combine(root.FullName, "Sidetto.Assistant.exe"));
             var issues = await Check();
-            Assert.HasCount(3, issues);
+            Assert.HasCount(4, issues);
+            Assert.AreEqual(string.Format(UiText.MissingFile, "Sidetto.Assistant.exe"), issues[3]);
             Assert.AreEqual(string.Format(UiText.FileMismatch, "Sidetto.exe"), issues[0]);
             Assert.AreEqual(string.Format(UiText.MissingFile, "Sidetto.Updater.exe"), issues[1]);
             Assert.AreEqual("keep", File.ReadAllText(extra));

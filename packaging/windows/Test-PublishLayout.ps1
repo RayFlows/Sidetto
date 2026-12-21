@@ -20,6 +20,10 @@ $expected = @('Artwork/', 'Artwork/Fonts/', 'Licenses/',
     'Artwork/Fonts/LICENSE_Fonts.txt', "Licenses/$FilePrefix-LICENSE.txt", 'Licenses/UpdateSources.txt')
 $expected += if ($Layout -eq 'UpdateTrial') { 'Sidetto.App.FrameCheck.exe' }
     else { "$FilePrefix.exe", "$FilePrefix.SessionAgent.exe", "$FilePrefix.Updater.exe" }
+# v0.3.1 和 v0.3.2 的已发行安装包仍使用主程序打开助手。
+$hasAssistant = $Layout -ne 'UpdateTrial' -and $FilePrefix -eq 'Sidetto' -and
+    (Get-Item -LiteralPath "$root/Sidetto.exe").VersionInfo.ProductVersion.Split('+')[0] -notin '0.3.1','0.3.2'
+if ($hasAssistant) { $expected += 'Sidetto.Assistant.exe' }
 $actual = @(foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force) {
     $path = [IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
     if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "发布目录含链接：$path" }
@@ -30,9 +34,10 @@ $actual = @(foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force)
 })
 $difference = @(Compare-Object -ReferenceObject $expected -DifferenceObject $actual)
 if ($difference.Count) { throw "发布布局不符（<= 缺少，=> 多出）：$($difference.ForEach({ "$($_.SideIndicator) $($_.InputObject)" }) -join '；')" }
-# 过渡版保留了 SideStage.exe。新版同时核对三个入口的文件名和 Windows 读取的版本资源。
+# 过渡版保留了 SideStage.exe。新版同时核对各入口的文件名和 Windows 读取的版本资源。
 if ($Layout -ne 'UpdateTrial' -and $FilePrefix -eq 'Sidetto') {
     $entries = @{ Sidetto = 'Sidetto'; 'Sidetto.SessionAgent' = 'Sidetto Session Agent'; 'Sidetto.Updater' = 'Sidetto Updater' }
+    if ($hasAssistant) { $entries['Sidetto.Assistant'] = 'Sidetto Assistant' }
     foreach ($name in $entries.Keys) {
         $app = Get-Item -LiteralPath (Join-Path $root "$name.exe")
         $info = $app.VersionInfo

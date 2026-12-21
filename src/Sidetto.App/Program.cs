@@ -64,7 +64,7 @@ internal static class Program
         if (args is [_, var pipe, ..] && pipe.StartsWith("Sidetto.Repair.", StringComparison.Ordinal) &&
             Path.GetFileName(Environment.ProcessPath) == "Sidetto.Updater.exe")
             return Updater.InstallWorker.Run(args);
-        if (args is [AssistantLink.Argument, ..]) return AssistantLink.Run(args);
+        if (args is [AssistantLink.Argument, ..]) return 1;
         if (args is [ChildSessionEnableCommand.Argument]) return ChildSessionEnableCommand.EnableOnce();
         string sid;
         string? startupNotice = null;

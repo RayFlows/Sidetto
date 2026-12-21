@@ -238,7 +238,7 @@ internal static partial class LiveInputSwitchCheck
             // 旧窗口尚未销毁时，重复开启也可能成功。断开到重连的整段日志中只能新增一次开启记录。
             int beforeDisconnect = CountWatchStarts(log);
             await DisconnectWatchAsync(preview, window);
-            // 与音频重连的首次连接间隔一致，留出旧连接的收尾时间。连接前会再次核验编号和断开状态。
+            // 留出旧连接的收尾时间。连接前会再次核验编号和断开状态。
             await Task.Delay(1000);
             if (!window.Enabled || window.OwnedForms.OfType<PaperDialog>().Any(d => d.Visible) ||
                 preview.LastInputBlockFailure != null || watch.Checked || shield.Visible || window.RegisteredChildShortcuts.Count != 0)

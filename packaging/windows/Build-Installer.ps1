@@ -3,7 +3,7 @@
     构建可离线安装的 Sidetto Windows x64 试装包。
 .DESCRIPTION
     需要 .NET 10 SDK 和 Inno Setup 6.5 或以上的 6.x 编译器。每次发布到独立目录，
-    将三个入口和各自的运行时打成独立可执行文件，核对用户实际看到的目录后才打包。
+    将主程序、助手、会话代理和更新器分别打成独立可执行文件，核对用户实际看到的目录后才打包。
     字体与授权文件保持外置。仅构建本地产物，不上传、不安装。
 .PARAMETER UpdateRepository
     可选的公开 GitHub 发布仓库，格式为 owner/repo；与国内源均留空时生成离线试装版。
@@ -77,6 +77,11 @@ $publishArgs = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
 & dotnet publish $project @publishArgs -o $publish '-p:SidettoPublishAgentSeparately=true' `
     "-p:SidettoUpdateRepository=$UpdateRepository" "-p:SidettoCnbRepository=$CnbRepository" "-p:SidettoUpdatePublicKey=$publicKey"
 if ($LASTEXITCODE -ne 0) { throw 'Sidetto 发布失败。' }
+
+# 助手与主程序共用窗口代码和安装目录下的字体，发布时仅取独立入口。
+& dotnet publish (Join-Path $root 'src/Sidetto.Assistant') @publishArgs -o "$stage/assistant" '-p:SidettoPublishAgentSeparately=true'
+if ($LASTEXITCODE) { throw '子会话助手发布失败。' }
+Copy-Item -LiteralPath "$stage/assistant/Sidetto.Assistant.exe" -Destination $publish
 
 # 代理需要在另一个 Windows 会话独立启动；它自带运行时，只复制这个可执行文件。
 $agentProject = Join-Path $root 'src/Sidetto.SessionAgent/Sidetto.SessionAgent.csproj'

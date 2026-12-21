@@ -1,5 +1,5 @@
 /*
- * 文件职责：在已核验的子会话里打开本程序的助手窗口，主窗口退出时一并收回托盘图标。
+ * 文件职责：在已核验的子会话里打开独立的助手进程，主窗口退出时一并收回托盘图标。
  * 通信范围：只接收本窗口启动的助手发来的固定选项。会话编号、权限和操作目标均由主窗口决定。
  */
 using System.Diagnostics;
@@ -26,6 +26,7 @@ internal sealed record AssistantStatus(string Connection, string Uu, string ToDe
 internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionProcessLauncher launcher)
 {
     internal const string Argument = "--child-assistant";
+    internal const string ExecutableName = "Sidetto.Assistant.exe";
     internal const byte Shown = 0xff;
     private const string Prefix = "Sidetto.Assistant.";
     private CancellationTokenSource? _stop;
@@ -79,7 +80,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             token.ThrowIfCancellationRequested();
             log(string.Format(retry ? UiText.AssistantRestarting : UiText.AssistantStarting, child.Value), LogLevel.Info);
             string id = Guid.NewGuid().ToString("N");
-            var launch = new ChildProcessStartRequest(Environment.ProcessPath!,
+            var launch = new ChildProcessStartRequest(Path.Combine(AppContext.BaseDirectory, ExecutableName),
                 [Argument, child.Value.ToString(), Environment.ProcessId.ToString(), id]);
             using var worker = await Task.Run(() => launcher.StartAsync(child, launch, token), token);
             using var pipe = new NamedPipeClientStream(".", Prefix + id, PipeDirection.InOut,

@@ -177,9 +177,6 @@
   <data name="ApplySelected" xml:space="preserve">
     <value>应用所选</value>
   </data>
-  <data name="ApplyingAudio" xml:space="preserve">
-    <value>2 / 2　正在应用新的声音设置。</value>
-  </data>
   <data name="ArtworkMissing" xml:space="preserve">
     <value>缺少设置页图片 {0}。</value>
   </data>
@@ -228,59 +225,17 @@
   <data name="AssistantWarning" xml:space="preserve">
     <value>通过助手恢复后，其他设备可以操作您的主桌面。</value>
   </data>
-  <data name="AudioApplied" xml:space="preserve">
-    <value>音频切换完成，已重新连接原有子会话。</value>
-  </data>
-  <data name="AudioCanceled" xml:space="preserve">
-    <value>已取消音频设置的自动重连。</value>
-  </data>
-  <data name="AudioDisconnected" xml:space="preserve">
-    <value>音频重连已断开，RDP 原因码 {0}。</value>
-  </data>
   <data name="AudioError" xml:space="preserve">
     <value>无法更改子会话声音设置</value>
   </data>
-  <data name="AudioForwarded" xml:space="preserve">
-    <value>子会话声音已设为转发到本机</value>
-  </data>
   <data name="AudioLocal" xml:space="preserve">
-    <value>子会话声音已设为转发到本机。</value>
-  </data>
-  <data name="AudioMuted" xml:space="preserve">
-    <value>子会话声音已设为关闭</value>
-  </data>
-  <data name="AudioNext" xml:space="preserve">
-    <value>{0}；将在下次连接预览时生效。</value>
+    <value>Sidetto 已在主桌面取消静音。</value>
   </data>
   <data name="AudioNotSaved" xml:space="preserve">
-    <value>声音设置已应用，但保存失败。</value>
-  </data>
-  <data name="AudioPending" xml:space="preserve">
-    <value>2 / 2　声音设置尚未生效，稍后将再试一次。</value>
-  </data>
-  <data name="AudioReconnect" xml:space="preserve">
-    <value>{0}；正在重新连接预览，子会话不会注销。</value>
-  </data>
-  <data name="AudioReconnectError" xml:space="preserve">
-    <value>音频重连失败：{0}</value>
-  </data>
-  <data name="AudioReconnecting" xml:space="preserve">
-    <value>正在以新音频模式重连子会话 {0}（第 {1} 次）。</value>
-  </data>
-  <data name="AudioRetry" xml:space="preserve">
-    <value>2 / 2　正在重新应用子会话的声音设置。</value>
-  </data>
-  <data name="AudioSessionChanged" xml:space="preserve">
-    <value>原有子会话已结束或发生变化，已停止音频重连。</value>
-  </data>
-  <data name="AudioTimeout" xml:space="preserve">
-    <value>等待子会话切换声音超时，请检查登录界面或手动连接。</value>
+    <value>未能保存声音设置。</value>
   </data>
   <data name="AudioUnsupported" xml:space="preserve">
     <value>不支持指定的子会话音频输出模式。</value>
-  </data>
-  <data name="AudioWaiting" xml:space="preserve">
-    <value>正在切换子会话声音，等待旧连接断开。</value>
   </data>
   <data name="AutoPaused" xml:space="preserve">
     <value>已暂停自动恢复。</value>
@@ -383,9 +338,6 @@
   </data>
   <data name="ChangeShortcut" xml:space="preserve">
     <value>「{0}」的快捷键不可用，请在「全局快捷键设置」中更换组合。</value>
-  </data>
-  <data name="ChangingAudio" xml:space="preserve">
-    <value>正在切换子会话声音</value>
   </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。</value>
@@ -712,9 +664,6 @@
   <data name="Disconnect" xml:space="preserve">
     <value>断开连接</value>
   </data>
-  <data name="DisconnectAudio" xml:space="preserve">
-    <value>1 / 2　暂时断开连接，已打开的程序会保留。</value>
-  </data>
   <data name="DisconnectAudioMode" xml:space="preserve">
     <value>请先断开预览，再更改子会话音频模式。</value>
   </data>
@@ -776,7 +725,7 @@
     <value>无法更改预览显示设置</value>
   </data>
   <data name="DisplayHint" xml:space="preserve">
-    <value>缩放、宽高比和游戏鼠标模式可在连接中切换。切换静音会自动重连，更改分辨率需先断开。</value>
+    <value>共享剪贴板的设置在下次连接时生效。更改分辨率需先断开连接。</value>
   </data>
   <data name="DisplayNotSaved" xml:space="preserve">
     <value>画面设置已应用，但保存失败。</value>
@@ -1452,7 +1401,25 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>静音子会话</value>
   </data>
   <data name="MuteTip" xml:space="preserve">
-    <value>勾选时不播放子会话声音；取消勾选会将声音转发到本机。连接中也可切换，会短暂重连预览但不会注销子会话；若凭据未保存，可能需要重新登录。</value>
+    <value>开启后，Sidetto 会在主桌面静音。子会话里的应用仍然可以播放声音。您可以随时切换，无需重新连接。</value>
+  </data>
+  <data name="AudioDeviceUnavailable" xml:space="preserve">
+    <value>暂时无法设置 Sidetto 的播放音量，静音可能未生效。稍后会自动重试。</value>
+  </data>
+  <data name="ShareClipboard" xml:space="preserve">
+    <value>共享剪贴板</value>
+  </data>
+  <data name="ClipboardTip" xml:space="preserve">
+    <value>开启后，您可以在主桌面和子会话之间复制、粘贴内容。假如子会话里的脚本也会用到剪贴板，可能会覆盖您刚刚复制的内容。关闭后，两个桌面各自使用自己的剪贴板。下次连接时生效。</value>
+  </data>
+  <data name="ClipboardNotSaved" xml:space="preserve">
+    <value>未能保存剪贴板设置，已保留原来的选择。</value>
+  </data>
+  <data name="ClipboardOn" xml:space="preserve">
+    <value>下次连接时将共享剪贴板。</value>
+  </data>
+  <data name="ClipboardOff" xml:space="preserve">
+    <value>下次连接时将停止共享剪贴板。</value>
   </data>
   <data name="NativeMouse" xml:space="preserve">
     <value>原生鼠标模式需在连接前配置。连接期间请使用 ChildMouseRelay。</value>
@@ -2052,9 +2019,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="RetryOnce" xml:space="preserve">
     <value>稍后将重试一次。</value>
   </data>
-  <data name="Retrying" xml:space="preserve">
-    <value>正在重试连接</value>
-  </data>
   <data name="RunAsAdmin" xml:space="preserve">
     <value>启动时请求管理员权限</value>
   </data>
@@ -2230,7 +2194,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>目标进程 {0} 的真实会话不是 {1}。</value>
   </data>
   <data name="SessionMuted" xml:space="preserve">
-    <value>子会话声音已设为关闭。</value>
+    <value>Sidetto 已在主桌面静音。</value>
   </data>
   <data name="SessionReadError" xml:space="preserve">
     <value>无法读取会话状态：{0}</value>
@@ -2964,9 +2928,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="WaitingSignIn" xml:space="preserve">
     <value>等待子会话登录</value>
-  </data>
-  <data name="WaitingToRetry" xml:space="preserve">
-    <value>正在等待重试</value>
   </data>
   <data name="WaitingUnlock" xml:space="preserve">
     <value>等待子会话解锁</value>

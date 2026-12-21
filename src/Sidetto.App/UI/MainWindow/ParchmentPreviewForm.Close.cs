@@ -33,11 +33,7 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             e.Cancel = !PreviewClose.Confirm(ReadCloseState, AskClose, _sessionTerminator.LogoffCurrentChildSession, AskKeepChild);
-            if (!e.Cancel)
-            {
-                CancelRemoteControl();
-                _audioReconnect.Cancel();
-            }
+            if (!e.Cancel) CancelRemoteControl();
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
@@ -52,7 +48,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         var control = _previewPanel.PreviewControl;
         var state = control.GetConnectionState();
-        if (state == RdpPreviewConnectionState.Disconnected && !_audioReconnect.Active)
+        if (state == RdpPreviewConnectionState.Disconnected)
             return (false, _centerCard?.Visible == true ? ReadBackgroundChild() : null);
         if (state == RdpPreviewConnectionState.Connected && control.VerifiedConnectionTarget == null)
         {
