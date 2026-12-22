@@ -1,7 +1,7 @@
 /*
  * 文件名称：InlineCredentialEditor.cs
  * 文件职责：在设置侧栏内编辑、保存和删除当前 Windows 用户的子会话登录凭据。
- * 生命周期：打开时预填当前 Windows 账户名，密码留空。已保存标志决定删除入口是否可见。
+ * 生命周期：打开时预填当前 Windows 账户名，密码留空。已保存标志只决定能否删除凭据，删除独立账户由当前身份和会话状态决定。
  * 输入边界：提交时清空密码，等待 Windows 验证。失败时在输入行下方提示，保留账户名和所属域。
  */
 using System.ComponentModel;
@@ -29,13 +29,15 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private readonly bool _separate;
     private readonly Action<WindowsChildSessionCredentials>? _validateOwner;
     private readonly SettingsActionRow _remove;
+    private readonly SettingsActionRow? _removeAccount;
     private readonly FlowLayoutPanel _confirm = new();
 
     /// <summary>建立登录凭据设置页。所有入口都提供相同的保存操作，存在保存项时开放删除。</summary>
     internal InlineCredentialEditor(Font font, Font smallFont, bool hasSavedCredentials,
         CredentialSaveCheck check, Action<WindowsChildSessionCredentials> save, Action delete, LoginAccount? owner = null, bool separate = false,
         Action<WindowsChildSessionCredentials>? once = null,
-        Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false)
+        Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false,
+        Action? deleteAccount = null)
     {
         Font = font;
         Dock = DockStyle.Fill;
@@ -94,6 +96,12 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _remove = new SettingsActionRow(UiText.DeleteSavedCredentials, font, (_, _) => SetConfirmation(true))
             { Visible = hasSavedCredentials, ForeColor = Color.FromArgb(137, 65, 52) };
         actions.AddRow(_remove);
+        if (deleteAccount != null)
+        {
+            _removeAccount = new SettingsActionRow(UiText.DeleteOwn, font, (_, _) => deleteAccount())
+                { ForeColor = _remove.ForeColor };
+            actions.AddRow(_removeAccount);
+        }
         _password.TextChanged += (_, _) => UpdateAction();
         UpdateAction();
         _feedback.AutoSize = true;
@@ -142,10 +150,17 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         return button;
     }
 
+    /// <summary>确认删除凭据或验证密码期间，同时锁定账户选择和下方的删除账户操作。</summary>
+    private void SetAccountActionsEnabled(bool enabled)
+    {
+        if (_accountOptions != null) _accountOptions.Enabled = enabled;
+        if (_removeAccount != null) _removeAccount.Enabled = enabled;
+    }
+
     /// <summary>切换侧栏内的删除确认，默认焦点落在取消上。</summary>
     private void SetConfirmation(bool show)
     {
-        if (_accountOptions != null) _accountOptions.Enabled = !show;
+        SetAccountActionsEnabled(!show);
         _confirm.Visible = show;
         UpdateAction();
         _feedback.Text = show ? UiText.DeleteCredentialsPrompt : string.Empty;
@@ -165,7 +180,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _password.Clear();
             _advanced.Checked = false;
             _remove.Visible = _confirm.Visible = false;
-            if (_accountOptions != null) _accountOptions.Enabled = true;
+            SetAccountActionsEnabled(true);
             _password.PlaceholderText = UiText.WindowsPassword;
             UpdateAction();
             _feedback.Text = UiText.CredentialsRemoved;
@@ -208,7 +223,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private void SetChecking(bool checking)
     {
         _submit.Text = checking ? UiText.Verifying : UiText.SaveCredentials;
-        if (_accountOptions != null) _accountOptions.Enabled = !checking;
+        SetAccountActionsEnabled(!checking);
         _fields.Enabled = _submit.Enabled = _remove.Enabled = _help.Enabled = !checking;
         if (checking && _connectOnce != null) _connectOnce.Enabled = false;
         if (!checking) UpdateAction();

@@ -242,12 +242,9 @@ internal sealed partial class ParchmentPreviewForm
             list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true, true), true));
         if (_accounts.Separate && _accounts.Administrator is bool admin)
         {
-            var target = _accounts.Selected;
-            bool available = _accounts.CanAssign(!admin, target);
+            bool available = _accounts.CanAssign(!admin, _accounts.Selected);
             list.AddRow(new SettingsActionRow(available ? UiText.ChangeRole : UiText.RoleFull, _bodyFont,
                 (_, _) => EditAccount(false, true), true) { Enabled = available });
-            list.AddRow(new SettingsActionRow(UiText.DeleteOwn, _bodyFont, (_, _) => DeleteAccount(target, admin))
-                { ForeColor = StatusErr });
         }
         return list;
 

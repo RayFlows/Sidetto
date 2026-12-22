@@ -746,7 +746,9 @@ internal sealed partial class ParchmentPreviewForm : Form
             {
                 VerifyOwner();
                 _accounts.Check(credentials);
-            }, AccountOptions(), retained: _accounts.HasSession);
+            }, AccountOptions(), retained: _accounts.HasSession,
+            deleteAccount: _accounts.Separate && !_accounts.HasSession && _accounts.Administrator is bool admin
+                ? () => DeleteAccount(target, admin) : null);
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
     }
