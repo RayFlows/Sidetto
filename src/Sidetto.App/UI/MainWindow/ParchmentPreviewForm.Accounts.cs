@@ -242,9 +242,12 @@ internal sealed partial class ParchmentPreviewForm
             list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true, true), true));
         if (_accounts.Separate && _accounts.Administrator is bool admin)
         {
-            bool available = _accounts.CanAssign(!admin, _accounts.Selected);
+            var target = _accounts.Selected;
+            bool available = _accounts.CanAssign(!admin, target);
             list.AddRow(new SettingsActionRow(available ? UiText.ChangeRole : UiText.RoleFull, _bodyFont,
                 (_, _) => EditAccount(false, true), true) { Enabled = available });
+            list.AddRow(new SettingsActionRow(UiText.DeleteOwn, _bodyFont, (_, _) => DeleteAccount(target, admin))
+                { ForeColor = StatusErr });
         }
         return list;
 
@@ -255,6 +258,46 @@ internal sealed partial class ParchmentPreviewForm
                 { Enabled = available };
             if (selected) row.ForeColor = PaperFieldSurface.EditableInk;
             list.AddRow(row);
+        }
+    }
+
+    /// <summary>只在确认原账户和文件影响后删除，回车、Esc 和关窗默认取消。</summary>
+    internal static PaperDialog DeleteAccountDialog(LoginAccount account, bool administrator)
+    {
+        string body = string.Format(UiText.DeleteOwnDetails, account.Qualified, administrator ? UiText.Administrator : UiText.StandardRole);
+        var dialog = new PaperDialog(Program.DisplayName, UiText.ConfirmDeleteOwn, body, width: 460);
+        var delete = dialog.AddAction(UiText.DeleteOwnAction, DialogResult.OK, accent: true);
+        delete.FaceColor = StatusErr;
+        var cancel = dialog.AddAction(UiText.Cancel, DialogResult.Cancel);
+        dialog.AcceptButton = dialog.CancelButton = cancel;
+        dialog.ActiveControl = cancel;
+        return dialog;
+    }
+
+    /// <summary>确认期间可能发生登录或账户变化，必须回到原凭据页并再次核实。</summary>
+    private void DeleteAccount(LoginAccount target, bool administrator)
+    {
+        if (_drawerChild is not InlineCredentialEditor editor) return;
+        editor.MaskPassword();
+        try
+        {
+            RequireIdle();
+            _accounts.Require(target, null);
+            if (!_accounts.Separate || _accounts.Administrator != administrator)
+                throw new InvalidOperationException(UiText.LocalChanged);
+            if (_administrator != true) throw new InvalidOperationException(UiText.LocalAdminRequired);
+            using var dialog = DeleteAccountDialog(target, administrator);
+            if (_showAccountDialog(dialog) != DialogResult.OK || editor.IsDisposed || editor != _drawerChild) return;
+            RequireIdle();
+            _accounts.Delete(target, administrator, _vault);
+            AppendLog(UiText.LocalDeleted);
+            PresentAccount(reopenCredentials: true);
+            RefreshSessionStatus();
+        }
+        catch (Exception ex) when (IsDisplayable(ex))
+        {
+            RefreshSessionStatus();
+            ShowError(UiText.DeleteOwn, ex);
         }
     }
 
@@ -277,7 +320,7 @@ internal sealed partial class ParchmentPreviewForm
                 (body, action) =>
                 {
                     using var dialog = AccountEditor.ConfirmationDialog(title, body, action);
-                    return dialog.ShowDialog(this) == DialogResult.OK;
+                    return _showAccountDialog(dialog) == DialogResult.OK;
                 },
                 (admin, credentials, save) => ApplyAccount(target, admin, credentials, save),
                 creating ? _accounts.Profiles.SingleOrDefault() : null);

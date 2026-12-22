@@ -29,6 +29,9 @@ internal interface ILocalAccounts
     bool IsAdministrator(LoginAccount account);
     LoginAccount Create(string name, bool admin, WindowsChildSessionCredentials credential);
     void SetAdministrator(LoginAccount account, bool enabled);
+
+    /// <summary>系统拒绝时抛出异常。仅当账户已经删除、但登记清理失败时返回 false。</summary>
+    bool Delete(LoginAccount account, bool administrator);
     bool Matches(LoginAccount account, SessionId session);
     bool Matches(LoginAccount account, WindowsChildSessionCredentials credential);
 }
@@ -151,6 +154,31 @@ internal sealed class SessionAccounts(ILocalAccounts local)
         local.SetAdministrator(account, admin);
         ReadProfiles();
         if (Administrator != admin) throw new InvalidOperationException(UiText.LocalChanged);
+    }
+
+    /// <summary>仅删除确认时的独立账户。先绑定它的凭据目标，避免切回主桌面后误清主桌面的密码。</summary>
+    internal void Delete(LoginAccount account, bool administrator, AccountVault vault)
+    {
+        Require(account, null);
+        if (!_desktopVerified || !Separate || account.Sid == Desktop.Sid || local.SelectedSid != account.Sid)
+            throw new InvalidOperationException(UiText.LocalChanged);
+        ReadProfiles();
+        if (Administrator != administrator) throw new InvalidOperationException(UiText.LocalChanged);
+        var entry = vault.For(this);
+        bool unregistered = local.Delete(account, administrator);
+
+        // Windows 已经删除账户。其余步骤相互独立，其中一项失败也要继续清理另外两项。
+        Selected = Desktop;
+        List<string> issues = [];
+        if (unregistered) Profiles = Profiles.Where(p => p.Account != account).ToArray();
+        else issues.Add(UiText.LocalRegistrationLeft);
+        try { entry.Delete(); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
+        { issues.Add(UiText.LocalCredentialLeft); }
+        try { local.SelectedSid = Desktop.Sid; }
+        catch (InvalidOperationException) { issues.Add(UiText.LocalSelectFailed); }
+        if (issues.Count != 0)
+            throw new InvalidOperationException(UiText.LocalDeleted + "\n" + string.Join("\n", issues));
     }
 
     /// <summary>拒绝来自其他身份的旧条目，连同已读出的密码一起释放。</summary>

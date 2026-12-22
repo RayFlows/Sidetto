@@ -41,6 +41,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly Func<(CredentialChoice Choice, bool Remember)> _askLoginMethod;
     private readonly WindowsChildSessionTerminator _sessionTerminator = new();
     private readonly AccountVault _vault;
+    private readonly Func<PaperDialog, DialogResult> _showAccountDialog;
     private readonly bool _registerDesktopKeys;
     private readonly CredentialSaveCheck _credentialCheck;
     private readonly string _settingsKey;
@@ -116,7 +117,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         StartupInventory? startupInventory = null, Func<(CredentialChoice Choice, bool Remember)>? askLoginMethod = null,
         IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null,
         Func<RemoteAppInstallations>? readRemoteApps = null, ILocalAccounts? localAccounts = null,
-        AccountVault? vault = null, bool registerDesktopKeys = true)
+        AccountVault? vault = null, bool registerDesktopKeys = true,
+        Func<PaperDialog, DialogResult>? showAccountDialog = null)
     {
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
         _settingsKey = settingsKey;
@@ -146,6 +148,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             else _previewPanel.PreviewControl.ConnectPreview(credentials);
         });
         _vault = vault ?? AccountVault.Windows(credentialStore);
+        _showAccountDialog = showAccountDialog ?? (dialog => dialog.ShowDialog(this));
         _credentialCheck = credentialCheck ?? new();
         _credentialGuide = new(settingsKey);
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));

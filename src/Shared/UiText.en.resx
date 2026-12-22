@@ -3155,6 +3155,40 @@ If a script is running, we recommend choosing Later.</value>
   <data name="ChangeRole" xml:space="preserve">
     <value>Change account type</value>
   </data>
+  <data name="DeleteOwn" xml:space="preserve">
+    <value>Delete local account</value>
+  </data>
+  <data name="ConfirmDeleteOwn" xml:space="preserve">
+    <value>Delete this Windows account?</value>
+  </data>
+  <data name="DeleteOwnAction" xml:space="preserve">
+    <value>Delete account</value>
+  </data>
+  <data name="DeleteOwnDetails" xml:space="preserve">
+    <value>Local account: {0} ({1})
+
+Windows will delete this account. Sidetto will forget its saved password. This cannot be undone.
+
+The user folder will remain, but a new account with the same name may not open encrypted files. Back up important files first.</value>
+  </data>
+  <data name="SessionRetainedOwn" xml:space="preserve">
+    <value>Reconnect to resume your desktop. To switch or delete this account, save your work and sign out of the session first.</value>
+  </data>
+  <data name="LocalInUse" xml:space="preserve">
+    <value>This account is still in use. Save your work, sign out of this account in Windows, then try again once sign-out is complete.</value>
+  </data>
+  <data name="LocalDeleteFailed" xml:space="preserve">
+    <value>Windows could not delete this account (error {0}). The account record and saved credentials were kept.</value>
+  </data>
+  <data name="LocalDeleted" xml:space="preserve">
+    <value>The Windows account was deleted.</value>
+  </data>
+  <data name="LocalRegistrationLeft" xml:space="preserve">
+    <value>Sidetto could not remove the account record. Its account type is still reserved.</value>
+  </data>
+  <data name="LocalCredentialLeft" xml:space="preserve">
+    <value>The saved password could not be removed. Check Windows Credential Manager.</value>
+  </data>
   <data name="RoleAdminHint" xml:space="preserve">
     <value>Can install software and change system settings.</value>
   </data>

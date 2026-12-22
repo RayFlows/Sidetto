@@ -3149,6 +3149,40 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="ChangeRole" xml:space="preserve">
     <value>更改账户类型</value>
   </data>
+  <data name="DeleteOwn" xml:space="preserve">
+    <value>删除独立账户</value>
+  </data>
+  <data name="ConfirmDeleteOwn" xml:space="preserve">
+    <value>删除这个 Windows 账户？</value>
+  </data>
+  <data name="DeleteOwnAction" xml:space="preserve">
+    <value>删除账户</value>
+  </data>
+  <data name="DeleteOwnDetails" xml:space="preserve">
+    <value>本机账户：{0}（{1}）
+
+删除后无法撤销。Sidetto 也会清除为此账户保存的密码。
+
+用户文件夹会保留。即使新建同名账户，也可能无法打开原来的加密文件。请先备份重要文件。</value>
+  </data>
+  <data name="SessionRetainedOwn" xml:space="preserve">
+    <value>重新连接会回到原桌面。要切换或删除账户，请先保存工作并注销子会话。</value>
+  </data>
+  <data name="LocalInUse" xml:space="preserve">
+    <value>此账户仍在使用中。请先保存工作，在 Windows 中注销此账户，等注销完成后再试。</value>
+  </data>
+  <data name="LocalDeleteFailed" xml:space="preserve">
+    <value>Windows 未能删除此账户（错误 {0}）。已保留账户记录和登录凭据。</value>
+  </data>
+  <data name="LocalDeleted" xml:space="preserve">
+    <value>Windows 账户已删除。</value>
+  </data>
+  <data name="LocalRegistrationLeft" xml:space="preserve">
+    <value>Sidetto 未能移除账户记录，该类型的名额仍被占用。</value>
+  </data>
+  <data name="LocalCredentialLeft" xml:space="preserve">
+    <value>未能清除已保存的密码。请在 Windows 凭据管理器中检查。</value>
+  </data>
   <data name="RoleAdminHint" xml:space="preserve">
     <value>可以安装软件、更改系统设置。</value>
   </data>

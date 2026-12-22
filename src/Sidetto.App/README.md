@@ -13,6 +13,8 @@
 
 [创建和变更类型](./Features/Accounts/AccountEditor.cs)都需要确认，且要求以主桌面原账户通过 Windows UAC 运行 Sidetto。[Windows 本机操作](./Features/Accounts/WindowsLocalAccounts.cs)只给本次创建并登记的 SID 设置组，不接管同名用户，不改远程桌面用户组或登录策略。普通用户第一次登录成功，不代表重连后能解锁；遇到 `0xC000015B` 时请管理员核对远程桌面登录策略。
 
+「登录凭据」里选中独立账户后，「删除已保存的凭据」只清除密码。「删除独立账户」需要主桌面原账户的管理员权限和单独确认。先保存工作并注销子会话，断开连接仍会保留会话。删除前请备份重要文件，特别是加密文件。Sidetto 保留用户文件夹，同名新账户的 Windows 身份会不同。删除成功后清除该账户的凭据、切回主桌面账户，空出对应的类型名额。
+
 独立账户暂不使用助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享；静音作用于本窗口。切回主桌面账户会恢复原偏好。内存和离屏用例见 [SessionAccountsTests](../../tests/Sidetto.App.Tests/SessionAccountsTests.cs) 和 [AccountLayoutTests](../../tests/Sidetto.App.Tests/AccountLayoutTests.cs)。
 
 ## 已经打开了 Sidetto，再点一次快捷方式呢？

@@ -53,7 +53,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         stack.SuspendLayout();
         _accountOptions = accountOptions;
-        if (retained) stack.Controls.Add(SettingsCaption.Footnote(UiText.SessionRetained, smallFont));
+        if (retained) stack.Controls.Add(SettingsCaption.Footnote(separate ? UiText.SessionRetainedOwn : UiText.SessionRetained, smallFont));
         if (accountOptions != null) stack.Controls.Add(accountOptions);
         if (separate && owner != null)
             stack.Controls.Add(SettingsCaption.Footnote(string.Format(UiText.LocalDomainNote, owner.Domain), smallFont));
@@ -119,6 +119,9 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _submit.PerformClick();
         };
     }
+
+    /// <summary>显示账户操作确认前隐藏密码，取消时保留尚未提交的内容。</summary>
+    internal void MaskPassword() => _eye.SetRevealed(false);
 
     /// <summary>创建带有可访问名称的输入行，使用弹性列给长账户名保留编辑空间。</summary>
     private SettingsInputRow InputRow(string name, TextBox input, string placeholder, Button? trailingAction = null)

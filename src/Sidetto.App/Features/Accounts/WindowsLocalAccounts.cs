@@ -1,8 +1,10 @@
-// 文件职责：仅通过本机 Windows API 创建用户、核实身份、调整内置组。不更改登录策略或远程桌面用户组。
+// 文件职责：仅通过本机 Windows API 创建和删除独立账户、核实身份、调整内置组。不更改登录策略或远程桌面用户组。
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
+using Sidetto.Core.Platform.Windows;
 using Sidetto.Core.Sessions;
+using Sidetto.Windows.Platform.Windows;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
@@ -147,24 +149,27 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         finally { if (data != 0) NetApiBufferFree(data); }
     }
 
-    /// <summary>创建与改类型共用主桌面账户的互斥锁，在锁内按实际组成员重新检查名额。</summary>
-    private LoginAccount UpdateRegistration(bool admin, LoginAccount? editing, Func<IReadOnlyList<LoginAccount>, LoginAccount> update)
+    /// <summary>创建、改类型和删除共用主桌面账户的互斥锁，持锁后再读登记。</summary>
+    private T WithRegistration<T>(Func<IReadOnlyList<LoginAccount>, T> update)
     {
         if (!StartupElevation.IsAdministrator()) throw new InvalidOperationException(UiText.LocalAdminRequired);
         using var gate = new Mutex(false, @"Global\Sidetto.CreateAccount." + Desktop.Sid);
         try { if (!gate.WaitOne(0)) throw new InvalidOperationException(UiText.CredentialsBusy); }
         catch (AbandonedMutexException) { }
-        try
+        try { return update(Registered); }
+        finally { gate.ReleaseMutex(); }
+    }
+
+    /// <summary>新建或改类型前按实际组成员重新检查名额。</summary>
+    private LoginAccount UpdateRegistration(bool admin, LoginAccount? editing, Func<IReadOnlyList<LoginAccount>, LoginAccount> update) =>
+        WithRegistration(accounts =>
         {
-            var accounts = Registered;
             var profiles = accounts.Select(a => new LocalProfile(a, IsAdministrator(a))).ToArray();
             if (editing != null && !profiles.Contains(new LocalProfile(editing, !admin)))
                 throw new InvalidOperationException(UiText.LocalChanged);
             if (!LocalProfile.Available(profiles, admin, editing)) throw new InvalidOperationException(UiText.RoleOccupied);
             return update(accounts);
-        }
-        finally { gate.ReleaseMutex(); }
-    }
+        });
 
     /// <summary>按用户确认的类型创建本机账户，以一次性标记核实新 SID 后再登记和分组。</summary>
     public LoginAccount Create(string name, bool admin, WindowsChildSessionCredentials credential) =>
@@ -204,6 +209,63 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         UpdateGroup(account, Admins.Value, enabled);
         return account;
     });
+
+    /// <summary>核对本机登记、创建标记及所有桌面的使用情况。只删除本机用户，不删除用户配置文件。</summary>
+    public bool Delete(LoginAccount account, bool administrator) => WithRegistration(accounts =>
+    {
+        if (!accounts.Contains(account) || SelectedSid != account.Sid || account.Sid == Desktop.Sid ||
+            account.Domain != Environment.MachineName || IsAdministrator(account) != administrator)
+            throw new InvalidOperationException(UiText.LocalChanged);
+        using var key = Registry.LocalMachine.OpenSubKey(Registration, writable: true)
+            ?? throw new InvalidOperationException(UiText.LocalChanged);
+        var remaining = accounts.Where(a => a != account).SelectMany(a => new[] { a.Sid, a.Name }).ToArray();
+        var inspector = new WindowsSessionInspector();
+        var parent = inspector.GetCurrentSession();
+        if (!parent.IsDesktopReady || !Matches(Desktop, parent.Id)) throw new InvalidOperationException(UiText.OwnerMismatch);
+        if (inspector.TryGetChildSession() != null)
+            throw new InvalidOperationException(UiText.SessionBlocked);
+        var stations = ParentRecoverySessions.ReadSessions();
+        RequireUnused(account, stations.Select(s => s.User), Registry.Users.GetSubKeyNames());
+        if (!stations.Any(s => s.Id == parent.Id.Value && s.State == 0 && s.BelongsTo(Desktop.Qualified)) ||
+            !accounts.SequenceEqual(Registered) || SelectedSid != account.Sid)
+            throw new InvalidOperationException(UiText.OwnerMismatch);
+
+        // 登记里的域固定为本机名，还要让 Windows 通过 SID 确认实际所属域。
+        var sid = new SecurityIdentifier(account.Sid);
+        try
+        {
+            if (!string.Equals(sid.Translate(typeof(NTAccount)).Value, account.Qualified, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(UiText.LocalChanged);
+        }
+        catch (IdentityNotMappedException) { throw new InvalidOperationException(UiText.LocalChanged); }
+
+        // Windows 的删除接口接受名称，最后一步重新核对 SID 和本应用创建时写入的标记。
+        if (ReadUser(account.Name) is not { } live || live.Identity != account || (live.Flags & 2) != 0 ||
+            !HasCreationMarker(live.Comment)) throw new InvalidOperationException(UiText.LocalChanged);
+        int error = NetUserDel(0, account.Name);
+        if (error != 0) throw new InvalidOperationException(string.Format(UiText.LocalDeleteFailed, error));
+        try
+        {
+            if (remaining.Length == 0) key.DeleteValue(Desktop.Sid, throwOnMissingValue: false);
+            else key.SetValue(Desktop.Sid, remaining, RegistryValueKind.MultiString);
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        { return false; }
+    });
+
+    /// <summary>包括锁定、断开的桌面和仍被后台进程加载的用户配置；同名且域不明时也先停止。</summary>
+    internal static void RequireUnused(LoginAccount account, IEnumerable<string?> users, IEnumerable<string> loadedProfiles)
+    {
+        if (users.Contains(account.Name, StringComparer.OrdinalIgnoreCase) || loadedProfiles.Any(sid =>
+            string.Equals(sid, account.Sid, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(sid, account.Sid + "_Classes", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(UiText.LocalInUse);
+    }
+
+    /// <summary>只接受创建流程生成的完整标记，不能仅凭名称或前缀删除用户。</summary>
+    internal static bool HasCreationMarker(string? comment) => comment is { Length: 40 } &&
+        comment.StartsWith("Sidetto ", StringComparison.Ordinal) && Guid.TryParseExact(comment.AsSpan(8), "N", out _);
 
     /// <summary>用 SID 而非可能已被替换的用户名变更单个成员，保留其他组。</summary>
     private void UpdateGroup(LoginAccount account, string group, bool add)
@@ -256,6 +318,8 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
 
     [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int NetUserAdd(nint server, int level, ref UserInfo1 info, out uint parameter);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetUserDel(nint server, string name);
     [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int NetUserGetInfo(nint server, string name, int level, out nint buffer);
     [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]

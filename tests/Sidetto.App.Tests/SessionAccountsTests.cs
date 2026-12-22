@@ -15,7 +15,8 @@ internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
     internal bool RefuseGrant;
     internal string? InvalidSid;
     internal string? ChildSid;
-    internal int Created, Changes;
+    internal int Created, Changes, DeleteAttempts;
+    internal bool RefuseDelete, KeepRegistration;
     internal static SessionSnapshot Main => new(new(1), SessionConnectionState.Active, false, DateTimeOffset.UtcNow) { IsLocked = false };
     internal static SessionSnapshot Child => new(new(5), SessionConnectionState.Disconnected, true, DateTimeOffset.UtcNow) { IsLocked = true };
     public SessionSnapshot GetCurrentSession() => Main;
@@ -38,6 +39,18 @@ internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
         if (enabled) Admins.Add(account.Sid);
         else Admins.Remove(account.Sid);
     }
+    /// <summary>模拟 Windows 明确拒绝和系统删除成功但登记写回失败两种结果。</summary>
+    public bool Delete(LoginAccount account, bool administrator)
+    {
+        DeleteAttempts++;
+        Assert.AreEqual(administrator, IsAdministrator(account));
+        Assert.Contains(account, Accounts);
+        if (RefuseDelete) throw new InvalidOperationException(UiText.LocalInUse);
+        Admins.Remove(account.Sid);
+        if (KeepRegistration) { InvalidSid = account.Sid; return false; }
+        return Accounts.Remove(account);
+    }
+
     public bool Matches(LoginAccount account, SessionId session) => session.Value == 1 ? account == Desktop : account.Sid == ChildSid;
     public bool Matches(LoginAccount account, WindowsChildSessionCredentials credential) => account.Name == credential.UserName;
 }
@@ -191,6 +204,99 @@ public sealed class SessionAccountsTests
         }
     }
 
+    /// <summary>删除任一类型后只释放该名额，同名重建也不能沿用旧密码。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void DeleteReturnsToDesktopAndClearsOnlyTheSelectedSid(bool admin)
+    {
+        var state = Open();
+        using var first = Dummy("One");
+        using var second = Dummy("Two");
+        var keep = state.Create("One", !admin, first);
+        var remove = state.Create("Two", admin, second);
+        HashSet<string?> saved = [null, keep.Sid, remove.Sid];
+        var vault = new AccountVault(sid => new(() => saved.Contains(sid), () => throw new AssertFailedException(),
+            _ => Assert.Fail(), () => saved.Remove(sid)));
+        state.Delete(remove, admin, vault);
+        Assert.AreEqual(state.Desktop, state.Selected);
+        Assert.AreEqual(state.Desktop, Open().Selected);
+        Assert.IsTrue(saved.SetEquals([null, keep.Sid]));
+        Assert.AreEqual(keep, Open().Profiles.Single().Account);
+        Assert.IsFalse(state.CanAssign(!admin));
+        Assert.IsTrue(state.CanAssign(admin));
+        var replacement = state.Create("Two", admin, second);
+        Assert.AreNotEqual(remove.Sid, replacement.Sid);
+        Assert.IsFalse(vault.For(state).HasSavedCredentials());
+        state.Delete(replacement, admin, vault);
+        state.Select(keep);
+        state.Delete(keep, !admin, vault);
+        Assert.IsEmpty(Open().Profiles);
+        Assert.IsTrue(saved.SetEquals([null]));
+    }
+
+    /// <summary>确认期间变更所选身份、类型或会话时不能继续，也不能删除主桌面或同名新用户。</summary>
+    [TestMethod]
+    public void StaleOrOccupiedDeletionCannotReachWindowsOrCredentials()
+    {
+        var vault = new AccountVault(_ => throw new AssertFailedException());
+        var state = Open();
+        Assert.Throws<InvalidOperationException>(() => state.Delete(state.Desktop, false, vault));
+        using var first = Dummy("One");
+        var target = state.Create("One", false, first);
+        void Rejected() => Assert.Throws<InvalidOperationException>(() => state.Delete(target, false, vault));
+        _local.SelectedSid = state.Desktop.Sid;
+        Rejected();
+        _local.SelectedSid = target.Sid;
+        _local.Admins.Add(target.Sid);
+        Rejected();
+        _local.Admins.Clear();
+        _local.InvalidSid = target.Sid;
+        Rejected();
+        _local.InvalidSid = null;
+        _local.ChildSid = target.Sid;
+        state = Open();
+        Rejected();
+        state.Refresh(FakeAccounts.Main, FakeAccounts.Child with { ConnectionState = SessionConnectionState.Active });
+        Rejected();
+        _local.ChildSid = null;
+        state = Open();
+        _local.Accounts[0] = target with { Sid = "replacement" };
+        Rejected();
+        Assert.AreEqual(0, _local.DeleteAttempts);
+    }
+
+    /// <summary>系统未删除时保留登录选择和凭据。已删除后即使登记写回失败也要尝试清理原密码。</summary>
+    [TestMethod]
+    public void DeleteFailureDistinguishesSystemRefusalFromIncompleteCleanup()
+    {
+        var state = Open();
+        using var first = Dummy("One");
+        var target = state.Create("One", false, first);
+        int cleanup = 0;
+        var vault = new AccountVault(sid => new(() => true, () => throw new AssertFailedException(), _ => Assert.Fail(), () =>
+        {
+            Assert.AreEqual(target.Sid, sid);
+            cleanup++;
+            throw new System.ComponentModel.Win32Exception();
+        }));
+        _local.RefuseDelete = true;
+        Assert.AreEqual(UiText.LocalInUse, Assert.Throws<InvalidOperationException>(() => state.Delete(target, false, vault)).Message);
+        Assert.AreEqual(target, Open().Selected);
+        Assert.AreEqual(0, cleanup);
+        _local.RefuseDelete = false;
+        _local.KeepRegistration = true;
+        var failure = Assert.Throws<InvalidOperationException>(() => state.Delete(target, false, vault));
+        StringAssert.Contains(failure.Message, UiText.LocalDeleted);
+        StringAssert.Contains(failure.Message, UiText.LocalRegistrationLeft);
+        StringAssert.Contains(failure.Message, UiText.LocalCredentialLeft);
+        Assert.AreEqual(1, cleanup);
+        Assert.AreEqual(state.Desktop, Open().Selected);
+        Assert.IsFalse(Open().CanCreate);
+        Assert.Throws<InvalidOperationException>(() => state.Delete(target, false, vault));
+        Assert.AreEqual(2, _local.DeleteAttempts);
+    }
+
     [TestMethod]
     public void InvalidRegistrationCannotReleaseASlotOrHideAnotherSession()
     {
@@ -206,6 +312,20 @@ public sealed class SessionAccountsTests
         Open().Require(second, new(5));
         _local.ChildSid = first.Sid;
         Assert.AreEqual(UiText.OwnerMismatch, Open().Problem);
+    }
+
+    /// <summary>用模拟会话和用户配置测试占用判定，不访问真实的 Windows 账户。</summary>
+    [TestMethod]
+    public void RejectOtherLoginsAndLoadedProfilesAndRequireCreationMarker()
+    {
+        var account = new LoginAccount("One", "id", "test");
+        WindowsLocalAccounts.RequireUnused(account, [null, "Two"], ["id2"]);
+        Assert.Throws<InvalidOperationException>(() => WindowsLocalAccounts.RequireUnused(account, ["ONE"], []));
+        Assert.Throws<InvalidOperationException>(() => WindowsLocalAccounts.RequireUnused(account, [], ["id"]));
+        Assert.Throws<InvalidOperationException>(() => WindowsLocalAccounts.RequireUnused(account, [], ["id_Classes"]));
+        Assert.IsTrue(WindowsLocalAccounts.HasCreationMarker($"Sidetto {Guid.NewGuid():N}"));
+        Assert.IsFalse(WindowsLocalAccounts.HasCreationMarker(null));
+        Assert.IsFalse(WindowsLocalAccounts.HasCreationMarker("Sidetto " + new string('x', 32)));
     }
 
     [TestMethod]

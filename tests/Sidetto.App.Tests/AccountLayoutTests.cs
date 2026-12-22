@@ -125,6 +125,34 @@ public sealed class AccountLayoutTests
         }
     }
 
+    /// <summary>确认内容不滚动即可读完，初始焦点、回车和 Esc 都取消。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN", false)]
+    [DataRow("zh-CN", true)]
+    [DataRow("en-US", false)]
+    [DataRow("en-US", true)]
+    public void DeleteDialogNamesTheAccountAndDefaultsToCancel(string language, bool admin)
+    {
+        using var culture = new Language(language);
+        var target = new LoginAccount("Sidetto-Standard", "test-id", "LOCAL-PC");
+        using var dialog = ParchmentPreviewForm.DeleteAccountDialog(target, admin);
+        Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+        Assert.AreSame(dialog.CancelButton, dialog.ActiveControl as IButtonControl);
+        Assert.AreEqual(DialogResult.Cancel, dialog.CancelButton!.DialogResult);
+        var grid = dialog.Controls.OfType<TableLayoutPanel>().Single();
+        using var panel = new Panel { Width = grid.PreferredSize.Width, BackColor = dialog.BackColor };
+        panel.Controls.Add(grid);
+        panel.CreateControl();
+        panel.Height = grid.GetPreferredSize(new(panel.Width, 0)).Height;
+        Render(panel, $"delete-{language}-{admin}");
+        var details = All(panel).OfType<Label>().Single(x => x.Text.Contains(target.Qualified));
+        StringAssert.Contains(details.Text, admin ? UiText.Administrator : UiText.StandardRole);
+        var delete = All(panel).OfType<Button>().Single(x => x.Text == UiText.DeleteOwnAction);
+        Assert.AreEqual(DialogResult.OK, delete.DialogResult);
+        Assert.IsTrue(details.Bottom <= delete.Parent!.Top);
+        Assert.IsFalse(dialog.IsHandleCreated);
+    }
+
     [STATestMethod]
     [DataRow("zh-CN", false, false)]
     [DataRow("en-US", false, false)]
@@ -282,19 +310,9 @@ public sealed class AccountLayoutTests
         }
         using var form = OfflineForm(local, savedSid: local.ChildSid);
         const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-        // 轮询应看到仍可见的首页，否则会走从预览退回首页、自动收起侧栏的分支。
         using var homeHost = new Panel { Size = new(776, 545) };
-        var paper = All(form).OfType<PaperSurface>().Single();
-        homeHost.Controls.Add(paper.Parent!.Parent!);
-        homeHost.CreateControl();
-        typeof(ParchmentPreviewForm).GetField("_nextRdpCheck", fields)!.SetValue(form, long.MaxValue);
-        var drawer = (Panel)typeof(ParchmentPreviewForm).GetField("_settingsDrawer", fields)!.GetValue(form)!;
         using var host = new Panel { Size = new(348, 790) };
-        host.Controls.Add(drawer);
-        drawer.Dock = DockStyle.Fill;
-        drawer.Visible = true;
-        typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
-        host.CreateControl();
+        MountDrawer(form, homeHost, host);
         IEnumerable<Button> Buttons() => All(host).OfType<Button>().Where(b => b.Visible);
         TextBox Password() => All(host).OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
         var overview = All(host).OfType<PaperScrollPage>().Single();
@@ -317,13 +335,14 @@ public sealed class AccountLayoutTests
         overview.VisibleChanged += (_, _) => { if (overview.Visible) flashes++; };
         Buttons().Single(b => b.Text == UiText.Credentials).PerformClick();
         var first = All(host).OfType<InlineCredentialEditor>().Single();
+        Assert.IsFalse(Buttons().Any(b => b.Text == UiText.DeleteOwn));
         Render(first, $"credentials-{language}-{registered}-{retained}");
         if (retained)
         {
             Assert.IsTrue(Buttons().Any(b => b.Text == UiText.SignOutAction));
             Assert.AreEqual(UiText.SameSecret, Password().PlaceholderText);
             Assert.AreEqual(0, Password().TextLength);
-            Assert.IsTrue(All(first).Any(x => x.Visible && x.Text == UiText.SessionRetained));
+            Assert.IsTrue(All(first).Any(x => x.Visible && x.Text == UiText.SessionRetainedOwn));
             Assert.IsFalse(Buttons().Any(b => b.Text == UiText.CreateOwn || b.Text.Contains(UiText.DesktopAccount)));
             Assert.IsTrue(All(first).OfType<TextBox>().Any(x => x.Visible && x.ReadOnly && x.Text == local.Accounts.Single().Name));
         }
@@ -340,6 +359,9 @@ public sealed class AccountLayoutTests
                 Assert.IsFalse(Buttons().Any(b => b.Text == UiText.DeleteSavedCredentials));
                 Assert.IsTrue(All(host).Any(x => x.Visible && x.Text == string.Format(UiText.LocalDomainNote, "test")));
                 Assert.IsFalse(All(host).Any(x => x.Visible && x.Text == UiText.DomainOptions));
+                var remove = Buttons().Single(b => b.Text == UiText.DeleteOwn);
+                Assert.IsTrue(remove.Enabled);
+                Assert.IsTrue(Buttons().Single(b => b.Text == UiText.ChangeRole).Bottom <= remove.Top);
                 Render(All(host).OfType<InlineCredentialEditor>().Single(), $"local-{language}");
                 Buttons().Single(b => b.Text == UiText.ChangeRole).PerformClick();
                 Buttons().Single(b => b.AccessibleName == UiText.BackCredentials).PerformClick();
@@ -393,19 +415,95 @@ public sealed class AccountLayoutTests
                 Assert.IsFalse((bool)typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.GetValue(form)!);
             }
         }
-        Assert.AreEqual(0, local.Created + local.Changes);
+        Assert.AreEqual(0, local.Created + local.Changes + local.DeleteAttempts);
         Assert.IsFalse(form.IsHandleCreated);
     }
 
+    /// <summary>点真实按钮，但确认和删除都由内存替身接收。先取消，再确认并检查另一账户。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN")]
+    [DataRow("en-US")]
+    public void CancelThenDeleteOnlyTheDisplayedIndependentAccount(string language)
+    {
+        using var culture = new Language(language);
+        var local = new FakeAccounts { SelectedSid = "standard" };
+        local.Accounts.Add(new("Sidetto-Admin", "admin", "test"));
+        local.Accounts.Add(new("Sidetto-Standard", "standard", "test"));
+        local.Admins.Add("admin");
+        List<string?> removed = [];
+        int prompts = 0;
+        TextBox? draft = null;
+        using var form = OfflineForm(local, "standard", dialog =>
+        {
+            Assert.IsFalse(dialog.IsHandleCreated);
+            Assert.AreNotEqual('\0', draft!.PasswordChar);
+            Assert.IsTrue(All(dialog).OfType<Label>().Any(x => x.Text.Contains(local.Accounts[1].Qualified)));
+            return ++prompts == 1 ? DialogResult.Cancel : DialogResult.OK;
+        }, removed.Add);
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(ParchmentPreviewForm).GetField("_administrator", fields)!.SetValue(form, true);
+        using var home = new Panel { Size = new(776, 545) };
+        using var host = new Panel { Size = new(348, 790) };
+        MountDrawer(form, home, host);
+        IEnumerable<Button> Buttons() => All(host).OfType<Button>().Where(b => b.Visible);
+        Buttons().Single(b => b.Text == UiText.Credentials).PerformClick();
+        var editor = All(host).OfType<InlineCredentialEditor>().Single();
+        Render(editor, $"both-{language}");
+        var remove = Buttons().Single(b => b.Text == UiText.DeleteOwn);
+        Buttons().Single(b => b.Text == UiText.DeleteSavedCredentials).PerformClick();
+        Assert.IsFalse(remove.Enabled);
+        Buttons().Single(b => b.Text == UiText.Cancel).PerformClick();
+        draft = All(editor).OfType<TextBox>().Single(b => b.AccessibleName == UiText.AccountPassword);
+        draft.Text = Guid.NewGuid().ToString("N");
+        Buttons().OfType<PasswordVisibilityButton>().Single().PerformClick();
+        Assert.AreEqual('\0', draft.PasswordChar);
+        remove.PerformClick();
+        Assert.AreEqual(1, prompts);
+        Assert.AreEqual(32, draft.TextLength);
+        Assert.IsTrue(editor.Visible);
+        Assert.AreEqual(0, local.DeleteAttempts + removed.Count);
+        Assert.AreEqual("standard", local.SelectedSid);
+        remove.PerformClick();
+        Assert.AreEqual(2, prompts);
+        Assert.AreEqual(1, local.DeleteAttempts);
+        Assert.AreEqual("standard", removed.Single());
+        Assert.AreEqual("admin", local.Accounts.Single().Sid);
+        Assert.AreEqual(local.Desktop.Sid, local.SelectedSid);
+        Assert.IsTrue(editor.IsDisposed);
+        Assert.AreEqual(0, draft.TextLength);
+        Assert.IsTrue(Buttons().Any(b => b.Text == UiText.CreateOwn));
+        Assert.IsFalse(Buttons().Any(b => b.Text == UiText.DeleteOwn));
+        Assert.IsFalse(form.IsHandleCreated);
+    }
+
+    /// <summary>离屏挂载首页和设置侧栏，不创建顶层窗口。</summary>
+    private static void MountDrawer(ParchmentPreviewForm form, Panel homeHost, Panel host)
+    {
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        // 轮询应看到仍可见的首页，否则会走从预览退回首页、自动收起侧栏的分支。
+        var paper = All(form).OfType<PaperSurface>().Single();
+        homeHost.Controls.Add(paper.Parent!.Parent!);
+        homeHost.CreateControl();
+        typeof(ParchmentPreviewForm).GetField("_nextRdpCheck", fields)!.SetValue(form, long.MaxValue);
+        var drawer = (Panel)typeof(ParchmentPreviewForm).GetField("_settingsDrawer", fields)!.GetValue(form)!;
+        host.Controls.Add(drawer);
+        drawer.Dock = DockStyle.Fill;
+        drawer.Visible = true;
+        typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
+        host.CreateControl();
+    }
+
     /// <summary>隔离会话、账户、存储、桌面按键、远控和连接。</summary>
-    private static ParchmentPreviewForm OfflineForm(FakeAccounts local, string? savedSid = null)
+    private static ParchmentPreviewForm OfflineForm(FakeAccounts local, string? savedSid = null,
+        Func<PaperDialog, DialogResult>? prompt = null, Action<string?>? remove = null)
     {
         var vault = new AccountVault(sid => new(() => sid == null || sid == savedSid, () => throw new AssertFailedException(),
-            _ => Assert.Fail(), () => Assert.Fail()));
+            _ => Assert.Fail(), () => { if (remove == null) Assert.Fail(); else remove(sid); }));
         return new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
             Path.Combine(AppContext.BaseDirectory, "account-check"), pollSessions: false, sessionInspector: local,
             settingsKey: @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N"), requestPreviewConnection: _ => Assert.Fail(),
-            readRemoteApps: () => default, localAccounts: local, vault: vault, registerDesktopKeys: false);
+            readRemoteApps: () => default, localAccounts: local, vault: vault, registerDesktopKeys: false,
+            showAccountDialog: prompt ?? (_ => throw new AssertFailedException()));
     }
 
     private sealed class Language : IDisposable
