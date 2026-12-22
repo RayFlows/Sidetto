@@ -7,7 +7,7 @@ internal sealed class AccountChoice : Button
     private readonly string _symbol;
     private readonly PaperInfoButton? _info;
     private string _detail = "";
-    private bool _selected;
+    private bool? _selected;
     private const TextFormatFlags Flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
 
     /// <summary>使用主窗口已有的字体，按可用宽度折行副标题。</summary>
@@ -30,12 +30,13 @@ internal sealed class AccountChoice : Button
         DrawerMetrics.Margin(this, 0, 4, 0, 4);
     }
 
-    /// <summary>选中状态使用文字、颜色及勾选图标区分。</summary>
-    internal void Present(string title, string detail, bool selected, bool showInfo = false)
+    /// <summary>选中状态使用文字、颜色及单选圆点区分。</summary>
+    internal void Present(string title, string detail, bool? selected, bool showInfo = false)
     {
         if (Text == title && _detail == detail && _selected == selected) return;
         Text = title;
-        AccessibleName = selected ? "✓ " + title : title;
+        AccessibleRole = selected.HasValue ? AccessibleRole.RadioButton : AccessibleRole.PushButton;
+        AccessibleName = selected == true ? title + " · " + UiText.SelectedAccount : title;
         AccessibleDescription = _detail = detail;
         _selected = selected;
         if (_info != null) _info.Visible = showInfo;
@@ -43,13 +44,23 @@ internal sealed class AccountChoice : Button
         Invalidate();
     }
 
+    private bool Compact { get; set; }
+
+    /// <summary>三个身份同屏时收紧卡片上下留白，保留完整文字和点击区域。</summary>
+    internal void SetCompact(bool compact)
+    {
+        if (Compact == compact) return;
+        Compact = compact;
+        Measure();
+    }
+
     /// <summary>按字体和缩放计算卡片高度，让说明按钮贴近标题。</summary>
     private void Measure()
     {
-        int width = Math.Max(LogicalToDeviceUnits(110), Width - LogicalToDeviceUnits(76));
+        int width = Math.Max(LogicalToDeviceUnits(110), Width - LogicalToDeviceUnits(86));
         int detail = TextRenderer.MeasureText(_detail, _small, new Size(width, 0), Flags | TextFormatFlags.WordBreak).Height;
-        int top = LogicalToDeviceUnits(14);
-        Height = Math.Max(LogicalToDeviceUnits(78), top * 2 + Font.Height + LogicalToDeviceUnits(5) + detail);
+        int top = LogicalToDeviceUnits(Compact ? 7 : 14);
+        Height = Math.Max(LogicalToDeviceUnits(Compact ? 58 : 78), top * 2 + Font.Height + LogicalToDeviceUnits(5) + detail);
         if (_info != null)
         {
             int offset = TextRenderer.MeasureText(Text, Font, Size.Empty, Flags).Width + LogicalToDeviceUnits(4);
@@ -62,15 +73,16 @@ internal sealed class AccountChoice : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         bool hover = Enabled && (Focused && ShowFocusCues || ClientRectangle.Contains(PointToClient(MousePosition)));
-        Color ink = !Enabled ? SystemColors.GrayText : _selected ? Color.FromArgb(25, 99, 86) : PaperFieldSurface.Ink;
-        Color fill = _selected ? hover ? Color.FromArgb(211, 229, 211) : Color.FromArgb(228, 236, 222)
+        Color ink = !Enabled ? SystemColors.GrayText : _selected == true ? Color.FromArgb(25, 99, 86) : PaperFieldSurface.Ink;
+        Color fill = _selected == true ? hover ? Color.FromArgb(211, 229, 211) : Color.FromArgb(228, 236, 222)
             : PaperFieldSurface.RowColor(this, hover, Capture && MouseButtons == MouseButtons.Left);
         PaperFieldSurface.Paint(e.Graphics, this, fill);
-        int l = LogicalToDeviceUnits(44), r = LogicalToDeviceUnits(32), top = LogicalToDeviceUnits(14);
+        int l = LogicalToDeviceUnits(44), r = LogicalToDeviceUnits(42), top = LogicalToDeviceUnits(Compact ? 7 : 14);
         int width = Math.Max(1, Width - l - r);
         var center = Flags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine;
         TextRenderer.DrawText(e.Graphics, _symbol, _symbols, new Rectangle(0, 0, l, Height), ink, center);
-        TextRenderer.DrawText(e.Graphics, _selected ? "\uE73E" : "\uE76C", _symbols, new Rectangle(Width-r, 0, r, Height), ink, center);
+        if (_selected is bool selected) PaperFieldSurface.PaintRadio(e.Graphics, this, Width - r / 2f, selected);
+        else TextRenderer.DrawText(e.Graphics, "\uE76C", _symbols, new Rectangle(Width - r, 0, r, Height), PaperFieldSurface.Brass, center);
         int space = _info?.Visible == true ? _info.Width : 0;
         TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(l, top, Math.Max(1, width-space), Font.Height), ink,
             Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);

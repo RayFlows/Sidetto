@@ -109,7 +109,7 @@ internal class PaperCommandButton : Button
         if (!UseMnemonic) flags |= TextFormatFlags.NoPrefix;
         else if (!ShowKeyboardCues) flags |= TextFormatFlags.HidePrefix;
         if (_expanded is bool open)
-            PaintChevron(e.Graphics, this, Width - LogicalToDeviceUnits(18), open, text);
+            PaintChevron(e.Graphics, this, Width - LogicalToDeviceUnits(18), open, Enabled ? PaperFieldSurface.Brass : SystemColors.GrayText);
         TextRenderer.DrawText(e.Graphics, Text, Font, content, text, flags);
     }
 

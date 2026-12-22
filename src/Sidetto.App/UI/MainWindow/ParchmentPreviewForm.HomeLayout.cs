@@ -70,7 +70,7 @@ internal sealed partial class ParchmentPreviewForm
                     foreach (var row in rows)
                     {
                         row.Icon.MinimumSize = new Size(iconWidth - row.Icon.Margin.Horizontal, 0);
-                        row.Caption.MinimumSize = new Size(0, Scaled(compact ? 35 : 39));
+                        row.Caption.MinimumSize = new Size(0, Scaled(compact ? 30 : 35));
                         row.Caption.Margin = row.Value.Margin = new Padding(Scaled(3), 0, Scaled(3), 0);
                         if (row.Action is { } action)
                         {
@@ -82,10 +82,11 @@ internal sealed partial class ParchmentPreviewForm
                     int captionWidth = rows.Max(r => r.Caption.PreferredWidth + r.Caption.Margin.Horizontal);
                     int resultWidth = rows.Max(r => r.Value.PreferredWidth + r.Value.Margin.Horizontal +
                         (r.Action?.Visible == true ? r.Action.PreferredSize.Width + r.Action.Margin.Horizontal : 0));
-                    int bodyWidth = Math.Max(_checksExpanded ? iconWidth + captionWidth + resultWidth : 0,
+                    int bodyWidth = Math.Max(iconWidth + captionWidth + resultWidth,
                         Math.Max(title.PreferredWidth + title.Margin.Horizontal, commands.PreferredSize.Width));
                     int width = Math.Max(wide ? Scaled(680) : card.OrnamentWidth, card.Padding.Horizontal + bodyWidth);
                     // 先解除上一次的约束，缩小 DPI 后的首轮布局也能收回列宽。
+                    _loginDeck.Fit(width - card.Padding.Horizontal, Scaled(compact ? 288 : 324));
                     Size target = new(width, 0);
                     if (card.MinimumSize != target || card.MaximumSize != target)
                     {
@@ -112,6 +113,7 @@ internal sealed partial class ParchmentPreviewForm
         }
 
         _arrangeLogin = () => Arrange(true);
+        paper.HandleCreated += (_, _) => Arrange(true);
         paper.Layout += (_, _) => Arrange();
         paper.DpiChangedAfterParent += (_, _) => Arrange(true);
         // 待整个控件树完成原生缩放后，再以最终字号校正间距及按钮，避免缓存到过渡尺寸。
@@ -121,7 +123,7 @@ internal sealed partial class ParchmentPreviewForm
         foreach (Control button in commands.Controls) button.FontChanged += (_, _) => Arrange(true);
         foreach (var row in rows)
         {
-            row.Value.TextChanged += (_, _) => { if (_checksExpanded && !_updatingChecks) Arrange(true); };
+            row.Value.TextChanged += (_, _) => { if (!_updatingChecks) Arrange(true); };
             row.Value.FontChanged += (_, _) => Arrange(true);
             row.Caption.FontChanged += (_, _) => Arrange(true);
             if (row.Action is not { } action) continue;

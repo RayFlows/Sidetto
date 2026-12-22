@@ -3156,10 +3156,10 @@ If a script is running, we recommend choosing Later.</value>
     <value>Change account type</value>
   </data>
   <data name="RoleAdminHint" xml:space="preserve">
-    <value>For apps that require admin access. Windows still controls elevation.</value>
+    <value>Can install software and change system settings.</value>
   </data>
   <data name="RoleStandardHint" xml:space="preserve">
-    <value>Elevation requires administrator credentials.</value>
+    <value>For everyday use. System changes need administrator approval.</value>
   </data>
   <data name="StoreHere" xml:space="preserve">
     <value>Save on this PC</value>
@@ -3177,25 +3177,29 @@ If a script is running, we recommend choosing Later.</value>
     <value>Create and select</value>
   </data>
   <data name="NewLocalNote" xml:space="preserve">
-    <value>Create a local Windows account on this PC.</value>
+    <value>You can create one local administrator and one local standard account on this PC.</value>
   </data>
   <data name="ChangeLocalNote" xml:space="preserve">
     <value>Keep the account name and files on this PC.</value>
   </data>
   <data name="ConfirmLocalCreate" xml:space="preserve">
-    <value>Create a local Windows account “{0}” as {1} and add it to Users.</value>
+    <value>Local account: {0}
+Account type: {1}</value>
   </data>
   <data name="ConfirmLocalChange" xml:space="preserve">
-    <value>Change “{0}” to {1}. Its name and files will stay the same.</value>
+    <value>Local account: {0}
+New type: {1} (files are kept)</value>
   </data>
   <data name="AdminGrant" xml:space="preserve">
-    <value>Membership in Administrators allows system changes subject to Windows UAC and may allow Remote Desktop sign-in under local policy.</value>
+    <value>Can install software and change system settings. Windows may ask for confirmation.
+If this PC allows remote sign-in for administrators, this account can use Remote Desktop too.</value>
   </data>
   <data name="StandardGrant" xml:space="preserve">
-    <value>Standard privileges only. No additional remote sign-in rights are granted. Policy may prevent unlocking after disconnect.</value>
+    <value>System changes require an administrator’s approval.
+If this PC restricts remote sign-in for standard users, reconnecting may fail.</value>
   </data>
   <data name="RemoveAdmin" xml:space="preserve">
-    <value>Remove from Administrators. Other groups and system policies will stay unchanged.</value>
+    <value>This account will lose local administrator rights.</value>
   </data>
   <data name="InvalidLocalName" xml:space="preserve">
     <value>Enter a valid Windows username (1–20 characters). Avoid special characters and trailing periods.</value>
@@ -3222,19 +3226,19 @@ If a script is running, we recommend choosing Later.</value>
     <value>A session exists or is connecting. Save your work and sign out of the original session first.</value>
   </data>
   <data name="CrossUnavailable" xml:space="preserve">
-    <value>Assistant, game mouse, startup management, remote recovery and clipboard sharing are unavailable across accounts. Audio stays in this window.</value>
+    <value>Assistant, game mouse, startup apps, remote recovery and clipboard sharing currently require the main desktop account.</value>
   </data>
   <data name="LocalCreated" xml:space="preserve">
     <value>Created “{0}”.</value>
   </data>
   <data name="LocalPartial" xml:space="preserve">
-    <value>Created “{0}”, but registration or group setup is incomplete. Check Windows accounts and groups. If listed, continue in Session account.</value>
+    <value>{0} was created, but setup is incomplete. Check the account type in Windows, then return to Sign-in credentials.</value>
   </data>
   <data name="LocalSaveFailed" xml:space="preserve">
     <value>Account created. Credentials could not be saved. Set them in Sign-in credentials.</value>
   </data>
   <data name="LocalSelectFailed" xml:space="preserve">
-    <value>Could not save your selection. Try again in Session account.</value>
+    <value>Could not save your selection. Try again in Sign-in credentials.</value>
   </data>
   <data name="LocalWinError" xml:space="preserve">
     <value>Windows could not complete the operation ({0}). Check local accounts, groups and password policy.</value>
@@ -3250,5 +3254,24 @@ If a script is running, we recommend choosing Later.</value>
   </data>
   <data name="ExistingChildData" xml:space="preserve">
     <value>Disconnected. Your programs are still running.</value>
+  </data>
+  <data name="BackHome" xml:space="preserve">
+    <value>Back to home</value>
+  </data>
+  <data name="LoginAccounts" xml:space="preserve">
+    <value>Sign-in account</value>
+  </data>
+  <data name="RoleOccupied" xml:space="preserve">
+    <value>You can have one separate account of each type. See Sign-in credentials for your accounts.</value>
+  </data>
+  <data name="RoleTaken" xml:space="preserve">
+    <value>Already used by {0}</value>
+  </data>
+  <data name="RoleFull" xml:space="preserve">
+    <value>Both account types are in use</value>
+  </data>
+  <data name="LocalDomainNote" xml:space="preserve">
+    <value>Local account · {0}
+This PC manages the account. Its computer name is the sign-in domain.</value>
   </data>
 </root>

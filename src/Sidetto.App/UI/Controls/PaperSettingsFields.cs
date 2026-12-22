@@ -19,6 +19,19 @@ internal static partial class PaperFieldSurface
     internal static Rectangle Content(Control row) =>
         Rectangle.Inflate(row.ClientRectangle, -row.LogicalToDeviceUnits(TextInset), 0);
 
+    /// <summary>账户和类型使用同一种单选标记，箭头只用于进入下一页。</summary>
+    internal static void PaintRadio(Graphics graphics, Control owner, float x, bool selected)
+    {
+        float unit = owner.DeviceDpi / 96f, y = owner.Height / 2f;
+        Color ink = !owner.Enabled ? SystemColors.GrayText : selected ? EditableInk : Brass;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var pen = new Pen(ink, 1.5f * unit);
+        graphics.DrawEllipse(pen, x - 7 * unit, y - 7 * unit, 14 * unit, 14 * unit);
+        if (!selected) return;
+        using var dot = new SolidBrush(ink);
+        graphics.FillEllipse(dot, x - 4 * unit, y - 4 * unit, 8 * unit, 8 * unit);
+    }
+
     /// <summary>按整行命中判断交互底色。键盘焦点使用较深的填色，禁用行保留普通纸色。</summary>
     internal static Color RowColor(Control row, bool focus, bool pressed = false)
     {

@@ -8,9 +8,12 @@ namespace Sidetto.App.Tests;
 internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
 {
     public LoginAccount Desktop { get; } = new("Lin", "desktop-id", "test");
-    public LoginAccount? Registered { get; set; }
+    public List<LoginAccount> Accounts { get; } = [];
+    public IReadOnlyList<LoginAccount> Registered => Accounts;
+    internal readonly HashSet<string> Admins = [];
     public string? SelectedSid { get; set; }
-    internal bool Admin, Invalid, RefuseGrant;
+    internal bool RefuseGrant;
+    internal string? InvalidSid;
     internal string? ChildSid;
     internal int Created, Changes;
     internal static SessionSnapshot Main => new(new(1), SessionConnectionState.Active, false, DateTimeOffset.UtcNow) { IsLocked = false };
@@ -18,19 +21,22 @@ internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
     public SessionSnapshot GetCurrentSession() => Main;
     public SessionSnapshot? TryGetChildSession() => ChildSid == null ? null : Child;
     public bool IsChildSessionsEnabled() => true;
-    public bool Exists(string name) => name.Equals("Taken", StringComparison.OrdinalIgnoreCase) || Registered?.Name == name;
-    public bool IsAdministrator(LoginAccount account) => Invalid ? throw new InvalidOperationException() : Admin;
-    public void Create(string name, WindowsChildSessionCredentials credential)
+    public bool Exists(string name) => name.Equals("Taken", StringComparison.OrdinalIgnoreCase) || Accounts.Any(a => a.Name == name);
+    public bool IsAdministrator(LoginAccount account) => account.Sid == InvalidSid ? throw new InvalidOperationException() : Admins.Contains(account.Sid);
+    public LoginAccount Create(string name, bool admin, WindowsChildSessionCredentials credential)
     {
-        Registered = new(name, "independent-id", "test");
-        Created++;
+        var account = new LoginAccount(name, $"independent-{++Created}", "test");
+        Accounts.Add(account);
+        if (admin) SetAdministrator(account, true);
+        return account;
     }
     public void SetAdministrator(LoginAccount account, bool enabled)
     {
-        Assert.AreEqual(Registered, account);
+        Assert.Contains(account, Accounts);
         Changes++;
         if (RefuseGrant) throw new InvalidOperationException();
-        Admin = enabled;
+        if (enabled) Admins.Add(account.Sid);
+        else Admins.Remove(account.Sid);
     }
     public bool Matches(LoginAccount account, SessionId session) => session.Value == 1 ? account == Desktop : account.Sid == ChildSid;
     public bool Matches(LoginAccount account, WindowsChildSessionCredentials credential) => account.Name == credential.UserName;
@@ -84,7 +90,7 @@ public sealed class SessionAccountsTests
         vault.For(Open()).Delete();
         state.Select(own);
         Assert.IsTrue(vault.For(Open()).HasSavedCredentials());
-        _local.Registered = own with { Sid = "new-id" };
+        _local.Accounts[0] = own with { Sid = "new-id" };
         _local.SelectedSid = "new-id";
         Assert.IsFalse(vault.For(Open()).HasSavedCredentials());
     }
@@ -112,11 +118,11 @@ public sealed class SessionAccountsTests
         Assert.Throws<InvalidOperationException>(() => Open().Create("Own", true, secret));
         var state = Open();
         Assert.AreEqual(state.Desktop, state.Selected);
-        Assert.IsFalse(state.Administrator);
+        Assert.IsFalse(state.Profiles.Single().Administrator);
         Assert.Throws<InvalidOperationException>(() => state.Create("Next", false, secret));
         Assert.AreEqual(1, _local.Created);
         _local.RefuseGrant = false;
-        state.Select(state.Own!);
+        state.Select(state.Profiles.Single().Account);
         state.ChangeRole(state.Selected, true);
         Assert.IsTrue(Open().Administrator);
         state.ChangeRole(state.Selected, false);
@@ -143,8 +149,76 @@ public sealed class SessionAccountsTests
         _local.ChildSid = "unknown";
         Assert.AreEqual(UiText.OwnerMismatch, Open().Problem);
         _local.ChildSid = own.Sid;
-        _local.Invalid = true;
+        _local.InvalidSid = own.Sid;
         Assert.AreEqual(UiText.OwnerMismatch, Open().Problem);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void EachRoleHasOneSlotAndItsOwnCredentialsAndReconnect(bool adminFirst)
+    {
+        var names = new Dictionary<string, string> { ["desktop"] = "Lin" };
+        var vault = new AccountVault(sid =>
+        {
+            var key = sid ?? "desktop";
+            return new(() => names.ContainsKey(key), () => Dummy(names[key]), c => names[key] = c.UserName, () => names.Remove(key));
+        });
+        var state = Open();
+        using var a = Dummy("First");
+        using var b = Dummy("Second");
+        using var c = Dummy("Third");
+        var first = state.Create("First", adminFirst, a);
+        vault.For(state).Save(a);
+        Assert.Throws<InvalidOperationException>(() => state.Create("Second", adminFirst, b));
+        var second = state.Create("Second", !adminFirst, b);
+        Assert.IsFalse(vault.For(state).HasSavedCredentials());
+        vault.For(state).Save(b);
+        Assert.IsFalse(state.CanCreate);
+        Assert.Throws<InvalidOperationException>(() => state.Create("Third", false, c));
+        Assert.Throws<InvalidOperationException>(() => state.ChangeRole(second, adminFirst));
+        Assert.AreEqual(2, _local.Created);
+        Assert.AreEqual(1, _local.Changes);
+        Assert.IsTrue(state.Profiles[0].Administrator);
+        foreach (var owner in new[] { first, second, state.Desktop })
+        {
+            _local.ChildSid = owner.Sid;
+            state = Open();
+            state.Require(owner, new(5));
+            using var saved = state.Check(vault.For(state).Read());
+            Assert.AreEqual(owner.Name, saved!.UserName);
+            Assert.Throws<InvalidOperationException>(() => state.Select(first));
+        }
+    }
+
+    [TestMethod]
+    public void InvalidRegistrationCannotReleaseASlotOrHideAnotherSession()
+    {
+        var first = new LoginAccount("A", "admin", "test");
+        var second = new LoginAccount("B", "standard", "test");
+        _local.Accounts.Add(first);
+        _local.InvalidSid = first.Sid;
+        var state = Open();
+        Assert.IsFalse(state.CanCreate);
+        Assert.Throws<InvalidOperationException>(() => state.Select(first));
+        _local.Accounts.Add(second);
+        _local.ChildSid = second.Sid;
+        Open().Require(second, new(5));
+        _local.ChildSid = first.Sid;
+        Assert.AreEqual(UiText.OwnerMismatch, Open().Problem);
+    }
+
+    [TestMethod]
+    public void RegistrationSupportsOldPairsAndRejectsAmbiguousOwners()
+    {
+        static IReadOnlyList<LoginAccount> Parse(params string[] entries) => WindowsLocalAccounts.ParseRegistration("parent", entries);
+        Assert.AreEqual("First", Parse("id1", "First").Single().Name);
+        Assert.HasCount(2, Parse("id1", "First", "id2", "Second"));
+        Assert.Throws<InvalidOperationException>(() => Parse("parent", "First"));
+        Assert.Throws<InvalidOperationException>(() => Parse("id1", "First", "id1", "Second"));
+        Assert.Throws<InvalidOperationException>(() => Parse("id1", "First", "id2", "first"));
+        Assert.Throws<InvalidOperationException>(() => Parse("id1", "First", "id2"));
+        Assert.Throws<InvalidOperationException>(() => Parse("id1", "First", "id2", "Second", "id3", "Third"));
     }
 
     [TestMethod]

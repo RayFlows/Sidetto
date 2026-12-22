@@ -122,6 +122,26 @@ internal sealed partial class ParchmentPreviewForm
         ShowDrawerPage(entry, page);
     }
 
+    private bool _credentialsFromHome, _editorFromCredentials;
+
+    /// <summary>选择账户只是替换表单。返回只回溯用户实际打开的页面。</summary>
+    private string BackCaption => _drawerChild switch
+    {
+        AccountEditor when _editorFromCredentials => UiText.BackCredentials,
+        AccountEditor or InlineCredentialEditor when _credentialsFromHome => UiText.BackHome,
+        _ => UiText.BackAdvanced
+    };
+
+    /// <summary>编辑器返回凭据时直接替换页面；从首页直达的页面关闭侧栏。</summary>
+    private void NavigateBack()
+    {
+        if (_drawerChild is AccountEditor && _editorFromCredentials)
+            ManageCredentials(_credentialsFromHome ? _loginRow : _credentialsRow, EventArgs.Empty);
+        else if (_drawerChild is (AccountEditor or InlineCredentialEditor) && _credentialsFromHome)
+            SetDrawerOpen(false, animate: false);
+        else LeaveDrawerPage();
+    }
+
     /// <summary>先记下总览的可见区域，再切换页面。列表页在填入全部行后恢复自己的位置。</summary>
     private void ShowDrawerPage(Button entry, PaperScrollPage page, Action? populate = null)
     {
@@ -142,7 +162,7 @@ internal sealed partial class ParchmentPreviewForm
         if (page is InlineCredentialEditor or AccountEditor) page.MountEditor(_drawerPages!);
         else _drawerPages!.Controls.Add(page);
         _drawerTitle!.Text = entry.Text;
-        string back = page is AccountEditor && entry == _credentialsRow ? UiText.BackCredentials : UiText.BackAdvanced;
+        string back = BackCaption;
         _drawerBack!.AccessibleName = back;
         _commandHints.SetToolTip(_drawerBack, back);
         _drawerBack.Visible = true;
@@ -157,9 +177,10 @@ internal sealed partial class ParchmentPreviewForm
         if (_drawerChild == null || _drawerEntry == null) return;
         var entry = _drawerEntry;
         _accountHelp!.Visible = false;
-        if (_drawerChild is not (InlineCredentialEditor or AccountEditor) && entry != _accountsRow) _pagePositions[entry] = _drawerChild.CapturePosition();
+        if (_drawerChild is not (InlineCredentialEditor or AccountEditor)) _pagePositions[entry] = _drawerChild.CapturePosition();
         _drawerChild.Dispose();
         _drawerChild = null;
+        _credentialSignOut = null;
         _drawerEntry = null;
         _overview!.Visible = true;
         _drawerTitle!.Text = UiText.Advanced;

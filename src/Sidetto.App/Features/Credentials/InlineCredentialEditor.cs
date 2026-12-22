@@ -59,12 +59,14 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         stack.SuspendLayout();
         _accountOptions = accountOptions;
-        if (accountOptions != null) stack.Controls.Add(accountOptions);
         if (retained) stack.Controls.Add(SettingsCaption.Footnote(UiText.SessionRetained, smallFont));
+        if (accountOptions != null) stack.Controls.Add(accountOptions);
+        if (separate && owner != null)
+            stack.Controls.Add(SettingsCaption.Footnote(string.Format(UiText.LocalDomainNote, owner.Domain), smallFont));
         stack.Controls.Add(_fields);
         // 选择行已经显示账户名，提交仍绑定打开本页时核实过的只读身份。
         var accountRow = InputRow(UiText.AccountName, _account, UiText.WindowsUser);
-        accountRow.Visible = accountOptions == null;
+        accountRow.Visible = retained || accountOptions == null;
         _fields.AddRow(accountRow);
         _fields.AddRow(InputRow(UiText.AccountPassword, _password, hasSavedCredentials ? UiText.SameSecret : UiText.WindowsPassword, _eye));
         _advanced = new SettingsSwitch(UiText.DomainOptions, font);

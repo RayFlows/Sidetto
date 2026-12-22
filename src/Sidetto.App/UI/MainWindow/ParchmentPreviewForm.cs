@@ -265,7 +265,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = Padding.Empty, BackColor = Color.Transparent,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 1, RowCount = 8,
+            ColumnCount = 1, RowCount = 3,
         };
         // 先装好所有行再测量，避免每增加一个状态标签都让整表重新选取列宽。
         card.SuspendLayout();
@@ -308,7 +308,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
 
         _checkRows.ResumeLayout(false);
-        card.Controls.Add(_checkRows, 0, 2);
 
         // 主连接按钮
         BuildAccountHome(card);
@@ -505,11 +504,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             Circular = true, ForeColor = TextMuted, Anchor = AnchorStyles.Left,
             Margin = Padding.Empty, Visible = false,
         };
-        _drawerBack.Click += (_, _) =>
-        {
-            if (_drawerChild is AccountEditor && _drawerEntry == _credentialsRow) ManageCredentials(this, EventArgs.Empty);
-            else LeaveDrawerPage();
-        };
+        _drawerBack.Click += (_, _) => NavigateBack();
         _commandHints.SetToolTip(_drawerBack, UiText.BackAdvanced);
         heading.Controls.Add(_drawerBack, 0, 0);
         _drawerTitle = new Label { Text = UiText.Advanced, Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
@@ -564,9 +559,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         options.Controls.Add(SectionHeading(UiText.ChildSignIn));
         SettingsList account = new() { ColumnCount = 2 };
         account.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _accountsRow = new SettingsActionRow(UiText.ChildAccounts, _bodyFont, (_, _) => ShowAccounts(), disclosure: true);
-        account.AddRow(_accountsRow);
-        account.SetColumnSpan(_accountsRow, 2);
         _credentialsRow = new SettingsActionRow(UiText.Credentials, _bodyFont, ManageCredentials, disclosure: true);
         account.AddRow(_credentialsRow);
         account.SetColumnSpan(_credentialsRow, 2);
@@ -706,7 +698,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         try
         {
             RequireDisplayedAccount();
-            if (_drawerChild is not InlineCredentialEditor { Visible: true }) OpenCredentialPage(SelectedStore.HasSavedCredentials());
+            if (_drawerChild is InlineCredentialEditor { Visible: true }) return;
+            _credentialsFromHome = sender != _credentialsRow;
+            OpenCredentialPage(SelectedStore.HasSavedCredentials());
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
@@ -714,7 +708,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         }
     }
 
-    /// <summary>在设置侧栏管理当前用户的凭据，保存成功后返回高级设置。</summary>
+    /// <summary>在设置侧栏管理当前用户的凭据，保存成功后返回打开凭据的页面。</summary>
     private void OpenCredentialPage(bool hasSavedCredentials)
     {
         if (_settingsDrawer is null || _drawerPages is null) return;
@@ -733,7 +727,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 SelectedStore.Save(_accounts.Check(credentials)!);
                 RefreshCredentialCheck();
                 AppendLog(UiText.SavedLocallyUpdated);
-                LeaveDrawerPage();
+                NavigateBack();
                 RefreshSessionStatus();
             }, () =>
             {
@@ -741,7 +735,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 SelectedStore.Delete();
                 RefreshCredentialCheck();
                 AppendLog(UiText.DeletedLocally, LogLevel.Warning);
-            }, target, _accounts.Separate, LeaveDrawerPage, credentials =>
+            }, target, _accounts.Separate, NavigateBack, credentials =>
             {
                 VerifyOwner();
                 StartPreviewConnection(credentials, UiText.ConnectOnce, once: true);
@@ -749,7 +743,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             {
                 VerifyOwner();
                 _accounts.Check(credentials);
-            }, _accounts.HasSession ? null : AccountOptions(), retained: _accounts.HasSession);
+            }, AccountOptions(), retained: _accounts.HasSession);
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
     }
@@ -801,7 +795,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             CancelRemoteControl();
             _recovery.Cancel();
             SignOutVerified(account, child.Id);
-            LeaveDrawerPage();
+            NavigateBack();
             AppendLog(string.Format(UiText.SignOutAccepted, child.Id.Value), LogLevel.Warning);
         }
         catch (Exception ex) when (IsDisplayable(ex))
@@ -1214,6 +1208,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         _canLogoff = canLogoff;
         if (_disconnectCommand != null) _disconnectCommand.Enabled = canDisconnect;
         if (_logoffCommand != null) _logoffCommand.Enabled = canLogoff;
+        if (_credentialSignOut is { IsDisposed: false }) _credentialSignOut.Enabled = canLogoff;
     }
 
     /// <summary>只在核验提示发生变化时写入日志，避免每轮查询重复刷屏。</summary>

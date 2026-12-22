@@ -96,17 +96,54 @@ public sealed class AccountLayoutTests
     }
 
     [STATestMethod]
-    [DataRow("zh-CN", false)]
-    [DataRow("en-US", false)]
-    [DataRow("zh-CN", true)]
-    [DataRow("en-US", true)]
-    public void MinimumHomeWithoutShowingAWindow(string language, bool disconnected)
+    [DataRow("zh-CN")]
+    [DataRow("en-US")]
+    public void ConfirmationShowsAccountAndImpactBeforeAnyAction(string language)
+    {
+        using var culture = new Language(language);
+        foreach (bool creating in new[] { true, false })
+        foreach (bool admin in new[] { true, false })
+        {
+            string name = admin ? "Sidetto-Admin" : "Sidetto-Standard";
+            string message = AccountEditor.Confirmation(name, creating, admin);
+            StringAssert.Contains(message, name);
+            StringAssert.Contains(message, admin ? UiText.Administrator : UiText.StandardRole);
+            using var dialog = AccountEditor.ConfirmationDialog(creating ? UiText.CreateOwn : UiText.ChangeRole,
+                message, creating ? UiText.ConfirmOwn : UiText.ChangeRole);
+            Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+            Assert.AreSame(dialog.CancelButton, dialog.ActiveControl as IButtonControl);
+            var grid = dialog.Controls.OfType<TableLayoutPanel>().Single();
+            using var panel = new Panel { Width = grid.PreferredSize.Width, BackColor = dialog.BackColor };
+            panel.Controls.Add(grid);
+            panel.CreateControl();
+            panel.Height = grid.GetPreferredSize(new(panel.Width, 0)).Height;
+            Render(panel, $"confirm-{language}-{creating}-{admin}");
+            Assert.IsTrue(All(panel).OfType<Label>().Any(x => x.Text == message), "Confirmation needs scrolling");
+            Assert.IsFalse(dialog.IsHandleCreated);
+        }
+    }
+
+    [STATestMethod]
+    [DataRow("zh-CN", false, false)]
+    [DataRow("en-US", false, false)]
+    [DataRow("zh-CN", true, false)]
+    [DataRow("en-US", true, false)]
+    [DataRow("zh-CN", false, true)]
+    [DataRow("en-US", false, true)]
+    public void MinimumHomeWithoutShowingAWindow(string language, bool disconnected, bool both)
     {
         using var culture = new Language(language);
         var local = new FakeAccounts();
+        if (both)
+        {
+            local.Accounts.Add(new("Sidetto-Admin", "admin", "test"));
+            local.Accounts.Add(new("Sidetto-Standard", "other", "test"));
+            local.Admins.Add("admin");
+            local.SelectedSid = "other";
+        }
         if (disconnected)
         {
-            local.Registered = new("Sidetto-Standard", "other", "test");
+            local.Accounts.Add(new("Sidetto-Standard", "other", "test"));
             local.ChildSid = "other";
         }
         using var form = OfflineForm(local);
@@ -127,15 +164,22 @@ public sealed class AccountLayoutTests
         panel.CreateControl();
         var controls = All(home).ToArray();
         var summary = controls.OfType<Button>().Single(x => x.Text.Contains(UiText.ChecksPassed) || x.Text.Contains(UiText.ChecksReview));
-        if (controls.OfType<Label>().Any(x => x.Text == UiText.MainDesktop && x.Visible)) summary.PerformClick();
+        var accounts = controls.OfType<Button>().Single(x => x.Text == UiText.LoginAccounts);
+        if (accounts.Visible) accounts.PerformClick();
         panel.PerformLayout();
         var cards = controls.OfType<AccountChoice>().Where(x => x.Visible).OrderBy(x => x.Top).ToArray();
         var connect = controls.OfType<Button>().Single(x => x.Text == (disconnected ? UiText.Reconnect : UiText.Connect));
-        Render(panel, $"home-{language}-{disconnected}");
-        Assert.HasCount(disconnected ? 1 : 2, cards);
+        Render(panel, $"home-{language}-{disconnected}-{both}");
+        Assert.HasCount(disconnected ? 1 : both ? 3 : 2, cards);
+        var login = controls.OfType<SettingsActionRow>().Single(b => b.Text == UiText.Credentials);
+        Assert.AreEqual(cards[0].Width, login.Width);
+        Assert.IsTrue(summary.Top >= 0 && cards[^1].Bottom <= login.Top);
+        Assert.IsFalse(paper.VerticalScroll.Visible || paper.HorizontalScroll.Visible, paper.DisplayRectangle.ToString());
         Assert.IsTrue(cards[0].Width > 250, cards[0].Bounds.ToString());
         StringAssert.Contains(cards[0].Text, disconnected ? "Sidetto-Standard" : "Lin");
-        Assert.IsTrue(cards[^1].Bottom <= connect.Parent!.Top);
+        var deck = controls.OfType<LoginDeck>().Single();
+        Assert.IsTrue(deck.Bottom <= connect.Parent!.Top);
+        var bounds = deck.Bounds;
         int reflows = 0;
         summary.Parent!.Layout += (_, _) => reflows++;
         var mainStatus = controls.OfType<Label>().Single(x => x.Text == UiText.MainDesktop);
@@ -143,9 +187,25 @@ public sealed class AccountLayoutTests
         summary.PerformClick();
         Assert.IsTrue(mainStatus.Visible);
         Assert.IsTrue(reflows < 8, $"One expansion caused {reflows} table layouts");
-        Render(panel, $"expanded-{language}-{disconnected}");
-        summary.PerformClick();
+        Render(panel, $"expanded-{language}-{disconnected}-{both}");
+        Assert.IsTrue(accounts.Bottom <= deck.Height);
+        Assert.IsFalse(cards.Any(x => x.Visible));
+        Assert.AreEqual(bounds, deck.Bounds);
+        accounts.PerformClick();
         Assert.IsFalse(mainStatus.Visible);
+        Assert.AreEqual(bounds, deck.Bounds);
+        deck.ShowChecks(true, animate: true);
+        if (SystemInformation.IsMenuAnimationEnabled)
+        {
+            var slide = deck.GetChildAtPoint(new Point(1, 1));
+            Assert.IsNotNull(slide);
+            Assert.AreNotSame(deck.Checks, slide);
+            Assert.AreEqual(deck.ClientRectangle, slide.Bounds);
+            Render(slide, $"slide-{language}-{disconnected}-{both}");
+        }
+        deck.ShowChecks(false, animate: true);
+        deck.ShowChecks(false, animate: false);
+        Assert.IsTrue(login.Visible && !mainStatus.Visible);
         Assert.IsFalse(form.IsHandleCreated);
     }
 
@@ -208,7 +268,7 @@ public sealed class AccountLayoutTests
     {
         using var culture = new Language(language);
         var local = new FakeAccounts();
-        if (registered) local.Registered = new("Sidetto-Standard", "other", "test");
+        if (registered) local.Accounts.Add(new("Sidetto-Standard", "other", "test"));
         if (retained) local.ChildSid = "other";
         using var form = OfflineForm(local);
         const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
@@ -228,6 +288,7 @@ public sealed class AccountLayoutTests
         IEnumerable<Button> Buttons() => All(host).OfType<Button>().Where(b => b.Visible);
         TextBox Password() => All(host).OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
         var overview = All(host).OfType<PaperScrollPage>().Single();
+        Assert.IsFalse(Buttons().Any(b => b.Text == UiText.ChildAccounts));
         int flashes = 0;
         overview.VisibleChanged += (_, _) => { if (overview.Visible) flashes++; };
         Buttons().Single(b => b.Text == UiText.Credentials).PerformClick();
@@ -235,9 +296,10 @@ public sealed class AccountLayoutTests
         Render(first, $"credentials-{language}-{registered}-{retained}");
         if (retained)
         {
+            Assert.IsTrue(Buttons().Any(b => b.Text == UiText.SignOutAction));
             Assert.IsTrue(All(first).Any(x => x.Visible && x.Text == UiText.SessionRetained));
             Assert.IsFalse(Buttons().Any(b => b.Text == UiText.CreateOwn || b.Text.Contains(UiText.DesktopAccount)));
-            Assert.IsTrue(All(first).OfType<TextBox>().Any(x => x.Visible && x.ReadOnly && x.Text == local.Registered!.Name));
+            Assert.IsTrue(All(first).OfType<TextBox>().Any(x => x.Visible && x.ReadOnly && x.Text == local.Accounts.Single().Name));
         }
         else
         {
@@ -250,6 +312,17 @@ public sealed class AccountLayoutTests
                 Assert.AreEqual(0, Password().TextLength);
                 Assert.AreEqual(UiText.WindowsPassword, Password().PlaceholderText);
                 Assert.IsFalse(Buttons().Any(b => b.Text == UiText.DeleteSavedCredentials));
+                Assert.IsTrue(All(host).Any(x => x.Visible && x.Text == string.Format(UiText.LocalDomainNote, "test")));
+                Assert.IsFalse(All(host).Any(x => x.Visible && x.Text == UiText.DomainOptions));
+                Render(All(host).OfType<InlineCredentialEditor>().Single(), $"local-{language}");
+                Buttons().Single(b => b.Text == UiText.ChangeRole).PerformClick();
+                Buttons().Single(b => b.AccessibleName == UiText.BackCredentials).PerformClick();
+                Buttons().Single(b => b.Text == UiText.CreateOwn).PerformClick();
+                var roles = Buttons().OfType<AccountChoice>().OrderBy(x => x.Top).ToArray();
+                Assert.IsTrue(roles[0].Enabled && !roles[1].Enabled);
+                Assert.IsFalse(Buttons().Single(b => b.Text == UiText.ConfirmOwn).Enabled);
+                Render(All(host).OfType<AccountEditor>().Single(), $"second-{language}");
+                Buttons().Single(b => b.AccessibleName == UiText.BackCredentials).PerformClick();
                 Buttons().Single(b => b.Text.Contains(UiText.DesktopAccount)).PerformClick();
                 Assert.AreEqual(local.Desktop.Sid, local.SelectedSid);
             }
@@ -265,6 +338,25 @@ public sealed class AccountLayoutTests
             Assert.AreEqual(0, original.TextLength);
             Assert.AreEqual(0, Password().TextLength);
             Assert.AreEqual(UiText.SameSecret, Password().PlaceholderText);
+        }
+        Buttons().Single(b => b.AccessibleName == UiText.BackAdvanced).PerformClick();
+        Assert.IsTrue(overview.Visible);
+        if (!retained)
+        {
+            var switcher = All(homeHost).OfType<Button>().Single(x => x.Text == UiText.LoginAccounts);
+            if (switcher.Visible) switcher.PerformClick();
+            All(homeHost).OfType<Button>().Single(b => b.Text == UiText.Credentials).PerformClick();
+            Buttons().Single(b => b.Text == UiText.CreateOwn).PerformClick();
+            Buttons().Single(b => b.AccessibleName == UiText.BackCredentials).PerformClick();
+            Buttons().Single(b => b.AccessibleName == UiText.BackHome).PerformClick();
+            Assert.IsFalse((bool)typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.GetValue(form)!);
+            if (!registered)
+            {
+                typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
+                All(homeHost).OfType<Button>().Single(b => b.Visible && b.Text == UiText.CreateOwn).PerformClick();
+                Buttons().Single(b => b.AccessibleName == UiText.BackHome).PerformClick();
+                Assert.IsFalse((bool)typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.GetValue(form)!);
+            }
         }
         Assert.AreEqual(0, local.Created + local.Changes);
         Assert.IsFalse(form.IsHandleCreated);

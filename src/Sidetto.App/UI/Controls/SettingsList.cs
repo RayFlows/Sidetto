@@ -86,18 +86,20 @@ internal sealed class SettingsList : TableLayoutPanel
 
 internal sealed class SettingsActionRow : Button
 {
-    private readonly bool _disclosure, _selected;
+    private readonly bool _disclosure;
+    private readonly bool? _selected;
     private string? _value;
     private Color _valueColor;
 
     /// <summary>建立可整行点击的操作，导航行在右边显示进入符号。</summary>
-    internal SettingsActionRow(string caption, Font font, EventHandler click, bool disclosure = false, bool selected = false)
+    internal SettingsActionRow(string caption, Font font, EventHandler click, bool disclosure = false, bool? selected = null)
     {
         Text = caption;
         Font = font;
         _disclosure = disclosure;
         _selected = selected;
-        if (selected) AccessibleDescription = UiText.SelectedAccount;
+        if (selected.HasValue) AccessibleRole = AccessibleRole.RadioButton;
+        if (selected == true) AccessibleDescription = UiText.SelectedAccount;
         DrawerMetrics.Bind(this, () => Height = DrawerMetrics.RowHeight(this, 36));
         BackColor = PaperFieldSurface.Paper;
         ForeColor = PaperFieldSurface.Ink;
@@ -123,7 +125,7 @@ internal sealed class SettingsActionRow : Button
         PaperFieldSurface.Paint(e.Graphics, this, fill);
         Rectangle text = PaperFieldSurface.Content(this);
         var arrow = text;
-        if (_selected || _disclosure && Enabled) text.Width = Math.Max(0, text.Width - LogicalToDeviceUnits(16));
+        if (_selected.HasValue || _disclosure && Enabled) text.Width = Math.Max(0, text.Width - LogicalToDeviceUnits(22));
         if (_value != null)
         {
             int labelWidth = TextRenderer.MeasureText(e.Graphics, Text, Font, Size.Empty,
@@ -142,8 +144,8 @@ internal sealed class SettingsActionRow : Button
         }
         TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? ForeColor : SystemColors.GrayText,
             PaperFieldSurface.RowText);
-        if (_selected) TextRenderer.DrawText(e.Graphics, "✓", Font, arrow, ForeColor,
-            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        if (_selected is bool selected)
+            PaperFieldSurface.PaintRadio(e.Graphics, this, arrow.Right - LogicalToDeviceUnits(8), selected);
         else if (_disclosure && Enabled) TextRenderer.DrawText(e.Graphics, "›", Font, arrow, PaperFieldSurface.Brass,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }

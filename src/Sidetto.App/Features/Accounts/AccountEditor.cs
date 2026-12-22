@@ -24,7 +24,7 @@ internal sealed class AccountEditor : PaperScrollPage
 
     /// <summary>未选择类型时不默认授予权限；更改类型时锁定原名。</summary>
     internal AccountEditor(Font font, Font small, Font heading, Font symbols, string? existing, bool? original,
-        Func<string, string?> validate, Func<string, string, bool> confirm, Action<bool, WindowsChildSessionCredentials?, bool> apply)
+        Func<string, string?> validate, Func<string, string, bool> confirm, Action<bool, WindowsChildSessionCredentials?, bool> apply, LocalProfile? occupied = null)
     {
         _role = _original = original;
         _validate = validate;
@@ -52,13 +52,20 @@ internal sealed class AccountEditor : PaperScrollPage
         stack.Controls.Add(title);
         _admin = new(heading, small, symbols, "\uEA18", (_, _) => Choose(true));
         _standard = new(heading, small, symbols, "\uE77B", (_, _) => Choose(false));
+        if (occupied != null)
+        {
+            var taken = occupied.Administrator == true ? _admin : _standard;
+            taken.Enabled = false;
+            taken.Present(taken == _admin ? UiText.Administrator : UiText.StandardRole,
+                string.Format(UiText.RoleTaken, occupied.Account.Name), false);
+        }
         stack.Controls.Add(_admin);
         stack.Controls.Add(_standard);
         var save = new SettingsList(10) { Visible = Creating };
         _remember = new SettingsSwitch(UiText.StoreHere, font) { Checked = true };
         save.AddRow(_remember);
         stack.Controls.Add(save);
-        stack.Controls.Add(SettingsCaption.Footnote(Creating ? UiText.StoreNote : UiText.ChangeLocalNote, small));
+        if (Creating) stack.Controls.Add(SettingsCaption.Footnote(UiText.StoreNote, small));
         _submit = PaperCommandButton.DialogAction(Creating ? UiText.ConfirmOwn : UiText.ChangeRole, true);
         _submit.Font = heading;
         _submit.Dock = DockStyle.Top;
@@ -76,8 +83,8 @@ internal sealed class AccountEditor : PaperScrollPage
     private void Choose(bool? role)
     {
         _role = role;
-        _admin.Present(UiText.Administrator, UiText.RoleAdminHint, role == true);
-        _standard.Present(UiText.StandardRole, UiText.RoleStandardHint, role == false);
+        if (_admin.Enabled) _admin.Present(UiText.Administrator, UiText.RoleAdminHint, role == true);
+        if (_standard.Enabled) _standard.Present(UiText.StandardRole, UiText.RoleStandardHint, role == false);
         if (Creating && !_custom) Suggest();
         else ValidateDraft();
     }
@@ -117,12 +124,26 @@ internal sealed class AccountEditor : PaperScrollPage
         if (!_submit.Enabled || _role is not bool admin) return;
         _eye.SetRevealed(false);
         string name = _name.Text;
-        string summary = string.Format(Creating ? UiText.ConfirmLocalCreate : UiText.ConfirmLocalChange, name,
-            admin ? UiText.Administrator : UiText.StandardRole);
-        string scope = admin ? UiText.AdminGrant : (Creating ? "" : UiText.RemoveAdmin + " ") + UiText.StandardGrant;
-        if (!_confirm(summary + "\n\n" + scope, _submit.Text) || IsDisposed || _role != admin || _name.Text != name) return;
+        if (!_confirm(Confirmation(name, Creating, admin), _submit.Text) || IsDisposed || _role != admin || _name.Text != name) return;
         using var credential = Creating ? CredentialInputDialog.ReadFields(_name, Environment.MachineName, _password) : null;
         _apply(admin, credential, _remember.Checked);
+    }
+
+    /// <summary>权限说明完整展开，取消保持为默认动作。</summary>
+    internal static PaperDialog ConfirmationDialog(string title, string body, string action)
+    {
+        var dialog = new PaperDialog(Program.DisplayName, title, body, width: 444);
+        dialog.AddConfirmation(action);
+        return dialog;
+    }
+
+    /// <summary>将账户名、类型、操作范围和远程登录影响分行呈现。</summary>
+    internal static string Confirmation(string name, bool creating, bool admin)
+    {
+        string summary = string.Format(creating ? UiText.ConfirmLocalCreate : UiText.ConfirmLocalChange, name,
+            admin ? UiText.Administrator : UiText.StandardRole);
+        string scope = admin ? UiText.AdminGrant : (creating ? "" : UiText.RemoveAdmin + "\n") + UiText.StandardGrant;
+        return summary + "\n\n" + scope;
     }
 
     /// <summary>切页时清空文本和撤销缓冲区。</summary>

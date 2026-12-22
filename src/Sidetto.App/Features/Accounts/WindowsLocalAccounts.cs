@@ -16,18 +16,32 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
     private static readonly Lazy<string> Users = new(() => Group(WellKnownSidType.BuiltinUsersSid));
 
     /// <summary>用受管理员保护的登记区标识本应用创建的账户，不接受用户偏好指定任意提权目标。</summary>
-    public LoginAccount? Registered
+    public IReadOnlyList<LoginAccount> Registered
     {
         get
         {
             using var key = Registry.LocalMachine.OpenSubKey(Registration);
-            return key?.GetValue(Desktop.Sid) switch
-            {
-                null => null,
-                string[] entries when entries is [var sid, var name] => new(name, sid, Environment.MachineName),
-                _ => throw new InvalidOperationException(UiText.LocalChanged)
-            };
+            return ParseRegistration(Desktop.Sid, key?.GetValue(Desktop.Sid));
         }
+    }
+
+    /// <summary>兼容原先的一对 SID、用户名；第二个账户追加一对，不从用户偏好推断归属。</summary>
+    internal static IReadOnlyList<LoginAccount> ParseRegistration(string owner, object? value)
+    {
+        if (value == null) return [];
+        if (value is not string[] entries || entries.Length is 0 or > LocalProfile.Limit * 2 || entries.Length % 2 != 0)
+            throw new InvalidOperationException(UiText.LocalChanged);
+        var accounts = new List<LoginAccount>();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { owner };
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < entries.Length; i += 2)
+        {
+            string sid = entries[i], name = entries[i + 1];
+            if (string.IsNullOrWhiteSpace(sid) || string.IsNullOrWhiteSpace(name) || !ids.Add(sid) || !names.Add(name))
+                throw new InvalidOperationException(UiText.LocalChanged);
+            accounts.Add(new(name, sid, Environment.MachineName));
+        }
+        return accounts;
     }
 
     public string? SelectedSid
@@ -113,7 +127,7 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
     /// <summary>阻止对已删除、禁用、改名、同名重建或未登记的账户授予权限。</summary>
     private void Validate(LoginAccount account)
     {
-        if (Registered != account || account.Sid == Desktop.Sid || ReadUser(account.Name) is not { } live ||
+        if (!Registered.Contains(account) || account.Sid == Desktop.Sid || ReadUser(account.Name) is not { } live ||
             live.Identity != account || (live.Flags & 2) != 0) throw new InvalidOperationException(UiText.LocalChanged);
     }
 
@@ -133,8 +147,8 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         finally { if (data != 0) NetApiBufferFree(data); }
     }
 
-    /// <summary>经界面确认后用 NetUserAdd 原子拒绝重名；用一次性创建标记核实新 SID 后再登记。</summary>
-    public void Create(string name, WindowsChildSessionCredentials credential)
+    /// <summary>创建与改类型共用主桌面账户的互斥锁，在锁内按实际组成员重新检查名额。</summary>
+    private LoginAccount UpdateRegistration(bool admin, LoginAccount? editing, Func<IReadOnlyList<LoginAccount>, LoginAccount> update)
     {
         if (!StartupElevation.IsAdministrator()) throw new InvalidOperationException(UiText.LocalAdminRequired);
         using var gate = new Mutex(false, @"Global\Sidetto.CreateAccount." + Desktop.Sid);
@@ -142,7 +156,21 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         catch (AbandonedMutexException) { }
         try
         {
-            if (Registered != null || Exists(name)) throw new InvalidOperationException(UiText.LocalNameTaken);
+            var accounts = Registered;
+            var profiles = accounts.Select(a => new LocalProfile(a, IsAdministrator(a))).ToArray();
+            if (editing != null && !profiles.Contains(new LocalProfile(editing, !admin)))
+                throw new InvalidOperationException(UiText.LocalChanged);
+            if (!LocalProfile.Available(profiles, admin, editing)) throw new InvalidOperationException(UiText.RoleOccupied);
+            return update(accounts);
+        }
+        finally { gate.ReleaseMutex(); }
+    }
+
+    /// <summary>按用户确认的类型创建本机账户，以一次性标记核实新 SID 后再登记和分组。</summary>
+    public LoginAccount Create(string name, bool admin, WindowsChildSessionCredentials credential) =>
+        UpdateRegistration(admin, null, accounts =>
+        {
+            if (Exists(name)) throw new InvalidOperationException(UiText.LocalNameTaken);
             using var key = Registry.LocalMachine.CreateSubKey(Registration);
             string marker = $"Sidetto {Guid.NewGuid():N}";
             using var password = credential.CopyPassword();
@@ -160,17 +188,22 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
                 if (created == null || created.Value.Comment != marker || created.Value.Identity.Name != name)
                     throw new InvalidOperationException();
                 var account = created.Value.Identity;
-                key.SetValue(Desktop.Sid, new[] { account.Sid, account.Name }, RegistryValueKind.MultiString);
+                key.SetValue(Desktop.Sid, accounts.Append(account).SelectMany(a => new[] { a.Sid, a.Name }).ToArray(),
+                    RegistryValueKind.MultiString);
                 UpdateGroup(account, Users.Value, true);
+                if (admin) UpdateGroup(account, Admins.Value, true);
+                return account;
             }
             catch (Exception ex) when (ex is SystemException or InvalidDataException)
             { throw new InvalidOperationException(string.Format(UiText.LocalPartial, name)); }
-        }
-        finally { gate.ReleaseMutex(); }
-    }
+        });
 
     /// <summary>仅调整已登记的独立账户在管理员组中的直接成员身份。</summary>
-    public void SetAdministrator(LoginAccount account, bool enabled) => UpdateGroup(account, Admins.Value, enabled);
+    public void SetAdministrator(LoginAccount account, bool enabled) => UpdateRegistration(enabled, account, _ =>
+    {
+        UpdateGroup(account, Admins.Value, enabled);
+        return account;
+    });
 
     /// <summary>用 SID 而非可能已被替换的用户名变更单个成员，保留其他组。</summary>
     private void UpdateGroup(LoginAccount account, string group, bool add)

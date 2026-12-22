@@ -3150,10 +3150,10 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>更改账户类型</value>
   </data>
   <data name="RoleAdminHint" xml:space="preserve">
-    <value>适合经常需要管理员权限的应用。提权仍需通过 Windows 验证。</value>
+    <value>可以安装软件、更改系统设置。</value>
   </data>
   <data name="RoleStandardHint" xml:space="preserve">
-    <value>需要提权时，须提供管理员账户和密码。</value>
+    <value>日常使用，修改系统设置需管理员批准。</value>
   </data>
   <data name="StoreHere" xml:space="preserve">
     <value>保存到本机</value>
@@ -3171,25 +3171,29 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>创建并选用</value>
   </data>
   <data name="NewLocalNote" xml:space="preserve">
-    <value>将在本机创建一个 Windows 本地账户。</value>
+    <value>本机可创建一个管理员账户和一个标准账户。</value>
   </data>
   <data name="ChangeLocalNote" xml:space="preserve">
     <value>仅更改本机账户类型，保留名称和文件。</value>
   </data>
   <data name="ConfirmLocalCreate" xml:space="preserve">
-    <value>将在本机创建 Windows 账户「{0}」，类型：{1}。加入本机用户组。</value>
+    <value>本机账户：{0}
+账户类型：{1}</value>
   </data>
   <data name="ConfirmLocalChange" xml:space="preserve">
-    <value>将「{0}」改为{1}，保留账户名和文件。</value>
+    <value>本机账户：{0}
+新类型：{1}（保留原有文件）</value>
   </data>
   <data name="AdminGrant" xml:space="preserve">
-    <value>加入本机管理员组，按 Windows 的 UAC 策略提权后可更改系统设置。系统策略允许时，也可通过远程桌面登录。</value>
+    <value>可以安装软件、更改系统设置。Windows 可能要求确认。
+如果本机允许管理员远程登录，此账户也能使用远程桌面。</value>
   </data>
   <data name="StandardGrant" xml:space="preserve">
-    <value>使用普通权限，不授予额外远程登录权。系统策略可能限制断开后重新登录。</value>
+    <value>可以运行日常应用。更改系统设置需要管理员批准。
+如果本机限制标准账户远程登录，断开后可能无法重连。</value>
   </data>
   <data name="RemoveAdmin" xml:space="preserve">
-    <value>将从本机管理员组移除，保留其他组和系统策略。</value>
+    <value>此账户将失去本机管理员权限。</value>
   </data>
   <data name="InvalidLocalName" xml:space="preserve">
     <value>请输入 1–20 个字符的有效 Windows 账户名，不要使用特殊符号或末尾句点。</value>
@@ -3216,19 +3220,19 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>已有子会话或正在连接。请先保存工作，注销原子会话后再更改。</value>
   </data>
   <data name="CrossUnavailable" xml:space="preserve">
-    <value>独立账户下暂不支持助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享。声音仍由本窗口控制。</value>
+    <value>助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享暂时只支持主桌面账户。</value>
   </data>
   <data name="LocalCreated" xml:space="preserve">
     <value>已创建「{0}」。</value>
   </data>
   <data name="LocalPartial" xml:space="preserve">
-    <value>已创建「{0}」，但未完成账户登记或授权。请检查 Windows 账户与组，已登记的账户可在子会话账户中继续设置。</value>
+    <value>已创建「{0}」，但账户设置尚未完成。请在 Windows 中检查账户类型，再回到“登录凭据”查看。</value>
   </data>
   <data name="LocalSaveFailed" xml:space="preserve">
     <value>账户已创建。未能保存凭据，请在“登录凭据”中重新设置。</value>
   </data>
   <data name="LocalSelectFailed" xml:space="preserve">
-    <value>未能保存账户选择，请在“子会话账户”中重试。</value>
+    <value>未能保存账户选择，请在“登录凭据”中重试。</value>
   </data>
   <data name="LocalWinError" xml:space="preserve">
     <value>Windows 无法完成操作（{0}）。请检查本机账户、组和密码策略。</value>
@@ -3244,5 +3248,24 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="ExistingChildData" xml:space="preserve">
     <value>已断开连接，程序仍保留在子会话里。</value>
+  </data>
+  <data name="BackHome" xml:space="preserve">
+    <value>返回首页</value>
+  </data>
+  <data name="LoginAccounts" xml:space="preserve">
+    <value>登录账户</value>
+  </data>
+  <data name="RoleOccupied" xml:space="preserve">
+    <value>每种类型只能有一个独立账户。请在“登录凭据”中查看已有账户。</value>
+  </data>
+  <data name="RoleTaken" xml:space="preserve">
+    <value>已由「{0}」使用</value>
+  </data>
+  <data name="RoleFull" xml:space="preserve">
+    <value>管理员和标准账户各有一个</value>
+  </data>
+  <data name="LocalDomainNote" xml:space="preserve">
+    <value>本机账户 · {0}
+此账户由这台电脑管理，登录时使用电脑名作为域。</value>
   </data>
 </root>

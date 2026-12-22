@@ -103,14 +103,15 @@ internal sealed partial class ParchmentPreviewForm
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
         HandleSettingsKey(keyData) || base.ProcessCmdKey(ref msg, keyData);
 
-    /// <summary>内外两种布局共用同一套录入规则。没有录入时，Esc 只收起已展开的设置页。</summary>
+    /// <summary>内外两种布局共用同一套录入规则。未录入时，账户编辑与返回按钮一致，其余页面收起侧栏。</summary>
     private bool HandleSettingsKey(Keys keyData)
     {
         if (_recording is not { } item)
         {
             if (keyData != Keys.Escape || !_drawerOpen || _resolutionSelector?.DroppedDown == true ||
                 _scalingModeSelector?.DroppedDown == true) return false;
-            SetDrawerOpen(false);
+            if (_drawerChild is AccountEditor or InlineCredentialEditor) NavigateBack();
+            else SetDrawerOpen(false);
             return true;
         }
         if (keyData is Keys.Escape or Keys.Tab or (Keys.Shift | Keys.Tab))
