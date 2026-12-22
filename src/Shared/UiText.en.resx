@@ -261,6 +261,12 @@
   <data name="AwaitingSignIn" xml:space="preserve">
     <value>Session verified. Complete Windows sign-in in the preview.</value>
   </data>
+  <data name="BackCredentials" xml:space="preserve">
+    <value>Back to sign-in credentials</value>
+  </data>
+  <data name="SelectedAccount" xml:space="preserve">
+    <value>Selected account</value>
+  </data>
   <data name="BackAdvanced" xml:space="preserve">
     <value>Back to advanced settings</value>
   </data>

@@ -265,12 +265,10 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = Padding.Empty, BackColor = Color.Transparent,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 3, RowCount = checkCount + 7,
+            ColumnCount = 1, RowCount = 8,
         };
         // 先装好所有行再测量，避免每增加一个状态标签都让整表重新选取列宽。
         card.SuspendLayout();
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (int row = 0; row < card.RowCount; row++)
             card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -284,19 +282,33 @@ internal sealed partial class ParchmentPreviewForm : Form
             Anchor = AnchorStyles.None,
         };
         card.Controls.Add(title, 0, 0);
-        card.SetColumnSpan(title, 3);
+
+        // 一次切换整个检查区，避免折叠时逐个移动、隐藏或重新创建每个单元格。
+        _checkRows = new PaperSurface.CheckTable(container)
+        {
+            ColumnCount = 3, RowCount = checkCount, Margin = Padding.Empty,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top,
+        };
+        _checkRows.SuspendLayout();
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int row = 0; row < checkCount; row++) _checkRows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
         _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(card, 2, UiText.Os, statusIcon: _editionIndicator);
+        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator);
         _systemText.Text = UiText.Loading;
-        (_privilegeIcon, _privilegeText) = AddCheckRow(card, 3, UiText.AccessLevel);
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(card, 4, UiText.ChildSessions, _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(card, 5, UiText.RemoteDesktop);
-        (_checkParentIcon, _checkParentText) = AddCheckRow(card, 6, UiText.MainDesktop);
-        (_childSessionIcon, _childSessionText) = AddCheckRow(card, 7, UiText.CurrentChild);
-        (_connectionIcon, _connectionText) = AddCheckRow(card, 8, UiText.RdpConnection);
-        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(card, 9, UiText.Credentials, _configureCredentialsButton);
+        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 4, UiText.MainDesktop);
+        (_childSessionIcon, _childSessionText) = AddCheckRow(_checkRows, 5, UiText.CurrentChild);
+        (_connectionIcon, _connectionText) = AddCheckRow(_checkRows, 6, UiText.RdpConnection);
+        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
+
+        _checkRows.ResumeLayout(false);
+        card.Controls.Add(_checkRows, 0, 2);
 
         // 主连接按钮
         BuildAccountHome(card);
@@ -324,7 +336,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         advanced.Margin = Padding.Empty;
         commands.Controls.Add(advanced);
         card.Controls.Add(commands, 0, card.RowCount - 1);
-        card.SetColumnSpan(commands, 3);
         card.ResumeLayout(true);
         ConfigureHomeLayout(container, card, title, commands);
         return viewport;
@@ -339,6 +350,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         Label label = new() { AutoSize = true, Text = caption, Font = _sectionFont, ForeColor = TextMuted,
             Anchor = AnchorStyles.Left, TextAlign = ContentAlignment.MiddleLeft };
         Label value = new() { AccessibleName = caption + UiText.StatusSuffix, AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = _bodyFont, ForeColor = TextOnLight };
+        icon.BackColor = label.BackColor = value.BackColor = Color.Transparent;
         statusIcon?.BindHover(label);
         statusIcon?.BindHover(value);
         table.Controls.Add(icon, 0, row);
@@ -493,7 +505,11 @@ internal sealed partial class ParchmentPreviewForm : Form
             Circular = true, ForeColor = TextMuted, Anchor = AnchorStyles.Left,
             Margin = Padding.Empty, Visible = false,
         };
-        _drawerBack.Click += (_, _) => LeaveDrawerPage();
+        _drawerBack.Click += (_, _) =>
+        {
+            if (_drawerChild is AccountEditor && _drawerEntry == _credentialsRow) ManageCredentials(this, EventArgs.Empty);
+            else LeaveDrawerPage();
+        };
         _commandHints.SetToolTip(_drawerBack, UiText.BackAdvanced);
         heading.Controls.Add(_drawerBack, 0, 0);
         _drawerTitle = new Label { Text = UiText.Advanced, Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
@@ -703,7 +719,6 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         if (_settingsDrawer is null || _drawerPages is null) return;
         if (!_drawerOpen) SetDrawerOpen(true, animate: false);
-        LeaveDrawerPage();
         var target = _accounts.Selected;
         var original = _accounts.Existing;
         void VerifyOwner()
@@ -734,7 +749,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             {
                 VerifyOwner();
                 _accounts.Check(credentials);
-            });
+            }, _accounts.HasSession ? null : AccountOptions(), retained: _accounts.HasSession);
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
     }

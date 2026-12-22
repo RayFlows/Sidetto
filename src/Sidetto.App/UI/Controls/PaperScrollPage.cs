@@ -40,6 +40,22 @@ internal class PaperScrollPage : Panel
         ArrangeViewport();
     }
 
+    /// <summary>等原生编辑器和标签均创建完成再统一测量，避免每个句柄创建时重新排整页。</summary>
+    internal void MountEditor(Panel pages)
+    {
+        Size = pages.ClientSize;
+        var content = _scroll.Controls[0];
+        var groups = content.Controls.OfType<TableLayoutPanel>().ToArray();
+        content.SuspendLayout();
+        foreach (var group in groups) group.SuspendLayout();
+        try { pages.Controls.Add(this); }
+        finally
+        {
+            foreach (var group in groups) group.ResumeLayout(true);
+            content.ResumeLayout(true);
+        }
+    }
+
     /// <summary>在高度或 DPI 变化时让滚动区重新分配可见宽度。</summary>
     protected override void OnLayout(LayoutEventArgs e)
     {

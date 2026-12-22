@@ -63,10 +63,9 @@ internal sealed class AccountChoice : Button
     {
         bool hover = Enabled && (Focused && ShowFocusCues || ClientRectangle.Contains(PointToClient(MousePosition)));
         Color ink = !Enabled ? SystemColors.GrayText : _selected ? Color.FromArgb(25, 99, 86) : PaperFieldSurface.Ink;
-        Color fill = _selected ? Color.FromArgb(228, 236, 222) : hover ? PaperFieldSurface.Hover : PaperFieldSurface.Paper;
-        e.Graphics.Clear(fill);
-        using var border = new Pen(hover || _selected ? Color.FromArgb(103, 149, 132) : Color.FromArgb(218, 185, 136));
-        e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        Color fill = _selected ? hover ? Color.FromArgb(211, 229, 211) : Color.FromArgb(228, 236, 222)
+            : PaperFieldSurface.RowColor(this, hover, Capture && MouseButtons == MouseButtons.Left);
+        PaperFieldSurface.Paint(e.Graphics, this, fill);
         int l = LogicalToDeviceUnits(44), r = LogicalToDeviceUnits(32), top = LogicalToDeviceUnits(14);
         int width = Math.Max(1, Width - l - r);
         var center = Flags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine;

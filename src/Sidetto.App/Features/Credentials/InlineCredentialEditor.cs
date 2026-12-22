@@ -16,6 +16,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private readonly SettingsSwitch _advanced;
     private readonly CredentialSaveCheck _check;
     private readonly SettingsList _fields = new();
+    private readonly SettingsList? _accountOptions;
     private readonly SettingsActionRow _submit;
     private readonly SettingsCaption _hint;
     private readonly LinkLabel _help;
@@ -37,7 +38,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     internal InlineCredentialEditor(Font font, Font smallFont, bool hasSavedCredentials,
         CredentialSaveCheck check, Action<WindowsChildSessionCredentials> save, Action delete, LoginAccount? owner = null, bool separate = false,
         Action? keep = null, Action<WindowsChildSessionCredentials>? once = null,
-        Action<WindowsChildSessionCredentials>? validateOwner = null)
+        Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false)
     {
         Font = font;
         Dock = DockStyle.Fill;
@@ -56,9 +57,15 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             ColumnCount = 1 };
         DrawerMetrics.Bind(stack, () => stack.Padding = DrawerMetrics.Space(stack, 0, 0, 0, 4));
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        SetPageContent(stack);
+        stack.SuspendLayout();
+        _accountOptions = accountOptions;
+        if (accountOptions != null) stack.Controls.Add(accountOptions);
+        if (retained) stack.Controls.Add(SettingsCaption.Footnote(UiText.SessionRetained, smallFont));
         stack.Controls.Add(_fields);
-        _fields.AddRow(InputRow(UiText.AccountName, _account, UiText.WindowsUser));
+        // 选择行已经显示账户名，提交仍绑定打开本页时核实过的只读身份。
+        var accountRow = InputRow(UiText.AccountName, _account, UiText.WindowsUser);
+        accountRow.Visible = accountOptions == null;
+        _fields.AddRow(accountRow);
         _fields.AddRow(InputRow(UiText.AccountPassword, _password, hasSavedCredentials ? UiText.SameSecret : UiText.WindowsPassword, _eye));
         _advanced = new SettingsSwitch(UiText.DomainOptions, font);
         _advanced.Visible = !separate;
@@ -105,6 +112,8 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _confirm.Controls.Add(ConfirmationButton(UiText.ConfirmRemove, DeleteSaved));
         stack.Controls.Add(_confirm);
         stack.Controls.Add(SettingsCaption.Footnote(UiText.SaveCredentialsPrivacy, smallFont));
+        stack.ResumeLayout(false);
+        SetPageContent(stack);
         _password.KeyDown += (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -135,6 +144,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     /// <summary>切换侧栏内的删除确认，默认焦点落在取消上。</summary>
     private void SetConfirmation(bool show)
     {
+        if (_accountOptions != null) _accountOptions.Enabled = !show;
         _confirm.Visible = show;
         _feedback.Text = show ? UiText.DeleteCredentialsPrompt : string.Empty;
         if (show) _confirm.Controls[0].Focus();
@@ -153,6 +163,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _password.Clear();
             _advanced.Checked = false;
             _remove.Visible = _confirm.Visible = false;
+            if (_accountOptions != null) _accountOptions.Enabled = true;
             _hasSaved = false;
             _password.PlaceholderText = UiText.WindowsPassword;
             UpdateAction();
@@ -197,6 +208,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private void SetChecking(bool checking)
     {
         _submit.Text = checking ? UiText.Verifying : UiText.SaveCredentials;
+        if (_accountOptions != null) _accountOptions.Enabled = !checking;
         _fields.Enabled = _submit.Enabled = _remove.Enabled = _help.Enabled = !checking;
         if (!checking) UpdateAction();
     }

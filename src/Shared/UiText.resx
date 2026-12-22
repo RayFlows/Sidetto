@@ -261,6 +261,12 @@
   <data name="AwaitingSignIn" xml:space="preserve">
     <value>已确认子会话编号，等待 Windows 登录。登录提示可在预览内操作。</value>
   </data>
+  <data name="BackCredentials" xml:space="preserve">
+    <value>返回登录凭据</value>
+  </data>
+  <data name="SelectedAccount" xml:space="preserve">
+    <value>当前使用的账户</value>
+  </data>
   <data name="BackAdvanced" xml:space="preserve">
     <value>返回高级设置</value>
   </data>

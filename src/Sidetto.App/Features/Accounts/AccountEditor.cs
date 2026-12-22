@@ -8,6 +8,7 @@ internal sealed class AccountEditor : PaperScrollPage
     private readonly TextBox _name = new() { BorderStyle = BorderStyle.None };
     private readonly TextBox _password = new() { BorderStyle = BorderStyle.None, PlaceholderText = UiText.NewSecret };
     private readonly PasswordVisibilityButton _eye;
+    private readonly SettingsInputRow _nameRow;
     private readonly PaperCommandButton _reset;
     private readonly SettingsSwitch _remember;
     private readonly AccountChoice _admin, _standard;
@@ -30,6 +31,7 @@ internal sealed class AccountEditor : PaperScrollPage
         _confirm = confirm;
         _apply = apply;
         var stack = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = Padding.Empty };
+        stack.SuspendLayout();
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var fields = new SettingsList();
         _reset = new PaperCommandButton { Font = symbols, Text = "\uE72C", AccessibleName = UiText.LocalNameReset };
@@ -37,7 +39,8 @@ internal sealed class AccountEditor : PaperScrollPage
         _name.ReadOnly = !Creating;
         _name.Text = existing ?? "Sidetto";
         _eye = new PasswordVisibilityButton(_password);
-        fields.AddRow(new SettingsInputRow(UiText.LocalAccountName, _name, font, _reset, stacked: true));
+        _nameRow = new SettingsInputRow(UiText.LocalAccountName, _name, font, _reset, stacked: true);
+        fields.AddRow(_nameRow);
         fields.AddRow(new SettingsInputRow(UiText.AccountPassword, _password, font, _eye, stacked: true) { Visible = Creating });
         stack.Controls.Add(fields);
         _error = SettingsCaption.Footnote("", small);
@@ -62,9 +65,10 @@ internal sealed class AccountEditor : PaperScrollPage
         DrawerMetrics.Margin(_submit, 0, 12, 0, 10);
         _submit.Click += Submit;
         stack.Controls.Add(_submit);
+        stack.ResumeLayout(false);
         SetPageContent(stack);
-        _name.TextChanged += (_, _) => { if (!_suggesting) _custom = true; ValidateDraft(); };
-        _password.TextChanged += (_, _) => ValidateDraft();
+        _name.TextChanged += (_, _) => { if (!_suggesting) { _custom = true; ValidateDraft(); } };
+        _password.TextChanged += (_, _) => UpdateSubmit();
         Choose(original);
     }
 
@@ -94,7 +98,15 @@ internal sealed class AccountEditor : PaperScrollPage
         _reset.Visible = _custom;
         try { _error.Text = Creating ? _validate(_name.Text) ?? "" : ""; }
         catch (SystemException error) { _error.Text = error.Message; }
+        _nameRow.SetInvalid(_error.Text.Length > 0);
         _error.Visible = _error.Text.Length > 0;
+        UpdateSubmit();
+    }
+
+    /// <summary>输入密码只更新提交状态，避免每敲一个字符都同步查询 Windows 账户。</summary>
+    private void UpdateSubmit()
+    {
+        if (Disposing || IsDisposed) return;
         _submit.Enabled = _role.HasValue && _role != _original && _error.Text.Length == 0 && (!Creating || _password.TextLength > 0);
     }
 

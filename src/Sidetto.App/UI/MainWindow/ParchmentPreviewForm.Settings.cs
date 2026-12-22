@@ -125,14 +125,27 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>先记下总览的可见区域，再切换页面。列表页在填入全部行后恢复自己的位置。</summary>
     private void ShowDrawerPage(Button entry, PaperScrollPage page, Action? populate = null)
     {
-        _overviewPosition = _overview!.CapturePosition();
-        _entryWasVisible = _overview.IsRowVisible(entry);
+        if (_drawerChild == null)
+        {
+            _overviewPosition = _overview!.CapturePosition();
+            _entryWasVisible = _overview.IsRowVisible(entry);
+        }
+        else
+        {
+            // 直接换页，避免短暂显示总览。旧编辑器随即清除密码及撤销缓冲。
+            _accountHelp!.Visible = false;
+            _drawerChild.Dispose();
+        }
         _drawerEntry = entry;
         _drawerChild = page;
-        _overview.Visible = false;
-        _drawerPages!.Controls.Add(page);
+        _overview!.Visible = false;
+        if (page is InlineCredentialEditor or AccountEditor) page.MountEditor(_drawerPages!);
+        else _drawerPages!.Controls.Add(page);
         _drawerTitle!.Text = entry.Text;
-        _drawerBack!.Visible = true;
+        string back = page is AccountEditor && entry == _credentialsRow ? UiText.BackCredentials : UiText.BackAdvanced;
+        _drawerBack!.AccessibleName = back;
+        _commandHints.SetToolTip(_drawerBack, back);
+        _drawerBack.Visible = true;
         _drawerBack.Focus();
         populate?.Invoke();
         if (_pagePositions.TryGetValue(entry, out var saved)) page.RestorePosition(saved);

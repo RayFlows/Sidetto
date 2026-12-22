@@ -11,9 +11,9 @@ internal sealed partial class ParchmentPreviewForm
     private SettingsActionRow _accountsRow = null!, _loginRow = null!;
     private SettingsCaption _accountNotice = null!;
     private PaperInfoButton? _accountHelp;
-    private Button _checkSummary = null!;
-    private Control[] _checkRows = [];
-    private bool _checksExpanded, _checksFailed;
+    private PaperCommandButton _checkSummary = null!;
+    private TableLayoutPanel _checkRows = null!;
+    private bool _checksExpanded, _checksFailed, _updatingChecks;
     private Action? _arrangeLogin;
     private LoginAccount? _connectingAccount;
     private SessionId? _expectedSession;
@@ -32,11 +32,17 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>保留原检查结果和修复按钮，正常时只展示摘要。</summary>
     private void BuildAccountHome(TableLayoutPanel card)
     {
-        _checkRows = card.Controls.Cast<Control>().Where(x => card.GetRow(x) is >= 2 and <= 9).ToArray();
-        _checkSummary = MakePaperCommand(UiText.ChecksReview, (_, _) => ShowChecks(!_checksExpanded));
-        _checkSummary.AutoSize = true;
-        _checkSummary.Anchor = AnchorStyles.None;
-        _checkSummary.ForeColor = PaperFieldSurface.EditableInk;
+        _checkSummary = new PaperCommandButton
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.None,
+            Font = _bodyFont, ForeColor = PaperFieldSurface.EditableInk
+        };
+        _checkSummary.Click += (_, _) => ShowChecks(!_checksExpanded);
+        DrawerMetrics.Bind(_checkSummary, () =>
+        {
+            _checkSummary.MinimumSize = new Size(0, DrawerMetrics.RowHeight(_checkSummary, 36));
+            _checkSummary.Padding = DrawerMetrics.Space(_checkSummary, 10, 0, 30, 0);
+        });
         DrawerMetrics.Margin(_checkSummary, 0, 0, 0, 12);
         _mainChoice = new(_sectionFont, _labelFont, _drawerArrowFont, "\uE7F4", (_, _) =>
         {
@@ -52,27 +58,33 @@ internal sealed partial class ParchmentPreviewForm
             { Anchor = AnchorStyles.Left | AnchorStyles.Right };
         DrawerMetrics.Margin(_loginRow, 0, 12, 0, 0);
         _accountNotice = SettingsCaption.Footnote("", _labelFont);
-        Add(_checkSummary, 1);
-        Add(_mainChoice, 10);
-        Add(_ownChoice, 11);
-        Add(_loginRow, 12);
-        Add(_accountNotice, 13);
+        card.Controls.Add(_checkSummary, 0, 1);
+        card.Controls.Add(_mainChoice, 0, 3);
+        card.Controls.Add(_ownChoice, 0, 4);
+        card.Controls.Add(_loginRow, 0, 5);
+        card.Controls.Add(_accountNotice, 0, 6);
         ShowChecks(false);
-
-        void Add(Control control, int row)
-        {
-            card.Controls.Add(control, 0, row);
-            card.SetColumnSpan(control, 3);
-        }
     }
 
     /// <summary>隐藏整行，包括包含修复按钮的单元格，保留按钮自身的可见状态。</summary>
     private void ShowChecks(bool expanded)
     {
-        _checksExpanded = expanded;
-        foreach (var control in _checkRows) control.Visible = expanded;
-        _checkSummary.Text = (_checksFailed ? UiText.ChecksReview : "✓  " + UiText.ChecksPassed) + (expanded ? "  ⌃" : "  ⌄");
-        _arrangeLogin?.Invoke();
+        var card = _checkSummary.Parent!;
+        _updatingChecks = true;
+        card.SuspendLayout();
+        try
+        {
+            _checksExpanded = expanded;
+            _checkRows.Visible = expanded;
+            _checkSummary.Text = _checksFailed ? UiText.ChecksReview : "✓  " + UiText.ChecksPassed;
+            _checkSummary.SetExpanded(expanded);
+            _arrangeLogin?.Invoke();
+        }
+        finally
+        {
+            _updatingChecks = false;
+            card.ResumeLayout(true);
+        }
     }
 
     /// <summary>新问题出现时自动展开，轮询不会反复覆盖手动折叠。</summary>
@@ -88,33 +100,46 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>绑定首页、侧栏和当前凭据；身份变化时不保留上一个账户的输入。</summary>
-    private void PresentAccount()
+    private void PresentAccount(bool reopenCredentials = false)
     {
         bool existing = _accounts.HasSession;
         bool blocked = _accounts.Problem != null;
         bool changed = _displayAccount != _accounts.Selected || _displayOwn != _accounts.Own ||
             _displaySession != _accounts.Existing || _displayAdmin != _accounts.Administrator || _displayProblem != _accounts.Problem;
-        if (changed || existing && _drawerChild is AccountEditor)
+        if (!changed && !(existing && _drawerChild is AccountEditor)) return;
+        if (reopenCredentials && !blocked && !existing && _drawerChild is InlineCredentialEditor)
         {
-            if (_drawerChild is InlineCredentialEditor or AccountEditor || _drawerEntry == _accountsRow || _drawerEntry == _startupInventoryRow) LeaveDrawerPage();
-            _displayAccount = _accounts.Selected;
-            _displayOwn = _accounts.Own;
-            _displayAdmin = _accounts.Administrator;
-            _displayProblem = _accounts.Problem;
-            _displaySession = _accounts.Existing;
-            if (_restricted != _accounts.UnsafeTarget) ApplyAccountBoundary(_accounts.UnsafeTarget);
-            RefreshCredentialCheck();
+            // 只在用户主动选择后直接替换凭据页；外部身份变化一律退出编辑。
+            try { OpenCredentialPage(SelectedStore.HasSavedCredentials()); }
+            catch { LeaveDrawerPage(); throw; }
         }
-        _mainChoice.Present(existing ? blocked ? UiText.CannotConfirm : SelectedCaption : UiText.DesktopAccount + " · " + _accounts.Desktop.Name,
-            existing ? blocked ? UiText.OwnerMismatch : UiText.ExistingChildData : UiText.DesktopData, existing || !_accounts.Separate);
-        _ownChoice.Visible = !existing;
-        _ownChoice.Present(_accounts.Own == null ? UiText.CreateOwn : UiText.OwnAccount + " · " + _accounts.Own.Name,
-            _accounts.Own == null ? UiText.SeparateData : _accounts.Administrator == null ? UiText.LocalChanged : RoleLabel + " · " + UiText.SeparateData,
-            _accounts.Separate, _accounts.Own == null);
-        _ownChoice.Enabled = !blocked && (_accounts.Own == null || _accounts.Administrator.HasValue);
-        _loginRow.Enabled = _credentialsRow!.Enabled = !blocked;
-        _accountNotice.Text = _accounts.Problem ?? (_restricted ? UiText.CrossUnavailable : "");
-        _accountNotice.Visible = _accountNotice.Text.Length != 0;
+        else if (_drawerChild is InlineCredentialEditor or AccountEditor || _drawerEntry == _accountsRow || _drawerEntry == _startupInventoryRow)
+            LeaveDrawerPage();
+        _displayAccount = _accounts.Selected;
+        _displayOwn = _accounts.Own;
+        _displayAdmin = _accounts.Administrator;
+        _displayProblem = _accounts.Problem;
+        _displaySession = _accounts.Existing;
+        if (_restricted != _accounts.UnsafeTarget) ApplyAccountBoundary(_accounts.UnsafeTarget);
+
+        // 切换账户时状态图标、凭据操作和提示文字一起变化，只对最终状态重排一次。
+        var card = _checkRows.Parent!;
+        card.SuspendLayout();
+        try
+        {
+            RefreshCredentialCheck();
+            _mainChoice.Present(existing ? blocked ? UiText.CannotConfirm : SelectedCaption : UiText.DesktopAccount + " · " + _accounts.Desktop.Name,
+                existing ? blocked ? UiText.OwnerMismatch : UiText.ExistingChildData : UiText.DesktopData, existing || !_accounts.Separate);
+            _ownChoice.Visible = !existing;
+            _ownChoice.Present(_accounts.Own == null ? UiText.CreateOwn : UiText.OwnAccount + " · " + _accounts.Own.Name,
+                _accounts.Own == null ? UiText.SeparateData : _accounts.Administrator == null ? UiText.LocalChanged : RoleLabel + " · " + UiText.SeparateData,
+                _accounts.Separate, _accounts.Own == null);
+            _ownChoice.Enabled = !blocked && (_accounts.Own == null || _accounts.Administrator.HasValue);
+            _loginRow.Enabled = _credentialsRow!.Enabled = !blocked;
+            _accountNotice.Text = _accounts.Problem ?? (_restricted ? UiText.CrossUnavailable : "");
+            _accountNotice.Visible = _accountNotice.Text.Length != 0;
+        }
+        finally { card.ResumeLayout(true); }
     }
 
     private string RoleLabel => _accounts.Administrator == true ? UiText.Administrator : UiText.StandardRole;
@@ -144,15 +169,42 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>选择已登记的账户；绝不自动注销现有子会话。</summary>
     private void SelectAccount(LoginAccount account)
     {
+        bool fromCredentials = _drawerChild is InlineCredentialEditor;
         try
         {
             RequireIdle();
-            LeaveDrawerPage();
+            if (fromCredentials && account == _displayAccount && _accounts.Selected == account && _accounts.Problem == null) return;
             _accounts.Select(account);
-            PresentAccount();
+            if (fromCredentials)
+            {
+                ReadAccounts();
+                _accounts.Require(account, null);
+            }
+            PresentAccount(reopenCredentials: fromCredentials);
+            if (!fromCredentials) LeaveDrawerPage();
         }
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.ChildAccounts, ex); }
         RefreshSessionStatus();
+    }
+
+    /// <summary>凭据和账户管理使用同一组可选身份。仅在没有子会话时允许创建或切换。</summary>
+    private SettingsList AccountOptions()
+    {
+        var list = new SettingsList();
+        Add(_accounts.Desktop, UiText.DesktopAccount, true);
+        if (_accounts.Own is { } own) Add(own, UiText.OwnAccount, _accounts.Administrator.HasValue);
+        else list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true), true)
+            { ForeColor = PaperFieldSurface.EditableInk, Enabled = _accounts.Problem == null });
+        return list;
+
+        void Add(LoginAccount account, string label, bool available)
+        {
+            bool selected = account == _accounts.Selected && _accounts.Problem == null;
+            var row = new SettingsActionRow(label + " · " + account.Name, _bodyFont, (_, _) => SelectAccount(account), selected: selected)
+                { Enabled = available };
+            if (selected) row.ForeColor = PaperFieldSurface.EditableInk;
+            list.AddRow(row);
+        }
     }
 
     /// <summary>已有会话只显示所属身份、凭据和显式注销入口。</summary>
@@ -161,7 +213,7 @@ internal sealed partial class ParchmentPreviewForm
         if (!_drawerOpen) SetDrawerOpen(true, animate: false);
         OpenPreferencePage(_accountsRow, stack =>
         {
-            var list = new SettingsList();
+            var list = _accounts.HasSession ? new SettingsList() : AccountOptions();
             stack.Controls.Add(SectionHeading(_accounts.Problem == null ? SelectedCaption : UiText.ChildAccounts, true));
             if (_accounts.HasSession)
             {
@@ -170,19 +222,8 @@ internal sealed partial class ParchmentPreviewForm
                     list.AddRow(new SettingsActionRow(UiText.SignOutAction, _bodyFont, LogoffChildSession)
                         { ForeColor = StatusErr, Enabled = _canLogoff });
             }
-            else
-            {
-                list.AddRow(new SettingsActionRow(UiText.DesktopAccount + " · " + _accounts.Desktop.Name, _bodyFont,
-                    (_, _) => SelectAccount(_accounts.Desktop)));
-                if (_accounts.Own is { } own)
-                {
-                    list.AddRow(new SettingsActionRow(UiText.OwnAccount + " · " + own.Name, _bodyFont,
-                        (_, _) => SelectAccount(own)) { Enabled = _accounts.Administrator.HasValue });
-                    if (_accounts.Separate && _accounts.Problem == null)
-                        list.AddRow(new SettingsActionRow(UiText.ChooseRole + " · " + RoleLabel, _bodyFont, (_, _) => EditAccount(false), true));
-                }
-                else list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true), true));
-            }
+            else if (_accounts.Separate && _accounts.Problem == null)
+                list.AddRow(new SettingsActionRow(UiText.ChooseRole + " · " + RoleLabel, _bodyFont, (_, _) => EditAccount(false), true));
             if (_accounts.Problem == null) list.AddRow(new SettingsActionRow(UiText.Credentials, _bodyFont, ManageCredentials, true));
             stack.Controls.Add(list);
             if (_restricted) stack.Controls.Add(SettingsCaption.Footnote(_accounts.Problem ?? UiText.CrossUnavailable, _labelFont));
@@ -200,13 +241,13 @@ internal sealed partial class ParchmentPreviewForm
             if (creating != (_accounts.Own == null) || !creating && !_accounts.Separate)
                 throw new InvalidOperationException(UiText.LocalChanged);
             if (!_drawerOpen) SetDrawerOpen(true, animate: false);
-            LeaveDrawerPage();
+            bool fromCredentials = _drawerChild is InlineCredentialEditor;
             string title = creating ? UiText.CreateOwn : UiText.ChangeRole;
             var editor = new AccountEditor(_bodyFont, _labelFont, _sectionFont, _drawerArrowFont,
                 creating ? null : target.Name, creating ? null : _accounts.Administrator, _accounts.NameError,
                 (body, action) => PaperDialog.Confirm(this, title, body, action),
                 (admin, credentials, save) => ApplyAccount(target, admin, credentials, save));
-            ShowDrawerPage(_accountsRow, editor);
+            ShowDrawerPage(fromCredentials ? _credentialsRow! : _accountsRow, editor);
             _drawerTitle!.Text = title;
             _accountHelp!.Visible = creating;
             BindBackgroundClicks(editor);
@@ -237,9 +278,11 @@ internal sealed partial class ParchmentPreviewForm
                     catch (Exception ex) when (IsDisplayable(ex)) { throw new InvalidOperationException(UiText.LocalSaveFailed); }
                 }
             }
+            bool fromCredentials = _drawerEntry == _credentialsRow;
             LeaveDrawerPage();
             RefreshSessionStatus();
-            ShowAccounts();
+            if (fromCredentials) ManageCredentials(this, EventArgs.Empty);
+            else ShowAccounts();
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {

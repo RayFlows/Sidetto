@@ -37,11 +37,12 @@ public sealed class AccountLayoutTests
         using var small = TheatreTypography.Create(9f * scale / 100);
         using var title = TheatreTypography.Create(11f * scale / 100, FontStyle.Bold);
         using var symbols = new Font("Segoe MDL2 Assets", 12f * scale / 100);
+        int queries = 0;
         var state = new SessionAccounts(new FakeAccounts());
         using var panel = new Panel { Size = new(320 * scale / 100, 660 * scale / 100), BackColor = SettingsPlacement.WingPaper };
         TextBox? password = null;
         bool confirmed = false;
-        using var editor = new AccountEditor(font, small, title, symbols, null, null, state.NameError,
+        using var editor = new AccountEditor(font, small, title, symbols, null, null, value => { queries++; return state.NameError(value); },
             (summary, action) =>
             {
                 Assert.AreNotEqual('\0', password!.PasswordChar);
@@ -67,10 +68,16 @@ public sealed class AccountLayoutTests
         roles[0].PerformClick();
         Assert.AreEqual("Sidetto-Admin", name.Text);
         Assert.IsTrue(password.Width > 160);
+        Assert.IsTrue(name.Visible && password.Visible && name.Height > 0 && password.Height > 0);
+        var eye = items.OfType<PasswordVisibilityButton>().Single();
+        Assert.IsTrue(password.Right <= eye.Left && eye.Right < password.Parent!.Width);
+        Assert.IsTrue(name.Left > 14 && name.Top > name.Font.Height);
         Assert.IsTrue(roles[0].Bottom <= roles[1].Top && roles[1].Bottom <= submit.Top);
         Render(panel, $"create-{language}-{scale}");
         name.Text = "Custom";
+        int before = queries;
         password.Text = Guid.NewGuid().ToString("N");
+        Assert.AreEqual(before, queries, "Password edits must not check Windows account names");
         roles[1].PerformClick();
         save.Checked = false;
         Assert.AreEqual("Custom", name.Text);
@@ -79,7 +86,7 @@ public sealed class AccountLayoutTests
         Assert.IsFalse(submit.Enabled);
         items.OfType<Button>().Single(x => x.AccessibleName == UiText.LocalNameReset).PerformClick();
         Assert.AreEqual("Sidetto-Standard", name.Text);
-        items.OfType<PasswordVisibilityButton>().Single().PerformClick();
+        eye.PerformClick();
         Assert.AreEqual('\0', password.PasswordChar);
         submit.PerformClick();
         Assert.IsTrue(confirmed);
@@ -102,12 +109,7 @@ public sealed class AccountLayoutTests
             local.Registered = new("Sidetto-Standard", "other", "test");
             local.ChildSid = "other";
         }
-        var vault = new AccountVault(sid => new(() => sid == null, () => throw new AssertFailedException(),
-            _ => Assert.Fail(), () => Assert.Fail()));
-        using var form = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
-            Path.Combine(AppContext.BaseDirectory, "account-check"), pollSessions: false, sessionInspector: local,
-            settingsKey: @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N"), requestPreviewConnection: _ => Assert.Fail(),
-            readRemoteApps: () => default, localAccounts: local, vault: vault, registerDesktopKeys: false);
+        using var form = OfflineForm(local);
         Assert.IsFalse(form.IsHandleCreated);
         if (disconnected)
         {
@@ -125,7 +127,7 @@ public sealed class AccountLayoutTests
         panel.CreateControl();
         var controls = All(home).ToArray();
         var summary = controls.OfType<Button>().Single(x => x.Text.Contains(UiText.ChecksPassed) || x.Text.Contains(UiText.ChecksReview));
-        if (summary.Text.EndsWith('⌃')) summary.PerformClick();
+        if (controls.OfType<Label>().Any(x => x.Text == UiText.MainDesktop && x.Visible)) summary.PerformClick();
         panel.PerformLayout();
         var cards = controls.OfType<AccountChoice>().Where(x => x.Visible).OrderBy(x => x.Top).ToArray();
         var connect = controls.OfType<Button>().Single(x => x.Text == (disconnected ? UiText.Reconnect : UiText.Connect));
@@ -134,6 +136,16 @@ public sealed class AccountLayoutTests
         Assert.IsTrue(cards[0].Width > 250, cards[0].Bounds.ToString());
         StringAssert.Contains(cards[0].Text, disconnected ? "Sidetto-Standard" : "Lin");
         Assert.IsTrue(cards[^1].Bottom <= connect.Parent!.Top);
+        int reflows = 0;
+        summary.Parent!.Layout += (_, _) => reflows++;
+        var mainStatus = controls.OfType<Label>().Single(x => x.Text == UiText.MainDesktop);
+        Assert.IsFalse(mainStatus.Visible);
+        summary.PerformClick();
+        Assert.IsTrue(mainStatus.Visible);
+        Assert.IsTrue(reflows < 8, $"One expansion caused {reflows} table layouts");
+        Render(panel, $"expanded-{language}-{disconnected}");
+        summary.PerformClick();
+        Assert.IsFalse(mainStatus.Visible);
         Assert.IsFalse(form.IsHandleCreated);
     }
 
@@ -182,6 +194,91 @@ public sealed class AccountLayoutTests
         items.OfType<Button>().Single(x => x.Text == UiText.ConfirmRemove).PerformClick();
         Assert.AreEqual(1, deleted);
         Assert.IsTrue(items.OfType<TextBox>().Any(x => x.Text == account.Name && x.ReadOnly));
+    }
+
+    /// <summary>将首页与设置侧栏接到离屏面板；不显示主窗，不激活真实桌面，也不调用 Windows 凭据管理器。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN", false, false)]
+    [DataRow("en-US", false, false)]
+    [DataRow("zh-CN", true, false)]
+    [DataRow("en-US", true, false)]
+    [DataRow("zh-CN", true, true)]
+    [DataRow("en-US", true, true)]
+    public void CredentialsChooseCreateOrRetainOwner(string language, bool registered, bool retained)
+    {
+        using var culture = new Language(language);
+        var local = new FakeAccounts();
+        if (registered) local.Registered = new("Sidetto-Standard", "other", "test");
+        if (retained) local.ChildSid = "other";
+        using var form = OfflineForm(local);
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        // 轮询应看到仍可见的首页，否则会走从预览退回首页、自动收起侧栏的分支。
+        using var homeHost = new Panel { Size = new(776, 545) };
+        var paper = All(form).OfType<PaperSurface>().Single();
+        homeHost.Controls.Add(paper.Parent!.Parent!);
+        homeHost.CreateControl();
+        typeof(ParchmentPreviewForm).GetField("_nextRdpCheck", fields)!.SetValue(form, long.MaxValue);
+        var drawer = (Panel)typeof(ParchmentPreviewForm).GetField("_settingsDrawer", fields)!.GetValue(form)!;
+        using var host = new Panel { Size = new(348, 790) };
+        host.Controls.Add(drawer);
+        drawer.Dock = DockStyle.Fill;
+        drawer.Visible = true;
+        typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
+        host.CreateControl();
+        IEnumerable<Button> Buttons() => All(host).OfType<Button>().Where(b => b.Visible);
+        TextBox Password() => All(host).OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
+        var overview = All(host).OfType<PaperScrollPage>().Single();
+        int flashes = 0;
+        overview.VisibleChanged += (_, _) => { if (overview.Visible) flashes++; };
+        Buttons().Single(b => b.Text == UiText.Credentials).PerformClick();
+        var first = All(host).OfType<InlineCredentialEditor>().Single();
+        Render(first, $"credentials-{language}-{registered}-{retained}");
+        if (retained)
+        {
+            Assert.IsTrue(All(first).Any(x => x.Visible && x.Text == UiText.SessionRetained));
+            Assert.IsFalse(Buttons().Any(b => b.Text == UiText.CreateOwn || b.Text.Contains(UiText.DesktopAccount)));
+            Assert.IsTrue(All(first).OfType<TextBox>().Any(x => x.Visible && x.ReadOnly && x.Text == local.Registered!.Name));
+        }
+        else
+        {
+            var original = Password();
+            original.Text = Guid.NewGuid().ToString("N");
+            if (registered)
+            {
+                Buttons().Single(b => b.Text.Contains("Sidetto-Standard")).PerformClick();
+                Assert.AreEqual("other", local.SelectedSid);
+                Assert.AreEqual(0, Password().TextLength);
+                Assert.AreEqual(UiText.WindowsPassword, Password().PlaceholderText);
+                Assert.IsFalse(Buttons().Any(b => b.Text == UiText.DeleteSavedCredentials));
+                Buttons().Single(b => b.Text.Contains(UiText.DesktopAccount)).PerformClick();
+                Assert.AreEqual(local.Desktop.Sid, local.SelectedSid);
+            }
+            else
+            {
+                Buttons().Single(b => b.Text == UiText.CreateOwn).PerformClick();
+                Assert.IsTrue(All(host).OfType<AccountEditor>().Any());
+                Assert.AreEqual(0, Password().TextLength);
+                Buttons().Single(b => b.AccessibleName == UiText.BackCredentials).PerformClick();
+            }
+            Assert.AreEqual(0, flashes, "The overview must not appear between editors");
+            Assert.IsTrue(first.IsDisposed);
+            Assert.AreEqual(0, original.TextLength);
+            Assert.AreEqual(0, Password().TextLength);
+            Assert.AreEqual(UiText.SameSecret, Password().PlaceholderText);
+        }
+        Assert.AreEqual(0, local.Created + local.Changes);
+        Assert.IsFalse(form.IsHandleCreated);
+    }
+
+    /// <summary>隔离会话、账户、存储、桌面按键、远控和连接。</summary>
+    private static ParchmentPreviewForm OfflineForm(FakeAccounts local)
+    {
+        var vault = new AccountVault(sid => new(() => sid == null, () => throw new AssertFailedException(),
+            _ => Assert.Fail(), () => Assert.Fail()));
+        return new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
+            Path.Combine(AppContext.BaseDirectory, "account-check"), pollSessions: false, sessionInspector: local,
+            settingsKey: @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N"), requestPreviewConnection: _ => Assert.Fail(),
+            readRemoteApps: () => default, localAccounts: local, vault: vault, registerDesktopKeys: false);
     }
 
     private sealed class Language : IDisposable

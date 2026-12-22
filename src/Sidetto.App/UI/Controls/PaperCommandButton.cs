@@ -15,6 +15,16 @@ internal class PaperCommandButton : Button
     /// <summary>圆形导航键使用短边作为直径，交互反馈始终填充同一圆面。</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool Circular { get; init; }
+    private bool? _expanded;
+
+    /// <summary>在右侧留出展开指示器的位置。普通命令按钮不绘制指示器。</summary>
+    internal void SetExpanded(bool expanded)
+    {
+        if (_expanded == expanded) return;
+        _expanded = expanded;
+        Invalidate();
+    }
+
     private bool _hovered;
     private bool _spaceDown;
     private bool _default;
@@ -98,14 +108,27 @@ internal class PaperCommandButton : Button
         flags |= TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
         if (!UseMnemonic) flags |= TextFormatFlags.NoPrefix;
         else if (!ShowKeyboardCues) flags |= TextFormatFlags.HidePrefix;
+        if (_expanded is bool open)
+            PaintChevron(e.Graphics, this, Width - LogicalToDeviceUnits(18), open, text);
         TextRenderer.DrawText(e.Graphics, Text, Font, content, text, flags);
     }
 
     /// <summary>按按钮明度选择交互色，深色主命令和浅色导航都能清晰地显示整面反馈。</summary>
     private Color ContrastingTint() => FaceColor.GetBrightness() < .5f ? Color.White : PaperFieldSurface.Brass;
 
+    /// <summary>用相同的圆头折线提示展开方向，避免不同字体的箭头字形偏小或偏离基线。</summary>
+    internal static void PaintChevron(Graphics graphics, Control owner, float x, bool open, Color ink)
+    {
+        float unit = owner.DeviceDpi / 96f;
+        float y = owner.Height / 2f;
+        float dy = (open ? -2.5f : 2.5f) * unit;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using Pen pen = new(ink, 1.8f * unit) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        graphics.DrawLines(pen, new PointF[] { new(x - 5 * unit, y - dy), new(x, y + dy), new(x + 5 * unit, y - dy) });
+    }
+
     /// <summary>用四段四分之一圆确定实际圆角半径，窄按钮的半径限制为短边的一半。</summary>
-    private static GraphicsPath RoundedOutline(RectangleF bounds, float radius)
+    internal static GraphicsPath RoundedOutline(RectangleF bounds, float radius)
     {
         float diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
         GraphicsPath path = new();

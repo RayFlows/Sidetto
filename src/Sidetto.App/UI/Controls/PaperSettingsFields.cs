@@ -34,12 +34,12 @@ internal static partial class PaperFieldSurface
         Control group = field.Parent is SettingsList list ? list : field;
         Rectangle bounds = group.ClientRectangle;
         if (group != field) bounds.Offset(-field.Left, -field.Top);
-        Color canvas = group.Parent?.BackColor ?? field.BackColor;
-        graphics.Clear(canvas.A == 0 ? field.BackColor : canvas);
+        Control? canvas = group.Parent;
+        while (canvas?.BackColor.A == 0) canvas = canvas.Parent;
+        graphics.Clear(canvas?.BackColor ?? field.BackColor);
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         float radius = Math.Min(8 * field.DeviceDpi / 96f, Math.Min(bounds.Width, bounds.Height) / 2f);
-        using GraphicsPath outline = new();
-        outline.AddRoundedRectangle(bounds, new SizeF(radius, radius));
+        using GraphicsPath outline = PaperCommandButton.RoundedOutline(bounds, radius);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using SolidBrush background = new(fill);
         graphics.FillPath(background, outline);
@@ -109,11 +109,8 @@ internal sealed class PaperComboBox : SettingsComboBox
         TextRenderer.DrawText(e.Graphics, GetItemText(ConfirmedItem), Font, value, Enabled ? PaperFieldSurface.EditableInk : ink,
             PaperFieldSurface.RowText | TextFormatFlags.Right);
 
-        float unit = DeviceDpi / 96f;
-        float x = content.Right - 4 * unit, y = Height / 2f;
-        float dy = open ? -2 * unit : 2 * unit;
-        using Pen pen = new(Enabled ? PaperFieldSurface.EditableInk : ink, 1.5f * unit) { LineJoin = LineJoin.Round };
-        e.Graphics.DrawLines(pen, new PointF[] { new(x - 4 * unit, y - dy), new(x, y + dy), new(x + 4 * unit, y - dy) });
+        PaperCommandButton.PaintChevron(e.Graphics, this, content.Right - LogicalToDeviceUnits(5), open,
+            Enabled ? PaperFieldSurface.EditableInk : ink);
     }
 
     /// <summary>为系统弹出的列表项加上暖金选中底色，使用与关闭状态一致的字距和文字起点。</summary>

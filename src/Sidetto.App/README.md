@@ -6,7 +6,7 @@
 
 1. [Program.cs](./Program.cs) 先读一下您有没有开「启动时请求管理员权限」，再打开主窗口。我们平时看到的这个窗口叫 [ParchmentPreviewForm](./UI/MainWindow/ParchmentPreviewForm.cs)。
 2. [子会话登录](./UI/MainWindow/ParchmentPreviewForm.Accounts.cs)默认选择主桌面账户。环境检查可以展开；已有子会话时，[账户模型](./Features/Accounts/SessionAccounts.cs)先核对主桌面和原会话身份，断开连接后仍然回到原账户。要换账户，先保存工作并确认注销。
-3. [登录凭据](./Features/Accounts/AccountVault.cs)保留主桌面的旧目标，独立账户按 SID 单独保存。主桌面没保存时沿用原来的登录引导。独立账户没保存时需要输入该账户密码，可选「仅本次连接」。
+3. 在「高级设置 → [登录凭据](./Features/Accounts/AccountVault.cs)」顶部可直接选择账户或创建独立账户。切换前清空本页输入，已有子会话时只显示原账户。「子会话账户」仍可管理账户类型。保存时保留主桌面的旧目标，独立账户按 SID 单独保存。主桌面没保存时沿用原来的登录引导。独立账户没保存时需要输入该账户密码，可选「仅本次连接」。
 4. 确认连接后，`StartPreviewConnection` 会先把侧栏收起来，再调用 [Sidetto.Windows](../Sidetto.Windows/README.md) 里的 RDP 控件。接下来要显示登录界面还是直接显示子会话的桌面，就看这次连接的实际情况了。
 
 ## 独立账户有哪些边界？

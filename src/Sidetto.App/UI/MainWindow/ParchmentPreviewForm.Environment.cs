@@ -172,6 +172,10 @@ internal sealed partial class ParchmentPreviewForm
     private void RefreshCredentialCheck()
     {
         if (_checkCredentialText is null || _configureCredentialsButton is null) return;
+        var actions = _configureCredentialsButton.Parent!;
+        _updatingChecks = true;
+        _checkRows.SuspendLayout();
+        actions.SuspendLayout();
         try
         {
             bool saved = _accounts.Problem == null && SelectedStore.HasSavedCredentials();
@@ -188,6 +192,13 @@ internal sealed partial class ParchmentPreviewForm
             _configureCredentialsButton.Visible = false;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
                 UiText.ReadFailed, ex.Message);
+        }
+        finally
+        {
+            actions.ResumeLayout(true);
+            _checkRows.ResumeLayout(true);
+            _updatingChecks = false;
+            if (_checksExpanded) _arrangeLogin?.Invoke();
         }
     }
 

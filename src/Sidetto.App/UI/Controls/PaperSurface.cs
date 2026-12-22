@@ -16,11 +16,39 @@ internal sealed class PaperSurface : Panel
     private readonly Bitmap _grain = CreateGrain();
     private readonly TextureBrush _paper;
 
+    /// <summary>检查详情单独缓冲。折叠时纸面的移动不再逐级通知所有透明状态标签重画。</summary>
+    internal sealed class CheckTable : TableLayoutPanel
+    {
+        /// <summary>复用同一张纸纹，尺寸和标签继承当前主题。</summary>
+        internal CheckTable(PaperSurface paper)
+        {
+            DoubleBuffered = true;
+            BackColor = paper.BackColor;
+            BackgroundImage = paper._grain;
+            BackgroundImageLayout = ImageLayout.Tile;
+        }
+
+        /// <summary>只在相邻检查之间画一根内缩线，避免按单元格拼接。</summary>
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            int inset = LogicalToDeviceUnits(PaperFieldSurface.TextInset);
+            int bottom = 0;
+            using Pen line = new(Color.FromArgb(226, 216, 197));
+            foreach (int height in GetRowHeights())
+            {
+                bottom += height;
+                if (bottom >= ClientSize.Height) break;
+                e.Graphics.DrawLine(line, inset, bottom - 1, Width - inset, bottom - 1);
+            }
+        }
+    }
+
     /// <summary>把中央透明表格的背景和文字合并绘制一次，避免移动表格时同步擦除纸面。</summary>
     internal sealed class BufferedTable : TableLayoutPanel
     {
         private readonly Svg.SvgDocument _frame;
-        private Bitmap? _raster;
+        private Bitmap? _raster, _motif;
         private int _motifWidth;
         /// <summary>当前字号下整幅花纹的基准宽度，由检查表布局随字号和 DPI 一起更新。</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -57,7 +85,15 @@ internal sealed class PaperSurface : Panel
         /// <summary>将角花及两侧直线一次绘制到最终尺寸的透明位图。移动表格和重画行文字时可直接复用。</summary>
         private Bitmap RenderOrnament(Size size, int motifWidth)
         {
-            using Bitmap rails = RenderHorizontalRails(size.Width, motifWidth);
+            // 折叠只改变高度时直接使用已有角花，避免重新渲染或复制整张源图。
+            if (_motif?.Width != motifWidth)
+            {
+                Bitmap next = _frame.Draw(motifWidth, 0);
+                _motif?.Dispose();
+                _motif = next;
+            }
+            using Bitmap? widened = size.Width == motifWidth ? null : RenderHorizontalRails(size.Width, _motif);
+            Bitmap rails = widened ?? _motif;
             Bitmap result = new(size.Width, size.Height, PixelFormat.Format32bppPArgb);
             using Graphics graphics = Graphics.FromImage(result);
             // 源图上下各 100 个单位包含全部角花，中段只有左右两条金线。
@@ -72,10 +108,9 @@ internal sealed class PaperSurface : Panel
         }
 
         /// <summary>用原图四分之一及四分之三处的直线填充新增宽度，保留两端方角和中央菱纹的像素比例。</summary>
-        private Bitmap RenderHorizontalRails(int width, int motifWidth)
+        private static Bitmap RenderHorizontalRails(int width, Bitmap source)
         {
-            if (width == motifWidth) return _frame.Draw(width, 0);
-            using Bitmap source = _frame.Draw(motifWidth, 0);
+            int motifWidth = source.Width;
             Bitmap target = new(width, source.Height);
             using Graphics graphics = Graphics.FromImage(target);
             graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -100,8 +135,24 @@ internal sealed class PaperSurface : Panel
         /// <summary>在首页释放时归还当前 DPI 下的内框位图。</summary>
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _raster?.Dispose();
+            if (disposing)
+            {
+                _raster?.Dispose();
+                _motif?.Dispose();
+            }
             base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>只合成登录纸面内的子窗口，让折叠时移动的行和底纹在同一帧呈现。远程桌面不在此树中。</summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            const int WsExComposited = 0x02000000;
+            var parameters = base.CreateParams;
+            parameters.ExStyle |= WsExComposited;
+            return parameters;
         }
     }
 
