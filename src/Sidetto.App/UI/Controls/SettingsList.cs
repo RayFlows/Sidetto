@@ -109,6 +109,8 @@ internal sealed class SettingsActionRow : Button
         Color fill = PaperFieldSurface.RowColor(this, Focused && ShowFocusCues, Capture && MouseButtons == MouseButtons.Left);
         PaperFieldSurface.Paint(e.Graphics, this, fill);
         Rectangle text = PaperFieldSurface.Content(this);
+        var arrow = text;
+        if (_disclosure && Enabled) text.Width = Math.Max(0, text.Width - LogicalToDeviceUnits(16));
         if (_value != null)
         {
             int labelWidth = TextRenderer.MeasureText(e.Graphics, Text, Font, Size.Empty,
@@ -127,7 +129,7 @@ internal sealed class SettingsActionRow : Button
         }
         TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? ForeColor : SystemColors.GrayText,
             PaperFieldSurface.RowText);
-        if (_disclosure && Enabled) TextRenderer.DrawText(e.Graphics, "›", Font, text, PaperFieldSurface.Brass,
+        if (_disclosure && Enabled) TextRenderer.DrawText(e.Graphics, "›", Font, arrow, PaperFieldSurface.Brass,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
@@ -222,10 +224,12 @@ internal sealed class SettingsInputRow : Panel
 {
     private readonly Control _input;
     private readonly Button? _trailingAction;
+    private readonly bool _stacked;
 
     /// <summary>绑定编辑器的鼠标和焦点状态。文本值、选区、密码遮罩均由原生输入控件管理。</summary>
-    internal SettingsInputRow(string caption, Control input, Font font, Button? trailingAction = null)
+    internal SettingsInputRow(string caption, Control input, Font font, Button? trailingAction = null, bool stacked = false)
     {
+        _stacked = stacked;
         _input = input;
         _trailingAction = trailingAction;
         Font = font;
@@ -245,7 +249,7 @@ internal sealed class SettingsInputRow : Panel
             trailingAction.LostFocus += RefreshField;
         }
         DrawerMetrics.Bind(this, () => Height = Math.Max(DrawerMetrics.RowHeight(this, 39),
-            input.PreferredSize.Height + LogicalToDeviceUnits(8)));
+            input.PreferredSize.Height + LogicalToDeviceUnits(8)) + (_stacked ? Font.Height + LogicalToDeviceUnits(5) : 0));
         MouseEnter += RefreshField;
         MouseLeave += RefreshField;
         input.MouseEnter += RefreshField;
@@ -264,13 +268,15 @@ internal sealed class SettingsInputRow : Panel
             TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
         int left = content.Left + Math.Max(LogicalToDeviceUnits(76), labelWidth + LogicalToDeviceUnits(8));
         int right = content.Right;
+        int offset = _stacked ? Font.Height + LogicalToDeviceUnits(5) : 0;
+        if (_stacked) left = content.Left;
         if (_trailingAction != null)
         {
             int size = Math.Min(Height - 2, LogicalToDeviceUnits(30));
-            _trailingAction.SetBounds(right - size, (Height - size) / 2, size, size);
+            _trailingAction.SetBounds(right - size, (Height + offset - size) / 2, size, size);
             right = _trailingAction.Left - LogicalToDeviceUnits(4);
         }
-        _input.SetBounds(left, (Height - _input.Height) / 2, Math.Max(1, right - left), _input.Height);
+        _input.SetBounds(left, (Height + offset - _input.Height) / 2, Math.Max(1, right - left), _input.Height);
     }
 
     /// <summary>在行与子窗口交界处重新计算整行命中，防止鼠标经过输入框时出现异色矩形。</summary>
@@ -284,7 +290,9 @@ internal sealed class SettingsInputRow : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         PaperFieldSurface.Paint(e.Graphics, this, _input.BackColor);
-        TextRenderer.DrawText(e.Graphics, Text, Font, PaperFieldSurface.Content(this),
+        var caption = PaperFieldSurface.Content(this);
+        if (_stacked) caption.Height = Font.Height + LogicalToDeviceUnits(12);
+        TextRenderer.DrawText(e.Graphics, Text, Font, caption,
             Enabled ? PaperFieldSurface.Ink : SystemColors.GrayText, PaperFieldSurface.RowText);
     }
 }

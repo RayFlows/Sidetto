@@ -34,7 +34,8 @@ internal static partial class PaperFieldSurface
         Control group = field.Parent is SettingsList list ? list : field;
         Rectangle bounds = group.ClientRectangle;
         if (group != field) bounds.Offset(-field.Left, -field.Top);
-        graphics.Clear(group.Parent?.BackColor ?? field.BackColor);
+        Color canvas = group.Parent?.BackColor ?? field.BackColor;
+        graphics.Clear(canvas.A == 0 ? field.BackColor : canvas);
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         float radius = Math.Min(8 * field.DeviceDpi / 96f, Math.Min(bounds.Width, bounds.Height) / 2f);
         using GraphicsPath outline = new();

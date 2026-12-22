@@ -40,7 +40,8 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly CredentialConnectionGuide _credentialGuide;
     private readonly Func<(CredentialChoice Choice, bool Remember)> _askLoginMethod;
     private readonly WindowsChildSessionTerminator _sessionTerminator = new();
-    private readonly WindowsChildSessionCredentialStore _credentialStore;
+    private readonly AccountVault _vault;
+    private readonly bool _registerDesktopKeys;
     private readonly CredentialSaveCheck _credentialCheck;
     private readonly string _settingsKey;
     private readonly ActivityLog _activityLog;
@@ -114,10 +115,13 @@ internal sealed partial class ParchmentPreviewForm : Form
         Action<WindowsChildSessionCredentials?>? requestPreviewConnection = null,
         StartupInventory? startupInventory = null, Func<(CredentialChoice Choice, bool Remember)>? askLoginMethod = null,
         IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null,
-        Func<RemoteAppInstallations>? readRemoteApps = null)
+        Func<RemoteAppInstallations>? readRemoteApps = null, ILocalAccounts? localAccounts = null,
+        AccountVault? vault = null, bool registerDesktopKeys = true)
     {
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
         _settingsKey = settingsKey;
+        _registerDesktopKeys = registerDesktopKeys;
+        _accounts = new(localAccounts ?? new WindowsLocalAccounts(settingsKey));
         _updatePreferences = new(settingsKey);
         _previewPreferences = new(settingsKey);
         InitializeShortcuts();
@@ -136,8 +140,12 @@ internal sealed partial class ParchmentPreviewForm : Form
         ReadRemoteSettings();
         _sessionInspector = sessionInspector ?? new WindowsSessionInspector();
         _enableChildSessions = enableChildSessions ?? ChildSessionEnableCommand.EnableAsync;
-        _requestPreviewConnection = requestPreviewConnection ?? _previewPanel.PreviewControl.ConnectPreview;
-        _credentialStore = credentialStore;
+        _requestPreviewConnection = requestPreviewConnection ?? (credentials =>
+        {
+            if (_expectedSession is { } bound) _previewPanel.PreviewControl.ReconnectPreview(bound, credentials);
+            else _previewPanel.PreviewControl.ConnectPreview(credentials);
+        });
+        _vault = vault ?? AccountVault.Windows(credentialStore);
         _credentialCheck = credentialCheck ?? new();
         _credentialGuide = new(settingsKey);
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
@@ -166,7 +174,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             RefreshSessionStatus();
             if (_updates.ProjectFeed is { } feed) _ = CheckProjectNoticeAsync(feed);
             if (_startupUpdates?.Checked == true) _ = CheckUpdatesAsync(startup: true);
-            if (_administrator == true && _startupInventory.Preferences().OnLaunch) _ = ScanStartupItemsAsync();
+            if (!_restricted && _administrator == true && _startupInventory.Preferences().OnLaunch) _ = ScanStartupItemsAsync();
         };
         if (pollSessions) ConfigureRefreshTimer();
         string privilege = _administrator switch { true => UiText.Administrator, false => UiText.StandardUser, null => UiText.AdminUnknown };
@@ -197,7 +205,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        RegisterSettingsHotkey();
+        if (_registerDesktopKeys) RegisterSettingsHotkey();
         RegisterSessionChanges();
         InstallSessionMenu();
         ConfigureFrameCompositor();
@@ -257,7 +265,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = Padding.Empty, BackColor = Color.Transparent,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 3, RowCount = checkCount + 2,
+            ColumnCount = 3, RowCount = checkCount + 7,
         };
         // 先装好所有行再测量，避免每增加一个状态标签都让整表重新选取列宽。
         card.SuspendLayout();
@@ -269,7 +277,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         viewport.SetPageContent(card);
         Label title = new()
         {
-            Text = UiText.SystemCheck,
+            Text = UiText.ChildSignIn,
             Font = _titleFont,
             ForeColor = TextOnLight,
             AutoSize = true,
@@ -280,17 +288,18 @@ internal sealed partial class ParchmentPreviewForm : Form
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
         _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(card, 1, UiText.Os, statusIcon: _editionIndicator);
+        (_, _systemText) = AddCheckRow(card, 2, UiText.Os, statusIcon: _editionIndicator);
         _systemText.Text = UiText.Loading;
-        (_privilegeIcon, _privilegeText) = AddCheckRow(card, 2, UiText.AccessLevel);
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(card, 3, UiText.ChildSessions, _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(card, 4, UiText.RemoteDesktop);
-        (_checkParentIcon, _checkParentText) = AddCheckRow(card, 5, UiText.MainDesktop);
-        (_childSessionIcon, _childSessionText) = AddCheckRow(card, 6, UiText.CurrentChild);
-        (_connectionIcon, _connectionText) = AddCheckRow(card, 7, UiText.RdpConnection);
-        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(card, 8, UiText.Credentials, _configureCredentialsButton);
+        (_privilegeIcon, _privilegeText) = AddCheckRow(card, 3, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(card, 4, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(card, 5, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(card, 6, UiText.MainDesktop);
+        (_childSessionIcon, _childSessionText) = AddCheckRow(card, 7, UiText.CurrentChild);
+        (_connectionIcon, _connectionText) = AddCheckRow(card, 8, UiText.RdpConnection);
+        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(card, 9, UiText.Credentials, _configureCredentialsButton);
 
         // 主连接按钮
+        BuildAccountHome(card);
         _connectButton = new PaperCommandButton
         {
             Text = UiText.Connect,
@@ -498,6 +507,9 @@ internal sealed partial class ParchmentPreviewForm : Form
             _drawerBack.Size = heading.LogicalToDeviceUnits(new Size(38, 38));
         });
         heading.Controls.Add(_drawerTitle, 1, 0);
+        _accountHelp = AccountHelp();
+        _accountHelp.Visible = false;
+        heading.Controls.Add(_accountHelp, 2, 0);
         layout.Controls.Add(heading, 0, 0);
         _drawerPages = new Panel { Dock = DockStyle.Fill };
         DrawerMetrics.Margin(_drawerPages, 0, 7, 0, 8);
@@ -526,6 +538,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         commands.AddRow(_logoffCommand);
         session.Controls.Add(commands);
         options.Controls.Add(session);
+        _boundaryNotice = SettingsCaption.Footnote(UiText.CrossUnavailable, _labelFont);
+        _boundaryNotice.Visible = false;
+        options.Controls.Add(_boundaryNotice);
         options.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true));
         options.Controls.Add(BuildCompactSettingsPanel());
         options.Controls.Add(SettingsCaption.Footnote(
@@ -533,6 +548,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         options.Controls.Add(SectionHeading(UiText.ChildSignIn));
         SettingsList account = new() { ColumnCount = 2 };
         account.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _accountsRow = new SettingsActionRow(UiText.ChildAccounts, _bodyFont, (_, _) => ShowAccounts(), disclosure: true);
+        account.AddRow(_accountsRow);
+        account.SetColumnSpan(_accountsRow, 2);
         _credentialsRow = new SettingsActionRow(UiText.Credentials, _bodyFont, ManageCredentials, disclosure: true);
         account.AddRow(_credentialsRow);
         account.SetColumnSpan(_credentialsRow, 2);
@@ -609,9 +627,11 @@ internal sealed partial class ParchmentPreviewForm : Form
         if (CurrentProgress != null || (_drawerChild is InlineCredentialEditor && _credentialCheck.IsChecking)) return;
         try
         {
-            using WindowsChildSessionCredentials? saved = _credentialStore.Read();
+            RequireDisplayedAccount();
+            using WindowsChildSessionCredentials? saved = _accounts.Check(SelectedStore.Read());
             if (saved is null)
             {
+                if (_accounts.Separate) { ManageCredentials(sender, e); return; }
                 switch (_credentialGuide.Choose(_askLoginMethod, message => AppendLog(message, LogLevel.Warning)))
                 {
                     case CredentialChoice.Configure:
@@ -633,8 +653,13 @@ internal sealed partial class ParchmentPreviewForm : Form
     }
 
     /// <summary>先完成侧栏收起和首页重绘，再调用 RDP。错误由主窗口呈现，此时凭据编辑页已释放。</summary>
-    private void StartPreviewConnection(WindowsChildSessionCredentials? credentials, string loginMethod)
+    private void StartPreviewConnection(WindowsChildSessionCredentials? credentials, string loginMethod, bool once = false)
     {
+        RequireDisplayedAccount();
+        _accounts.Check(credentials);
+        _singleUseLogin = once;
+        _connectingAccount = _accounts.Selected;
+        _expectedSession = _accounts.Existing;
         _awaitingReconnect = false;
         if (_drawerOpen || _drawerMotion.Enabled)
         {
@@ -644,7 +669,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         try
         {
             AppendLog(string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution));
-            if (_assistantPreferences.Enabled) _assistant?.RequestOpen();
+            if (AssistantEnabled) _assistant?.RequestOpen();
             if (!PrepareRemoteControl(credentials != null))
             {
                 _sharing.Prepare();
@@ -664,7 +689,8 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         try
         {
-            if (_drawerChild is not InlineCredentialEditor { Visible: true }) OpenCredentialPage(_credentialStore.HasSavedCredentials());
+            RequireDisplayedAccount();
+            if (_drawerChild is not InlineCredentialEditor { Visible: true }) OpenCredentialPage(SelectedStore.HasSavedCredentials());
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
@@ -678,19 +704,36 @@ internal sealed partial class ParchmentPreviewForm : Form
         if (_settingsDrawer is null || _drawerPages is null) return;
         if (!_drawerOpen) SetDrawerOpen(true, animate: false);
         LeaveDrawerPage();
+        var target = _accounts.Selected;
+        var original = _accounts.Existing;
+        void VerifyOwner()
+        {
+            ReadAccounts();
+            _accounts.Require(target, original);
+        }
         var editor = new InlineCredentialEditor(_bodyFont, _labelFont, hasSavedCredentials, _credentialCheck,
             credentials =>
             {
-                _credentialStore.Save(credentials);
+                VerifyOwner();
+                SelectedStore.Save(_accounts.Check(credentials)!);
                 RefreshCredentialCheck();
                 AppendLog(UiText.SavedLocallyUpdated);
                 LeaveDrawerPage();
                 RefreshSessionStatus();
             }, () =>
             {
-                _credentialStore.Delete();
+                VerifyOwner();
+                SelectedStore.Delete();
                 RefreshCredentialCheck();
                 AppendLog(UiText.DeletedLocally, LogLevel.Warning);
+            }, target, _accounts.Separate, LeaveDrawerPage, credentials =>
+            {
+                VerifyOwner();
+                StartPreviewConnection(credentials, UiText.ConnectOnce, once: true);
+            }, credentials =>
+            {
+                VerifyOwner();
+                _accounts.Check(credentials);
             });
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
@@ -734,12 +777,16 @@ internal sealed partial class ParchmentPreviewForm : Form
             if (_previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected &&
                 _previewPanel.PreviewControl.VerifiedConnectionTarget != child.Id)
                 throw new InvalidOperationException(UiText.TargetChanged);
+            RequireDisplayedAccount();
+            var account = _accounts.Selected;
+            _accounts.Require(account, child.Id);
             if (!PaperDialog.Confirm(this, string.Format(UiText.SignOutId, child.Id.Value),
-                UiText.SignOutDetail, UiText.SignOutChild)) return;
+                string.Format(UiText.AccountSignOut, account.Name), UiText.SignOutChild)) return;
             _awaitingReconnect = false;
             CancelRemoteControl();
             _recovery.Cancel();
-            _sessionTerminator.LogoffCurrentChildSession(child.Id);
+            SignOutVerified(account, child.Id);
+            LeaveDrawerPage();
             AppendLog(string.Format(UiText.SignOutAccepted, child.Id.Value), LogLevel.Warning);
         }
         catch (Exception ex) when (IsDisplayable(ex))
@@ -883,6 +930,12 @@ internal sealed partial class ParchmentPreviewForm : Form
             SessionSnapshot parent         = _sessionInspector.GetCurrentSession();
             SessionSnapshot? child         = _sessionInspector.TryGetChildSession();
             childWasRead = true;
+            _accounts.Refresh(parent, child);
+            bool disconnected = prev == RdpPreviewConnectionState.Disconnected;
+            if (disconnected && !_remoteControl.Active) _singleUseLogin = false;
+            if (!disconnected && child is { IsDesktopReady: true })
+                _accounts.Require(_connectingAccount ?? throw new InvalidOperationException(UiText.OwnerMismatch), _expectedSession ?? child.Id);
+            PresentAccount();
             if (_connectButton != null)
                 _connectButton.Text = SessionStatus.ExistingChildId(child, parent.Id).HasValue ? UiText.Reconnect : UiText.Connect;
             string windowsStatus = SessionStatus.Summary(enabled, parent, child);
@@ -903,7 +956,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 SessionStatus.Describe(parent));
 
             // 按钮可用性
-            bool disconnected = prev == RdpPreviewConnectionState.Disconnected;
+
             // 子会话核验
             SessionId? verifiedTarget = null;
             string? verificationMessage = null;
@@ -912,6 +965,8 @@ internal sealed partial class ParchmentPreviewForm : Form
                 try
                 {
                     SessionSnapshot verifiedChild = _previewPanel.PreviewControl.VerifyConnectedChildSession();
+                    _accounts.Require(_connectingAccount ?? throw new InvalidOperationException(UiText.OwnerMismatch), _expectedSession ?? verifiedChild.Id);
+                    _expectedSession ??= verifiedChild.Id;
                     string msg = string.Format(UiText.TargetVerified, verifiedChild.Id);
                     if (!string.Equals(_lastVerifiedChild, msg, StringComparison.Ordinal))
                     {
@@ -939,7 +994,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             ObserveRemoteControl(parent, verifiedTarget);
             SyncAssistant(child, verifiedTarget);
             if (_connectButton != null)
-                _connectButton.Enabled = enabled && _rdpPrepared && disconnected && !_remoteControl.Active;
+                _connectButton.Enabled = _accounts.Problem == null && enabled && _rdpPrepared && disconnected && !_remoteControl.Active;
             UpdateSettingsAvailability(prev);
             if (_registeredForSessions && ParentRecoveryEnabled)
                 _recovery.Observe(parent, verifiedTarget);
@@ -958,12 +1013,12 @@ internal sealed partial class ParchmentPreviewForm : Form
             UpdateHeaderStatus(prev, verifiedTarget);
             bool targetMatches = disconnected || _previewPanel.PreviewControl.VerifiedConnectionTarget == child?.Id;
             UpdateSessionCommands(!disconnected || _remoteControl.Active,
-                !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
+                _accounts.Problem == null && !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
             SwitchMainView(prev);
             TryPresentStartupUpdate();
             _lastPollError = null;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
+        catch (Exception ex) when (ex is IOException or System.Security.SecurityException or System.ComponentModel.Win32Exception
                                       or InvalidOperationException
                                       or InvalidDataException
                                       or System.Runtime.InteropServices.COMException
@@ -974,6 +1029,12 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             // 瞬态或平台失败：显示给用户但不崩溃刷新循环
             _recovery.ClearTarget();
+            if (!_restricted) ApplyAccountBoundary(true);
+            _accountNotice.Text = UiText.OwnerMismatch;
+            _accountNotice.Visible = true;
+            _displayAccount = null;
+            if (_drawerChild is InlineCredentialEditor or AccountEditor) LeaveDrawerPage();
+            _loginRow.Enabled = _credentialsRow!.Enabled = false;
             if (_lastPollError != ex.Message) AppendLog(string.Format(UiText.SessionReadError, ex.Message), LogLevel.Error);
             _lastPollError = ex.Message;
             if (capability is null) UpdateCapabilityCheck(null);
@@ -987,10 +1048,10 @@ internal sealed partial class ParchmentPreviewForm : Form
             SwitchMainView(RdpPreviewConnectionState.Disconnected);
             UpdateHeaderStatus(observedConnection, null);
             if (_connectButton   != null) _connectButton.Enabled   = false;
-            UpdateSessionCommands(CurrentProgress?.ReconnectDetail != null, false);
+            UpdateSessionCommands(observedConnection is RdpPreviewConnectionState.Connected or RdpPreviewConnectionState.Connecting || CurrentProgress?.ReconnectDetail != null, false);
             if (_muteAudioToggle != null) _muteAudioToggle.Enabled = false;
         }
-        finally { _refreshInProgress = false; }
+        finally { _refreshInProgress = false; UpdateChecks(); }
     }
 
     /// <summary>同时更新色标和状态文字，使判断结果不只依赖颜色。</summary>
@@ -1026,7 +1087,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             RdpPreviewConnectionState.Connected when verifiedTarget is { } target
                 => string.Format(UiText.ConnectedSession, target.Value),
             RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock
-                => UiText.WaitingUnlock,
+                => _accounts.Separate ? UiText.UnlockPolicyHint : UiText.WaitingUnlock,
             RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn
                 => UiText.WaitingSignIn,
             RdpPreviewConnectionState.Connected
@@ -1049,7 +1110,8 @@ internal sealed partial class ParchmentPreviewForm : Form
                 RdpPreviewConnectionState.Connected => verifiedTarget.HasValue ? CheckResult.Ok : CheckResult.Warn,
                 _ => CheckResult.Pending,
             }, status);
-        Text = $"{Program.DisplayName} — {status}";
+        string account = _accounts.HasSession && _accounts.Problem == null ? _accounts.Selected.Name + " · " : "";
+        Text = $"{Program.DisplayName} — {account}{status}";
     }
 
     /// <summary>在 ActiveX 开始拆除原画面前先绘制进度，避免第一轮状态轮询前露出空白。</summary>
@@ -1093,14 +1155,14 @@ internal sealed partial class ParchmentPreviewForm : Form
         _inputTimer.Enabled = _keepPreviewRunning;
         if (!_keepPreviewRunning) _childShortcut.Stop();
         if (_sessionCommands != null)
-            _sessionCommands.Visible = _keepPreviewRunning;
+            _sessionCommands.Visible = _keepPreviewRunning || _canDisconnect;
         bool reconnecting = progress?.ReconnectDetail != null;
         // 取消重连后，ActiveX 在断开回调前仍可能报告 Connected，旧画面不能再次开放。
         bool showDesktop = state == RdpPreviewConnectionState.Connected && _previewPanel.PreviewControl.Enabled &&
             !_previewPanel.PreviewControl.DisconnectPending;
         SyncWatchMode(showDesktop);
         if (_relativeMouseToggle != null)
-            _relativeMouseToggle.Enabled = !_watchGuard && ((state == RdpPreviewConnectionState.Disconnected && !reconnecting) ||
+            _relativeMouseToggle.Enabled = !_restricted && !_watchGuard && ((state == RdpPreviewConnectionState.Disconnected && !reconnecting) ||
                 (showDesktop && _previewPanel.PreviewControl.LoginCompleted));
         if (!showDesktop) _gameMouse.Stop();
         else SyncGameMouse();
@@ -1192,7 +1254,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private static bool IsDisplayable(Exception ex) =>
         ex is Win32Exception or InvalidOperationException or InvalidDataException
            or COMException or DllNotFoundException or EntryPointNotFoundException
-           or UnauthorizedAccessException or ArgumentException;
+           or UnauthorizedAccessException or ArgumentException or IOException or System.Security.SecurityException;
 
     // ── 数据记录 ─────────────────────────────────────────────────────────
     private sealed record ResolutionOption(string Label, RemoteDesktopResolution? Resolution)

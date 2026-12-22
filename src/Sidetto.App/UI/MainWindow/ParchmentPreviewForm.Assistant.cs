@@ -17,8 +17,8 @@ internal sealed partial class ParchmentPreviewForm
     private PaperComboBox? _pauseBox;
     private SettingsCaption? _pauseNote;
     private string _assistantActivity = UiText.NoRemoteHistory;
-    internal bool AssistantEnabled => _assistantPreferences.Enabled;
-    internal bool AssistantAllowed => AssistantEnabled && _administrator == true && _assistantPreferences.AllowRestore;
+    internal bool AssistantEnabled => !_restricted && _assistantPreferences.Enabled;
+    internal bool AssistantAllowed => !_singleUseLogin && AssistantEnabled && _administrator == true && _assistantPreferences.AllowRestore;
     private bool AutomaticRemote => ToDeskEnabled || (UuEnabled && _remotePreferences.Automatic);
 
     /// <summary>在首次连接前读取用户的选择，和设置页的生命周期分开。</summary>
@@ -118,7 +118,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_assistantEnabled == null || _openAssistant == null || _assistantPermission == null ||
             _pauseBox == null || _pauseNote == null || _assistantWarning == null) return;
-        _assistantEnabled.Enabled = !_remoteControl.Active;
+        _assistantEnabled.Enabled = !_restricted && !_remoteControl.Active;
         _openAssistant.Visible = AssistantEnabled && _assistant != null && _assistantChild.HasValue &&
             _previewPanel.PreviewControl.VerifiedConnectionTarget == _assistantChild &&
             _previewPanel.PreviewControl.LoginCompleted && !_previewPanel.PreviewControl.DisconnectPending && CurrentProgress == null;
@@ -137,7 +137,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>轮询只关联已经登录的实际目标。音频和远控的临时重连继续使用原来的窗口。</summary>
     private void SyncAssistant(SessionSnapshot? child, SessionId? verified)
     {
-        if (_assistant == null || _preparingUpdate || _confirmingClose) return;
+        if (_restricted || _assistant == null || _preparingUpdate || _confirmingClose) return;
         if (_assistantChild.HasValue && child?.Id != _assistantChild && CurrentProgress == null)
         {
             _ = _assistant.StopAsync();

@@ -42,6 +42,7 @@ internal sealed class ClassicPreviewForm : Form
     private const int DwmAttributeTextColor = 36;
     private const int DwmAttributeImmersiveDarkMode = 20;
 
+    private readonly SessionAccounts _accounts = new(new WindowsLocalAccounts(StartupElevation.SettingsKey));
     private readonly WindowsSessionInspector _sessionInspector = new();
     private readonly WindowsChildSessionTerminator _sessionTerminator = new();
     private readonly WindowsChildSessionCredentialStore _credentialStore = new();
@@ -835,12 +836,21 @@ internal sealed class ClassicPreviewForm : Form
     {
         try
         {
-            using WindowsChildSessionCredentials? savedCredentials = _credentialStore.Read();
+            RefreshDesktopAccount();
+            var target = _accounts.Existing;
+            void Start(WindowsChildSessionCredentials? credentials)
+            {
+                RefreshDesktopAccount();
+                _accounts.Require(_accounts.Desktop, target);
+                _sharing.Prepare();
+                if (target.HasValue) _previewPanel.PreviewControl.ReconnectPreview(target.Value, credentials);
+                else _previewPanel.PreviewControl.ConnectPreview(credentials);
+            }
+            using WindowsChildSessionCredentials? savedCredentials = _accounts.Check(_credentialStore.Read());
             if (savedCredentials is not null)
             {
                 AppendLog(UiText.SavedSignIn);
-                _sharing.Prepare();
-                _previewPanel.PreviewControl.ConnectPreview(savedCredentials);
+                Start(savedCredentials);
             }
             else
             {
@@ -849,8 +859,7 @@ internal sealed class ClassicPreviewForm : Form
                 if (choice == CredentialChoice.Direct)
                 {
                     AppendLog(UiText.WindowsSignIn);
-                    _sharing.Prepare();
-                    _previewPanel.PreviewControl.ConnectPreview();
+                    Start(null);
                 }
                 else
                 {
@@ -876,6 +885,7 @@ internal sealed class ClassicPreviewForm : Form
     {
         try
         {
+            RefreshDesktopAccount();
             using CredentialInputDialog dialog = new(_credentialStore);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
@@ -918,16 +928,23 @@ internal sealed class ClassicPreviewForm : Form
     /// </summary>
     /// <param name="sender">触发事件的控件。</param>
     /// <param name="eventArgs">按钮事件参数。</param>
+    private void RefreshDesktopAccount()
+    {
+        _accounts.Refresh(_sessionInspector.GetCurrentSession(), _sessionInspector.TryGetChildSession());
+        _accounts.Require(_accounts.Desktop, _accounts.Existing);
+    }
+
+    /// <summary>旧界面只允许注销属于主桌面账户的原子会话。</summary>
     private void LogoffChildSession(object? sender, EventArgs eventArgs)
     {
-        if (!PaperDialog.Confirm(this, UiText.SignOutPrompt, UiText.SignOutDetail, UiText.SignOutChild))
-        {
-            return;
-        }
-
         try
         {
-            _sessionTerminator.LogoffCurrentChildSession();
+            RefreshDesktopAccount();
+            if (_accounts.Existing is not { } original || !PaperDialog.Confirm(this, UiText.SignOutPrompt,
+                string.Format(UiText.AccountSignOut, _accounts.Desktop.Name), UiText.SignOutChild)) return;
+            RefreshDesktopAccount();
+            _accounts.Require(_accounts.Desktop, original);
+            _sessionTerminator.LogoffCurrentChildSession(original);
             AppendLog(UiText.SignOutRequested);
         }
         catch (Exception exception) when (IsDisplayableOperationFailure(exception))
@@ -976,6 +993,8 @@ internal sealed class ClassicPreviewForm : Form
                 {
                     SessionSnapshot verifiedChild =
                         _previewPanel.PreviewControl.VerifyConnectedChildSession();
+                    RefreshDesktopAccount();
+                    _accounts.Require(_accounts.Desktop, verifiedChild.Id);
                     string verifiedState = string.Format(UiText.TargetVerified, verifiedChild.Id);
 
                     if (!string.Equals(_lastVerifiedChild, verifiedState, StringComparison.Ordinal))

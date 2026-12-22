@@ -3089,4 +3089,154 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="PackageManaged" xml:space="preserve">
     <value>由应用包管理</value>
   </data>
+  <data name="ChildAccounts" xml:space="preserve">
+    <value>子会话账户</value>
+  </data>
+  <data name="DesktopAccount" xml:space="preserve">
+    <value>主桌面账户</value>
+  </data>
+  <data name="OwnAccount" xml:space="preserve">
+    <value>独立账户</value>
+  </data>
+  <data name="CreateOwn" xml:space="preserve">
+    <value>创建独立账户</value>
+  </data>
+  <data name="DesktopData" xml:space="preserve">
+    <value>沿用主桌面的应用配置和登录状态。</value>
+  </data>
+  <data name="SeparateData" xml:space="preserve">
+    <value>为子会话单独保存应用设置和登录状态。</value>
+  </data>
+  <data name="SeparateInfo" xml:space="preserve">
+    <value>同一 Windows 账户可能会共用数据，部分应用无法同时打开。独立账户可分别保存设置和登录状态，例如尝试在两个桌面分别使用 Edge。</value>
+  </data>
+  <data name="SeparateLimits" xml:space="preserve">
+    <value>部分应用需要重新安装或登录。有些应用在整台电脑上只能运行一份。</value>
+  </data>
+  <data name="SessionRetained" xml:space="preserve">
+    <value>要换账户，请先保存工作并注销子会话。重新连接会回到原桌面。</value>
+  </data>
+  <data name="AccountSignOut" xml:space="preserve">
+    <value>将结束「{0}」在子会话中的所有程序，未保存的内容会丢失。Windows 账户和已保存的文件将保留。</value>
+  </data>
+  <data name="ChecksPassed" xml:space="preserve">
+    <value>环境检查通过</value>
+  </data>
+  <data name="ChecksReview" xml:space="preserve">
+    <value>查看环境检查</value>
+  </data>
+  <data name="LocalAccountName" xml:space="preserve">
+    <value>Windows 账户名</value>
+  </data>
+  <data name="LocalNameReset" xml:space="preserve">
+    <value>恢复建议名称</value>
+  </data>
+  <data name="NewSecret" xml:space="preserve">
+    <value>请为新账户设置密码</value>
+  </data>
+  <data name="SameSecret" xml:space="preserve">
+    <value>已保存，留空保留原凭据</value>
+  </data>
+  <data name="ChooseRole" xml:space="preserve">
+    <value>账户类型</value>
+  </data>
+  <data name="ChangeRole" xml:space="preserve">
+    <value>更改账户类型</value>
+  </data>
+  <data name="RoleAdminHint" xml:space="preserve">
+    <value>适合经常需要管理员权限的应用。提权仍需通过 Windows 验证。</value>
+  </data>
+  <data name="RoleStandardHint" xml:space="preserve">
+    <value>需要提权时，须提供管理员账户和密码。</value>
+  </data>
+  <data name="StoreHere" xml:space="preserve">
+    <value>保存到本机</value>
+  </data>
+  <data name="StoreNote" xml:space="preserve">
+    <value>凭据保存在本机 Windows 凭据管理器中。</value>
+  </data>
+  <data name="NoStoredLogin" xml:space="preserve">
+    <value>未保存</value>
+  </data>
+  <data name="ConnectOnce" xml:space="preserve">
+    <value>仅本次连接</value>
+  </data>
+  <data name="ConfirmOwn" xml:space="preserve">
+    <value>创建并选用</value>
+  </data>
+  <data name="NewLocalNote" xml:space="preserve">
+    <value>将在本机创建一个 Windows 本地账户。</value>
+  </data>
+  <data name="ChangeLocalNote" xml:space="preserve">
+    <value>仅更改本机账户类型，保留名称和文件。</value>
+  </data>
+  <data name="ConfirmLocalCreate" xml:space="preserve">
+    <value>将在本机创建 Windows 账户「{0}」，类型：{1}。加入本机用户组。</value>
+  </data>
+  <data name="ConfirmLocalChange" xml:space="preserve">
+    <value>将「{0}」改为{1}，保留账户名和文件。</value>
+  </data>
+  <data name="AdminGrant" xml:space="preserve">
+    <value>加入本机管理员组，按 Windows 的 UAC 策略提权后可更改系统设置。系统策略允许时，也可通过远程桌面登录。</value>
+  </data>
+  <data name="StandardGrant" xml:space="preserve">
+    <value>使用普通权限，不授予额外远程登录权。系统策略可能限制断开后重新登录。</value>
+  </data>
+  <data name="RemoveAdmin" xml:space="preserve">
+    <value>将从本机管理员组移除，保留其他组和系统策略。</value>
+  </data>
+  <data name="InvalidLocalName" xml:space="preserve">
+    <value>请输入 1–20 个字符的有效 Windows 账户名，不要使用特殊符号或末尾句点。</value>
+  </data>
+  <data name="LocalNameTaken" xml:space="preserve">
+    <value>该名称已被使用，请换一个名称。原账户及权限会保留。</value>
+  </data>
+  <data name="LocalPasswordPolicy" xml:space="preserve">
+    <value>Windows 拒绝了新密码。请检查密码长度、复杂度和系统策略。</value>
+  </data>
+  <data name="LocalAdminRequired" xml:space="preserve">
+    <value>请使用主桌面原账户以管理员身份重新打开 Sidetto，并确认 Windows UAC 提示。</value>
+  </data>
+  <data name="LocalChanged" xml:space="preserve">
+    <value>独立账户已更名、删除、禁用或无法核实。请在 Windows 中检查原账户，或在没有子会话时选择主桌面账户。</value>
+  </data>
+  <data name="OwnerMismatch" xml:space="preserve">
+    <value>无法确认子会话属于所选账户。请在 Windows 中检查原会话及登录账户。</value>
+  </data>
+  <data name="WrongSavedOwner" xml:space="preserve">
+    <value>凭据与所选账户不符。请重新输入此账户的凭据。</value>
+  </data>
+  <data name="SessionBlocked" xml:space="preserve">
+    <value>已有子会话或正在连接。请先保存工作，注销原子会话后再更改。</value>
+  </data>
+  <data name="CrossUnavailable" xml:space="preserve">
+    <value>独立账户下暂不支持助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享。声音仍由本窗口控制。</value>
+  </data>
+  <data name="LocalCreated" xml:space="preserve">
+    <value>已创建「{0}」。</value>
+  </data>
+  <data name="LocalPartial" xml:space="preserve">
+    <value>已创建「{0}」，但未完成账户登记或授权。请检查 Windows 账户与组，已登记的账户可在子会话账户中继续设置。</value>
+  </data>
+  <data name="LocalSaveFailed" xml:space="preserve">
+    <value>账户已创建。未能保存凭据，请在“登录凭据”中重新设置。</value>
+  </data>
+  <data name="LocalSelectFailed" xml:space="preserve">
+    <value>未能保存账户选择，请在“子会话账户”中重试。</value>
+  </data>
+  <data name="LocalWinError" xml:space="preserve">
+    <value>Windows 无法完成操作（{0}）。请检查本机账户、组和密码策略。</value>
+  </data>
+  <data name="LogonRightDenied" xml:space="preserve">
+    <value>Windows 未授予请求的登录类型。请让管理员核对远程桌面登录的允许和拒绝策略。加入远程桌面用户组也可能允许普通远程登录；Sidetto 不会自动添加。</value>
+  </data>
+  <data name="UnlockPolicyHint" xml:space="preserve">
+    <value>等待解锁 · 若提示未授予登录类型，请检查远程桌面登录策略</value>
+  </data>
+  <data name="StandardRole" xml:space="preserve">
+    <value>标准用户</value>
+  </data>
+  <data name="ExistingChildData" xml:space="preserve">
+    <value>已断开连接，程序仍保留在子会话里。</value>
+  </data>
 </root>

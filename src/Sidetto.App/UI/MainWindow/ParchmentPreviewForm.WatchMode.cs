@@ -109,7 +109,7 @@ internal sealed partial class ParchmentPreviewForm
         _watchSwitch.Text = guard && !watching ? UiText.ControlUnknown : UiText.WatchMode;
         if (_relativeMouseToggle != null)
         {
-            _relativeMouseToggle.Enabled = !guard && _desktopReady;
+            _relativeMouseToggle.Enabled = !_restricted && !guard && _desktopReady;
             _commandHints.SetToolTip(_relativeMouseToggle, guard ? UiText.MouseDisabledTip :
                 UiText.MouseTip);
         }
@@ -197,7 +197,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>游戏鼠标成功开启的反馈由握手回调发送。观看时不会改写暂停前的选择。</summary>
     private void ToggleMouseFromHotkey()
     {
-        if (!_desktopReady || _watchGuard || _relativeMouseToggle == null)
+        if (_restricted || !_desktopReady || _watchGuard || _relativeMouseToggle == null)
         {
             ShowShortcutResult(_watchGuard ? UiText.ExitWatchFirst : UiText.SignInFirst, ShortcutIcon.Warning);
             return;

@@ -40,7 +40,7 @@ internal sealed class PasswordVisibilityButton : Button
     }
 
     /// <summary>切换按钮显示的动作和编辑器遮盖字符，同时保留插入点或选中的文字范围。</summary>
-    private void SetRevealed(bool reveal)
+    internal void SetRevealed(bool reveal)
     {
         int start = _field.SelectionStart, length = _field.SelectionLength;
         _field.PasswordChar = reveal ? '\0' : SmallDot;

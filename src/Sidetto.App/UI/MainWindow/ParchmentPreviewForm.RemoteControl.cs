@@ -24,7 +24,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private PaperInfoButton? _uuPrivilegeWarning;
     private SettingsActionRow? _restoreUu;
     private bool _checkUuAfterLogin;
-    private bool _useSavedForConnection;
+    private bool _useSavedForConnection, _singleUseLogin;
     private RemoteTarget? _observedRemoteTarget;
     private RemoteReminder? _uuReminder;
     private RemoteStream? _remindedStream;
@@ -32,7 +32,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private SettingsActionRow? _enableUuReminder;
 
     /// <summary>连接前即可判断本次是否允许恢复 UU，独立于设置页的创建与销毁。</summary>
-    private bool UuAvailable => _remoteApps.Uu && _administrator == true;
+    private bool UuAvailable => !_restricted && !_singleUseLogin && _remoteApps.Uu && _administrator == true;
     internal bool UuEnabled => UuAvailable && _remotePreferences.Enabled;
 
     /// <summary>按连接使用的远端像素尺寸判断主屏是否变成了子会话的分辨率。</summary>
@@ -208,7 +208,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         bool allowed = _remoteControl.AssistantRequest ? AssistantAllowed && _assistantChild == target.Child :
             _remoteControl.CheckingToDesk ? ToDeskEnabled : UuEnabled;
-        if (!allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate)
+        if (_restricted || !allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate)
             return RemoteLink.Invalid;
         var parent = _sessionInspector.GetCurrentSession();
         var child = _sessionInspector.TryGetChildSession();
@@ -291,7 +291,9 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     void IRemoteControlHost.Reconnect(RemoteTarget target)
     {
         // 用户选择直接连接时，不能在等待期间改用另一窗口刚保存的凭据。
-        using var saved = _useSavedForConnection ? _credentialStore.Read() : null;
+        ReadAccounts();
+        _accounts.Require(_accounts.Desktop, target.Child);
+        using var saved = _useSavedForConnection ? _accounts.Check(SelectedStore.Read()) : null;
         _sharing.Prepare();
         _previewPanel.PreviewControl.ReconnectPreview(target.Child, saved);
     }

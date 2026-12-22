@@ -30,6 +30,7 @@ internal sealed class CredentialInputDialog : Form
     private static readonly Color AccentColor = PaperFieldSurface.Brass;
     private readonly Font _dialogFont = TheatreTypography.Create(10);
     private readonly WindowsChildSessionCredentialStore _credentialStore;
+    private readonly WindowsLocalAccounts _local = new(StartupElevation.SettingsKey);
     private readonly CredentialSaveCheck _check;
     private readonly TextBox _userNameInput = new();
     private readonly TextBox _domainInput = new();
@@ -312,14 +313,15 @@ internal sealed class CredentialInputDialog : Form
         try
         {
             using var credentials = ReadFields(_userNameInput, _advancedOptionsExpanded ? _domainInput.Text : "", _passwordInput);
+            if (!_local.Matches(_local.Desktop, credentials)) throw new InvalidOperationException(UiText.WrongSavedOwner);
             _rootLayout.Enabled = false;
             _confirmButton.Text = UiText.Verifying;
-            if (!await _check.CanSaveAsync(this, credentials, ShowSaveError) || IsDisposed || !Visible) return;
+            if (!await _check.CanSaveAsync(this, credentials, ShowSaveError, _local.Desktop.Sid) || IsDisposed || !Visible) return;
             _credentialStore.Save(credentials);
             DialogResult = DialogResult.OK;
             Close();
         }
-        catch (Exception exception) when (exception is ArgumentException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             ShowSaveError(exception.Message);
         }

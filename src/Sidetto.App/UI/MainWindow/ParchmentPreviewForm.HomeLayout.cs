@@ -10,11 +10,13 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>绑定检查表的测量与居中布局。窗口宽度、DPI、字号、状态或操作入口改变时重新排版。</summary>
     private void ConfigureHomeLayout(PaperSurface paper, PaperSurface.BufferedTable card, Label title, FlowLayoutPanel commands)
     {
-        var rows = Enumerable.Range(1, card.RowCount - 2).Select(index =>
+        Control Cell(int column, int row) => card.Controls.Cast<Control>()
+            .Single(control => card.GetColumn(control) == column && card.GetRow(control) == row);
+        var rows = Enumerable.Range(2, 8).Select(index =>
         {
-            var icon = (Label)card.GetControlFromPosition(0, index)!;
-            var caption = (Label)card.GetControlFromPosition(1, index)!;
-            Control result = card.GetControlFromPosition(2, index)!;
+            var icon = (Label)Cell(0, index)!;
+            var caption = (Label)Cell(1, index)!;
+            Control result = Cell(2, index)!;
             Label value = result as Label ?? result.Controls.OfType<Label>().Single();
             return (Icon: icon, Caption: caption, Value: value, Action: result.Controls.OfType<Button>().SingleOrDefault());
         }).ToArray();
@@ -27,7 +29,7 @@ internal sealed partial class ParchmentPreviewForm
 
         card.CellPaint += (_, cell) =>
         {
-            if (cell.Row < 1 || cell.Row >= card.RowCount - 1) return;
+            if (!_checksExpanded || cell.Row < 2 || cell.Row > 9) return;
             using Pen line = new(Color.FromArgb(210, 192, 161));
             cell.Graphics.DrawLine(line, cell.CellBounds.Left, cell.CellBounds.Bottom - 1,
                 cell.CellBounds.Right, cell.CellBounds.Bottom - 1);
@@ -87,7 +89,7 @@ internal sealed partial class ParchmentPreviewForm
                     int captionWidth = rows.Max(r => r.Caption.PreferredWidth + r.Caption.Margin.Horizontal);
                     int resultWidth = rows.Max(r => r.Value.PreferredWidth + r.Value.Margin.Horizontal +
                         (r.Action?.Visible == true ? r.Action.PreferredSize.Width + r.Action.Margin.Horizontal : 0));
-                    int bodyWidth = Math.Max(iconWidth + captionWidth + resultWidth,
+                    int bodyWidth = Math.Max(_checksExpanded ? iconWidth + captionWidth + resultWidth : 0,
                         Math.Max(title.PreferredWidth + title.Margin.Horizontal, commands.PreferredSize.Width));
                     int width = Math.Max(wide ? Scaled(680) : card.OrnamentWidth, card.Padding.Horizontal + bodyWidth);
                     // 先解除上一次的约束，缩小 DPI 后的首轮布局也能收回列宽。
@@ -112,6 +114,7 @@ internal sealed partial class ParchmentPreviewForm
                 top + paper.AutoScrollPosition.Y);
         }
 
+        _arrangeLogin = () => Arrange(true);
         paper.Layout += (_, _) => Arrange();
         paper.DpiChangedAfterParent += (_, _) => Arrange(true);
         // 待整个控件树完成原生缩放后，再以最终字号校正间距及按钮，避免缓存到过渡尺寸。

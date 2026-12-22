@@ -143,7 +143,8 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_drawerChild == null || _drawerEntry == null) return;
         var entry = _drawerEntry;
-        if (_drawerChild is not InlineCredentialEditor) _pagePositions[entry] = _drawerChild.CapturePosition();
+        _accountHelp!.Visible = false;
+        if (_drawerChild is not (InlineCredentialEditor or AccountEditor) && entry != _accountsRow) _pagePositions[entry] = _drawerChild.CapturePosition();
         _drawerChild.Dispose();
         _drawerChild = null;
         _drawerEntry = null;

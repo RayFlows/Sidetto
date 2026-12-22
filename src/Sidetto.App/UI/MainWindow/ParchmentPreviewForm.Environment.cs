@@ -174,7 +174,8 @@ internal sealed partial class ParchmentPreviewForm
         if (_checkCredentialText is null || _configureCredentialsButton is null) return;
         try
         {
-            bool saved = _credentialStore.HasSavedCredentials();
+            bool saved = _accounts.Problem == null && SelectedStore.HasSavedCredentials();
+            _loginRow.SetEditableValue(saved ? UiText.SavedLocally : UiText.NoStoredLogin, PaperFieldSurface.EditableInk, SelectedCaption);
             _configureCredentialsButton.Visible = !saved;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText,
                 saved ? CheckResult.Ok : CheckResult.Pending,

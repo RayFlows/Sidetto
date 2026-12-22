@@ -11,7 +11,7 @@ namespace Sidetto.App;
 
 internal sealed class CredentialSaveCheck
 {
-    private readonly Func<WindowsChildSessionCredentials, Task> _verify;
+    private readonly Func<WindowsChildSessionCredentials, Task>? _verify;
 
     /// <summary>同一个窗口一次只提交一份凭据，等待期间暂停使用旧凭据发起连接。</summary>
     internal bool IsChecking { get; private set; }
@@ -19,17 +19,19 @@ internal sealed class CredentialSaveCheck
     /// <summary>正式窗口在后台交给 Windows 验证。窗口测试提供模拟结果，避免向 Windows 提交测试密码。</summary>
     internal CredentialSaveCheck(Func<WindowsChildSessionCredentials, Task>? verify = null)
     {
-        _verify = verify ?? (credentials => Task.Run(() => WindowsChildSessionCredentialVerifier.Verify(credentials)));
+        _verify = verify;
     }
 
     /// <summary>检查通过，或验证服务受限且用户确认继续时，允许原来的编辑页保存本次输入。</summary>
-    internal async Task<bool> CanSaveAsync(Control editor, WindowsChildSessionCredentials credentials, Action<string> showError)
+    internal async Task<bool> CanSaveAsync(Control editor, WindowsChildSessionCredentials credentials, Action<string> showError,
+        string? expectedSid = null)
     {
         if (IsChecking) return false;
         IsChecking = true;
         try
         {
-            await _verify(credentials);
+            if (_verify != null) await _verify(credentials);
+            else await Task.Run(() => WindowsChildSessionCredentialVerifier.Verify(credentials, expectedSid));
             return editor.Visible && !editor.IsDisposed;
         }
         catch (Win32Exception error)

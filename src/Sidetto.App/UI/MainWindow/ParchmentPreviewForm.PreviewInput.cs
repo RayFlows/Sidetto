@@ -95,7 +95,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         CompleteFocusReturn();
         var preview = _previewPanel.PreviewControl;
-        _childShortcut.Sync(_desktopReady && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null,
+        _childShortcut.Sync(!_restricted && _desktopReady && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null,
             _shortcuts[0].Active, _shortcuts[1].Active, _shortcuts[2].Active);
         if (_gameMouse.Channel != null) _gameMouse.SyncCapture(this, preview, CanCaptureGameMouse());
     }
@@ -104,7 +104,7 @@ internal sealed partial class ParchmentPreviewForm
     private void SyncGameMouse()
     {
         var preview = _previewPanel.PreviewControl;
-        bool requested = !_watchGuard && _desktopReady && _relativeMouseToggle?.Checked == true && preview.LoginCompleted && preview.Enabled &&
+        bool requested = !_restricted && !_watchGuard && _desktopReady && _relativeMouseToggle?.Checked == true && preview.LoginCompleted && preview.Enabled &&
             preview.GetConnectionState() == RdpPreviewConnectionState.Connected;
         _gameMouse.Sync(requested ? preview.VerifiedConnectionTarget : null);
     }

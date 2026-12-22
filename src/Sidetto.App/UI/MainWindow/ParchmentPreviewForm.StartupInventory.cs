@@ -28,7 +28,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>进入启动项子页。有快照时立即展示；首次进入时建立清单，之后可随时手动刷新。</summary>
     private void OpenStartupInventory(object? sender, EventArgs e)
     {
-        if (_administrator != true) return;
+        if (_restricted || _administrator != true) return;
         LeaveDrawerPage();
         var preferences = _startupInventory.Preferences();
         _startupSnapshot ??= _startupInventory.Cached();
@@ -90,7 +90,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>启动与手动入口共用一次完整扫描；合并并发请求，扫描并写入成功后替换当前列表。</summary>
     private async Task ScanStartupItemsAsync(string? completedNotice = null)
     {
-        if (_administrator != true || StartupItemsBusy) return;
+        if (_restricted || _administrator != true || StartupItemsBusy) return;
         _startupSnapshot ??= _startupInventory.Cached();
         _scanningStartupItems = true;
         _startupScanNotice = UiText.Scanning;
@@ -137,7 +137,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>从确认时的快照逐项提交。写入在后台执行，结束后一次更新列表、摘要和失败明细。</summary>
     private async Task SetAllStartupAsync(bool allowed)
     {
-        if (_administrator != true || _startupSnapshot == null || StartupItemsBusy) return;
+        if (_restricted || _administrator != true || _startupSnapshot == null || StartupItemsBusy) return;
         var batch = new StartupRuleBatch(_startupSnapshot.Items, allowed);
         if (batch.Candidates.Length == 0) return;
         string title = allowed ? UiText.EnableAll : UiText.DisableAll;
@@ -244,7 +244,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>成功写入并回读后才移动滑块。目标已被其他程序更新时，保留它的新登记并刷新界面。</summary>
     private void ChangeStartupRule(StartupAppRow row, ref StartupEntry current)
     {
-        if (_administrator != true) return;
+        if (_restricted || _administrator != true) return;
         try
         {
             var registrations = _startupInventory.Registrations;

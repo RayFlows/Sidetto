@@ -1,0 +1,241 @@
+// 文件职责：仅通过本机 Windows API 创建用户、核实身份、调整内置组。不更改登录策略或远程桌面用户组。
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using Microsoft.Win32;
+using Sidetto.Core.Sessions;
+using Sidetto.Windows.RemoteDesktop;
+
+namespace Sidetto.App;
+
+internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
+{
+    public LoginAccount Desktop { get; } = CurrentIdentity();
+    private const string Registration = @"SOFTWARE\Sidetto\SessionAccounts";
+    private const string Preference = "ChildAccountSid";
+    private static readonly Lazy<string> Admins = new(() => Group(WellKnownSidType.BuiltinAdministratorsSid));
+    private static readonly Lazy<string> Users = new(() => Group(WellKnownSidType.BuiltinUsersSid));
+
+    /// <summary>用受管理员保护的登记区标识本应用创建的账户，不接受用户偏好指定任意提权目标。</summary>
+    public LoginAccount? Registered
+    {
+        get
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(Registration);
+            return key?.GetValue(Desktop.Sid) switch
+            {
+                null => null,
+                string[] entries when entries is [var sid, var name] => new(name, sid, Environment.MachineName),
+                _ => throw new InvalidOperationException(UiText.LocalChanged)
+            };
+        }
+    }
+
+    public string? SelectedSid
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(settingsKey);
+            return key?.GetValue(Preference) as string;
+        }
+        set
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(settingsKey);
+                key.SetValue(Preference, value ?? Desktop.Sid);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            { throw new InvalidOperationException(UiText.LocalSelectFailed); }
+        }
+    }
+
+    /// <summary>识别当前 Windows 令牌；另行核对宿主所在桌面的登录者，拒绝以其他管理员身份运行。</summary>
+    private static LoginAccount CurrentIdentity()
+    {
+        using var current = WindowsIdentity.GetCurrent();
+        string[] parts = current.Name.Split('\\', 2);
+        if (current.User == null || parts.Length != 2) throw new InvalidOperationException(UiText.UserUnknown);
+        return new(parts[1], current.User.Value, parts[0]);
+    }
+
+    /// <summary>按 WTS 报告的域和用户名检查会话，不把另一个域里的同名用户认作本机用户。</summary>
+    public bool Matches(LoginAccount account, SessionId session) =>
+        string.Equals(ReadWts(session, 5), account.Name, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(ReadWts(session, 7), account.Domain, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>兼容旧版用户名、域和 Microsoft 账户别名，只有同一 SID 才允许复用。</summary>
+    public bool Matches(LoginAccount account, WindowsChildSessionCredentials credential)
+    {
+        string name = credential.UserName;
+        string domain = credential.Domain;
+        if (domain == ".") domain = Environment.MachineName;
+        if (string.Equals(name, account.Name, StringComparison.OrdinalIgnoreCase) &&
+            (domain == "" || string.Equals(account.Domain, domain, StringComparison.OrdinalIgnoreCase))) return true;
+        if (account != Desktop) return false;
+        try
+        {
+            var identity = new NTAccount(domain == "" ? name : $@"{domain}\{name}");
+            return identity.Translate(typeof(SecurityIdentifier)).Value == account.Sid;
+        }
+        catch (SystemException) { return false; }
+    }
+
+    /// <summary>从系统读取 Unicode 会话字段；查询失败不能作为账户为空的证据。</summary>
+    private static string? ReadWts(SessionId session, int field)
+    {
+        if (!WTSQuerySessionInformationW(0, session.Value, field, out nint data, out uint size)) return null;
+        try { return size > 2 ? Marshal.PtrToStringUni(data) : null; }
+        finally { WTSFreeMemory(data); }
+    }
+
+    /// <summary>按内置 SID 查找本地化的组名。</summary>
+    private static string Group(WellKnownSidType type) =>
+        new SecurityIdentifier(type, null).Translate(typeof(NTAccount)).Value.Split('\\').Last();
+
+    /// <summary>只检查名称是否被占用，不读取或修改已有账户的凭据。</summary>
+    public bool Exists(string name) => ReadUser(name) != null;
+
+    /// <summary>每次授权前重新取得实际 SID、名称和禁用标志。</summary>
+    private static (LoginAccount Identity, string? Comment, uint Flags)? ReadUser(string name)
+    {
+        int error = NetUserGetInfo(0, name, 23, out nint data);
+        if (error == 2221) return null;
+        if (error != 0) throw Failure(error);
+        try
+        {
+            var info = Marshal.PtrToStructure<UserInfo23>(data);
+            return (new(Marshal.PtrToStringUni(info.Name)!, new SecurityIdentifier(info.Sid).Value, Environment.MachineName),
+                Marshal.PtrToStringUni(info.Comment), info.Flags);
+        }
+        finally { NetApiBufferFree(data); }
+    }
+
+    /// <summary>阻止对已删除、禁用、改名、同名重建或未登记的账户授予权限。</summary>
+    private void Validate(LoginAccount account)
+    {
+        if (Registered != account || account.Sid == Desktop.Sid || ReadUser(account.Name) is not { } live ||
+            live.Identity != account || (live.Flags & 2) != 0) throw new InvalidOperationException(UiText.LocalChanged);
+    }
+
+    /// <summary>根据实际本地组（包括间接成员）显示类型，不缓存创建时的选择。</summary>
+    public bool IsAdministrator(LoginAccount account)
+    {
+        Validate(account);
+        int error = NetUserGetLocalGroups(0, account.Name, 0, 1, out nint data, -1, out int count, out _);
+        try
+        {
+            if (error != 0) throw Failure(error);
+            for (int i = 0; i < count; i++)
+                if (string.Equals(Marshal.PtrToStringUni(Marshal.ReadIntPtr(data, i * IntPtr.Size)), Admins.Value,
+                    StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+        finally { if (data != 0) NetApiBufferFree(data); }
+    }
+
+    /// <summary>经界面确认后用 NetUserAdd 原子拒绝重名；用一次性创建标记核实新 SID 后再登记。</summary>
+    public void Create(string name, WindowsChildSessionCredentials credential)
+    {
+        if (!StartupElevation.IsAdministrator()) throw new InvalidOperationException(UiText.LocalAdminRequired);
+        using var gate = new Mutex(false, @"Global\Sidetto.CreateAccount." + Desktop.Sid);
+        try { if (!gate.WaitOne(0)) throw new InvalidOperationException(UiText.CredentialsBusy); }
+        catch (AbandonedMutexException) { }
+        try
+        {
+            if (Registered != null || Exists(name)) throw new InvalidOperationException(UiText.LocalNameTaken);
+            using var key = Registry.LocalMachine.CreateSubKey(Registration);
+            string marker = $"Sidetto {Guid.NewGuid():N}";
+            using var password = credential.CopyPassword();
+            nint secret = Marshal.SecureStringToGlobalAllocUnicode(password);
+            try
+            {
+                var user = new UserInfo1 { Name = name, Password = secret, Privilege = 1, Comment = marker, Flags = 0x201 };
+                int error = NetUserAdd(0, 1, ref user, out _);
+                if (error != 0) throw Failure(error);
+            }
+            finally { Marshal.ZeroFreeGlobalAllocUnicode(secret); }
+            try
+            {
+                var created = ReadUser(name);
+                if (created == null || created.Value.Comment != marker || created.Value.Identity.Name != name)
+                    throw new InvalidOperationException();
+                var account = created.Value.Identity;
+                key.SetValue(Desktop.Sid, new[] { account.Sid, account.Name }, RegistryValueKind.MultiString);
+                UpdateGroup(account, Users.Value, true);
+            }
+            catch (Exception ex) when (ex is SystemException or InvalidDataException)
+            { throw new InvalidOperationException(string.Format(UiText.LocalPartial, name)); }
+        }
+        finally { gate.ReleaseMutex(); }
+    }
+
+    /// <summary>仅调整已登记的独立账户在管理员组中的直接成员身份。</summary>
+    public void SetAdministrator(LoginAccount account, bool enabled) => UpdateGroup(account, Admins.Value, enabled);
+
+    /// <summary>用 SID 而非可能已被替换的用户名变更单个成员，保留其他组。</summary>
+    private void UpdateGroup(LoginAccount account, string group, bool add)
+    {
+        if (!StartupElevation.IsAdministrator()) throw new InvalidOperationException(UiText.LocalAdminRequired);
+        Validate(account);
+        var sid = new SecurityIdentifier(account.Sid);
+        byte[] bytes = new byte[sid.BinaryLength];
+        sid.GetBinaryForm(bytes, 0);
+        var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try
+        {
+            nint member = handle.AddrOfPinnedObject();
+            int result = add ? NetLocalGroupAddMembers(0, group, 0, ref member, 1)
+                : NetLocalGroupDelMembers(0, group, 0, ref member, 1);
+            if (result != 0 && !(add && result == 1378)) throw Failure(result);
+        }
+        finally { handle.Free(); }
+    }
+
+    /// <summary>只显示错误码和可操作提示，避免在日志中包含系统调用的参数。</summary>
+    private static InvalidOperationException Failure(int error) => new(error switch
+    {
+        5 => UiText.LocalAdminRequired,
+        1379 or 2223 or 2224 => UiText.LocalNameTaken,
+        2202 => UiText.InvalidLocalName,
+        2245 or 1325 => UiText.LocalPasswordPolicy,
+        _ => string.Format(UiText.LocalWinError, error)
+    });
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct UserInfo1
+    {
+        public string Name;
+        public nint Password;
+        public uint Age, Privilege;
+        public nint Home;
+        public string Comment;
+        public uint Flags;
+        public nint Script;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UserInfo23
+    {
+        public nint Name, FullName, Comment;
+        public uint Flags;
+        public nint Sid;
+    }
+
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetUserAdd(nint server, int level, ref UserInfo1 info, out uint parameter);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetUserGetInfo(nint server, string name, int level, out nint buffer);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetUserGetLocalGroups(nint server, string user, int level, int flags, out nint data,
+        int size, out int count, out int total);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetLocalGroupAddMembers(nint server, string group, int level, ref nint sid, int count);
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NetLocalGroupDelMembers(nint server, string group, int level, ref nint sid, int count);
+    [DllImport("netapi32.dll")]
+    private static extern int NetApiBufferFree(nint data);
+    [DllImport("wtsapi32.dll", ExactSpelling = true)]
+    private static extern bool WTSQuerySessionInformationW(nint server, uint session, int field, out nint data, out uint size);
+    [DllImport("wtsapi32.dll", ExactSpelling = true)]
+    private static extern void WTSFreeMemory(nint data);
+}

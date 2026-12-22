@@ -32,7 +32,9 @@ internal sealed partial class ParchmentPreviewForm
         _recovery.Cancel();
         try
         {
-            e.Cancel = !PreviewClose.Confirm(ReadCloseState, AskClose, _sessionTerminator.LogoffCurrentChildSession, AskKeepChild);
+            var account = _displayAccount;
+            e.Cancel = !PreviewClose.Confirm(ReadCloseState, AskClose, id =>
+                SignOutVerified(account ?? throw new InvalidOperationException(UiText.OwnerMismatch), id), AskKeepChild);
             if (!e.Cancel) CancelRemoteControl();
         }
         catch (Exception ex) when (IsDisplayable(ex))
@@ -57,6 +59,7 @@ internal sealed partial class ParchmentPreviewForm
         }
         if (control.VerifiedConnectionTarget is not { } bound) return (true, null);
         var child = _sessionInspector.TryGetChildSession();
+        if (_accounts.Problem != null || _displayAccount != _connectingAccount) return (true, null);
         return (true, SessionStatus.MatchesChild(child, bound, _sessionInspector.GetCurrentSession) ? bound : null);
     }
 
@@ -85,7 +88,7 @@ internal sealed partial class ParchmentPreviewForm
     private bool AskClose(SessionId? target)
     {
         string message = target is { } id
-            ? string.Format(UiText.CloseSignOut, id.Value)
+            ? string.Format(UiText.SignOutId, id.Value) + "\n\n" + string.Format(UiText.AccountSignOut, _accounts.Selected.Name)
             : UiText.CloseUnverified;
         return PaperDialog.Confirm(this, string.Format(UiText.CloseTitle, Program.DisplayName), message, target.HasValue ? UiText.SignOutClose : UiText.DisconnectClose);
     }

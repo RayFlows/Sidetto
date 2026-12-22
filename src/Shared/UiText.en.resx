@@ -3095,4 +3095,154 @@ If a script is running, we recommend choosing Later.</value>
   <data name="PackageManaged" xml:space="preserve">
     <value>Managed by the app package</value>
   </data>
+  <data name="ChildAccounts" xml:space="preserve">
+    <value>Session account</value>
+  </data>
+  <data name="DesktopAccount" xml:space="preserve">
+    <value>Main desktop</value>
+  </data>
+  <data name="OwnAccount" xml:space="preserve">
+    <value>Separate account</value>
+  </data>
+  <data name="CreateOwn" xml:space="preserve">
+    <value>Create local account</value>
+  </data>
+  <data name="DesktopData" xml:space="preserve">
+    <value>Use the same app settings and sign-ins as your desktop.</value>
+  </data>
+  <data name="SeparateData" xml:space="preserve">
+    <value>Keep app settings and sign-ins separate.</value>
+  </data>
+  <data name="SeparateInfo" xml:space="preserve">
+    <value>Some apps share data or only open once per Windows account. A separate account gives apps like Edge their own profile and sign-ins on each desktop.</value>
+  </data>
+  <data name="SeparateLimits" xml:space="preserve">
+    <value>You may need to reinstall apps or sign in again. Some apps allow only one instance per PC.</value>
+  </data>
+  <data name="SessionRetained" xml:space="preserve">
+    <value>Reconnect to resume your desktop. Save your work and sign out of the session before switching accounts.</value>
+  </data>
+  <data name="AccountSignOut" xml:space="preserve">
+    <value>All programs in the child session for “{0}” will close. Unsaved work will be lost. The Windows account and saved files will remain.</value>
+  </data>
+  <data name="ChecksPassed" xml:space="preserve">
+    <value>System checks passed</value>
+  </data>
+  <data name="ChecksReview" xml:space="preserve">
+    <value>Review system checks</value>
+  </data>
+  <data name="LocalAccountName" xml:space="preserve">
+    <value>Windows username</value>
+  </data>
+  <data name="LocalNameReset" xml:space="preserve">
+    <value>Restore suggested name</value>
+  </data>
+  <data name="NewSecret" xml:space="preserve">
+    <value>Set a password for the new account</value>
+  </data>
+  <data name="SameSecret" xml:space="preserve">
+    <value>Saved. Leave blank to keep it.</value>
+  </data>
+  <data name="ChooseRole" xml:space="preserve">
+    <value>Account type</value>
+  </data>
+  <data name="ChangeRole" xml:space="preserve">
+    <value>Change account type</value>
+  </data>
+  <data name="RoleAdminHint" xml:space="preserve">
+    <value>For apps that require admin access. Windows still controls elevation.</value>
+  </data>
+  <data name="RoleStandardHint" xml:space="preserve">
+    <value>Elevation requires administrator credentials.</value>
+  </data>
+  <data name="StoreHere" xml:space="preserve">
+    <value>Save on this PC</value>
+  </data>
+  <data name="StoreNote" xml:space="preserve">
+    <value>Stored in Windows Credential Manager on this PC.</value>
+  </data>
+  <data name="NoStoredLogin" xml:space="preserve">
+    <value>Not saved</value>
+  </data>
+  <data name="ConnectOnce" xml:space="preserve">
+    <value>Connect once</value>
+  </data>
+  <data name="ConfirmOwn" xml:space="preserve">
+    <value>Create and select</value>
+  </data>
+  <data name="NewLocalNote" xml:space="preserve">
+    <value>Create a local Windows account on this PC.</value>
+  </data>
+  <data name="ChangeLocalNote" xml:space="preserve">
+    <value>Keep the account name and files on this PC.</value>
+  </data>
+  <data name="ConfirmLocalCreate" xml:space="preserve">
+    <value>Create a local Windows account “{0}” as {1} and add it to Users.</value>
+  </data>
+  <data name="ConfirmLocalChange" xml:space="preserve">
+    <value>Change “{0}” to {1}. Its name and files will stay the same.</value>
+  </data>
+  <data name="AdminGrant" xml:space="preserve">
+    <value>Membership in Administrators allows system changes subject to Windows UAC and may allow Remote Desktop sign-in under local policy.</value>
+  </data>
+  <data name="StandardGrant" xml:space="preserve">
+    <value>Standard privileges only. No additional remote sign-in rights are granted. Policy may prevent unlocking after disconnect.</value>
+  </data>
+  <data name="RemoveAdmin" xml:space="preserve">
+    <value>Remove from Administrators. Other groups and system policies will stay unchanged.</value>
+  </data>
+  <data name="InvalidLocalName" xml:space="preserve">
+    <value>Enter a valid Windows username (1–20 characters). Avoid special characters and trailing periods.</value>
+  </data>
+  <data name="LocalNameTaken" xml:space="preserve">
+    <value>That name is in use. Choose another. The existing account and permissions are unchanged.</value>
+  </data>
+  <data name="LocalPasswordPolicy" xml:space="preserve">
+    <value>Windows rejected the password. Check length, complexity and policy.</value>
+  </data>
+  <data name="LocalAdminRequired" xml:space="preserve">
+    <value>Reopen Sidetto as administrator using the same desktop account and confirm the Windows UAC prompt.</value>
+  </data>
+  <data name="LocalChanged" xml:space="preserve">
+    <value>The separate account was renamed, removed, disabled, or could not be verified. Check it in Windows or select the main account when no session exists.</value>
+  </data>
+  <data name="OwnerMismatch" xml:space="preserve">
+    <value>Could not verify the session owner. Check the original session and account in Windows.</value>
+  </data>
+  <data name="WrongSavedOwner" xml:space="preserve">
+    <value>The credentials do not match the selected account. Enter credentials for this account.</value>
+  </data>
+  <data name="SessionBlocked" xml:space="preserve">
+    <value>A session exists or is connecting. Save your work and sign out of the original session first.</value>
+  </data>
+  <data name="CrossUnavailable" xml:space="preserve">
+    <value>Assistant, game mouse, startup management, remote recovery and clipboard sharing are unavailable across accounts. Audio stays in this window.</value>
+  </data>
+  <data name="LocalCreated" xml:space="preserve">
+    <value>Created “{0}”.</value>
+  </data>
+  <data name="LocalPartial" xml:space="preserve">
+    <value>Created “{0}”, but registration or group setup is incomplete. Check Windows accounts and groups. If listed, continue in Session account.</value>
+  </data>
+  <data name="LocalSaveFailed" xml:space="preserve">
+    <value>Account created. Credentials could not be saved. Set them in Sign-in credentials.</value>
+  </data>
+  <data name="LocalSelectFailed" xml:space="preserve">
+    <value>Could not save your selection. Try again in Session account.</value>
+  </data>
+  <data name="LocalWinError" xml:space="preserve">
+    <value>Windows could not complete the operation ({0}). Check local accounts, groups and password policy.</value>
+  </data>
+  <data name="LogonRightDenied" xml:space="preserve">
+    <value>Windows denied this logon type. Ask an administrator to check Remote Desktop allow and deny policies. Remote Desktop Users can grant regular remote access. Sidetto does not add it automatically.</value>
+  </data>
+  <data name="UnlockPolicyHint" xml:space="preserve">
+    <value>Locked · If the logon type is denied, check Remote Desktop sign-in policy</value>
+  </data>
+  <data name="StandardRole" xml:space="preserve">
+    <value>Standard user</value>
+  </data>
+  <data name="ExistingChildData" xml:space="preserve">
+    <value>Disconnected. Your programs are still running.</value>
+  </data>
 </root>

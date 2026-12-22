@@ -24,7 +24,7 @@ internal sealed partial class ParchmentPreviewForm
     private int _observedSessionId;
 
     /// <summary>接收会话通知时只看当前权限和用户选择，侧栏关闭后仍可接回主桌面。</summary>
-    internal bool ParentRecoveryEnabled => _administrator == true && _recoveryRequested;
+    internal bool ParentRecoveryEnabled => !_restricted && _administrator == true && _recoveryRequested;
 
     /// <summary>说明这里的断开指从另一台设备登录本机的 Windows 远程桌面连接。</summary>
     private void AddRecoverySettings(TableLayoutPanel options)
@@ -44,6 +44,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>按当前令牌更新开关与警示。临时限制只影响本次运行，保留用户已保存的偏好。</summary>
     private void ApplyRecoveryPrivilege(bool allowed)
     {
+        allowed &= !_restricted;
         if (!allowed) _recovery.Cancel();
         if (_recoverParent == null || _recoveryWarning == null) return;
         _recoverParent.CheckedChanged -= ChangeRecoveryPreference;

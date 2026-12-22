@@ -17,7 +17,7 @@ internal sealed partial class ParchmentPreviewForm
     private PaperInfoButton? _toDeskWarning;
 
     /// <summary>关闭设置页后，仍按当前窗口的权限和用户选择检查 ToDesk。</summary>
-    private bool ToDeskAvailable => _remoteApps.ToDesk && _administrator == true;
+    private bool ToDeskAvailable => !_restricted && !_singleUseLogin && _remoteApps.ToDesk && _administrator == true;
     internal bool ToDeskEnabled => ToDeskAvailable && _toDeskRequested;
 
     /// <summary>远控每次新连都可能重新选择桌面。其他设备已在主桌面时保留现有连接。</summary>

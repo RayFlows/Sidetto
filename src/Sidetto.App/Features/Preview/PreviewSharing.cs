@@ -13,6 +13,7 @@ internal sealed class PreviewSharing : IDisposable
     private readonly ChildSessionPreviewControl _preview;
     private readonly PreviewPreferences _preferences;
     private readonly Action<string, LogLevel> _log;
+    private readonly CheckBox _clipboard;
     private long _nextCheck;
     private bool _deviceUnavailable;
 
@@ -20,6 +21,7 @@ internal sealed class PreviewSharing : IDisposable
     internal PreviewSharing(ChildSessionPreviewControl preview, PreviewPreferences preferences,
         CheckBox mute, CheckBox clipboard, Action<string, LogLevel> log)
     {
+        _clipboard = clipboard;
         _preview = preview;
         _preferences = preferences;
         _log = log;
@@ -30,7 +32,19 @@ internal sealed class PreviewSharing : IDisposable
         preview.Disposed += (_, _) => Dispose();
     }
 
-    /// <summary>在每次连接前准备本机播放。系统没有可用输出设备时仍允许连接子会话。</summary>
+    /// <summary>切换账户时只更新控件和下次重定向参数，不覆盖主桌面偏好。</summary>
+    internal void SetSeparate(bool separate)
+    {
+        _clipboard.CheckedChanged -= ChangeClipboard;
+        try
+        {
+            _clipboard.Enabled = !separate;
+            _clipboard.Checked = _preview.ShareClipboard = !separate && _preferences.ShareClipboard;
+        }
+        finally { _clipboard.CheckedChanged += ChangeClipboard; }
+    }
+
+    /// <summary>按当前播放设置准备声音。</summary>
     internal void Prepare()
     {
         _nextCheck = 0;

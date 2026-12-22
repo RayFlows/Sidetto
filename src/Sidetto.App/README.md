@@ -5,9 +5,15 @@
 ## 从打开 Sidetto 到连进子会话，中间发生了什么？
 
 1. [Program.cs](./Program.cs) 先读一下您有没有开「启动时请求管理员权限」，再打开主窗口。我们平时看到的这个窗口叫 [ParchmentPreviewForm](./UI/MainWindow/ParchmentPreviewForm.cs)。
-2. `BuildCenterCard` 把首页的环境检查表画出来，`RefreshSessionStatus` 定期去读本机的会话情况。所以就算您没点过「连接」，这里也能看到之前开过的子会话。
-3. 您点「连接」之后，`ConnectPreview` 会先看有没有保存过登录凭据。如果没保存，第一次会直接打开「登录凭据」这个页面，之后再点就会询问您要不要直接连接。（\*如果您之前选了直接连接并勾了「不再提示」，就会跳过这一步。）
+2. [子会话登录](./UI/MainWindow/ParchmentPreviewForm.Accounts.cs)默认选择主桌面账户。环境检查可以展开；已有子会话时，[账户模型](./Features/Accounts/SessionAccounts.cs)先核对主桌面和原会话身份，断开连接后仍然回到原账户。要换账户，先保存工作并确认注销。
+3. [登录凭据](./Features/Accounts/AccountVault.cs)保留主桌面的旧目标，独立账户按 SID 单独保存。主桌面没保存时沿用原来的登录引导。独立账户没保存时需要输入该账户密码，可选「仅本次连接」。
 4. 确认连接后，`StartPreviewConnection` 会先把侧栏收起来，再调用 [Sidetto.Windows](../Sidetto.Windows/README.md) 里的 RDP 控件。接下来要显示登录界面还是直接显示子会话的桌面，就看这次连接的实际情况了。
+
+## 独立账户有哪些边界？
+
+[创建和变更类型](./Features/Accounts/AccountEditor.cs)都需要确认，且要求以主桌面原账户通过 Windows UAC 运行 Sidetto。[Windows 本机操作](./Features/Accounts/WindowsLocalAccounts.cs)只给本次创建并登记的 SID 设置组，不接管同名用户，不改远程桌面用户组或登录策略。普通用户第一次登录成功，不代表重连后能解锁；遇到 `0xC000015B` 时请管理员核对远程桌面登录策略。
+
+独立账户暂不使用助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享；静音作用于本窗口。切回主桌面账户会恢复原偏好。内存和离屏用例见 [SessionAccountsTests](../../tests/Sidetto.App.Tests/SessionAccountsTests.cs) 和 [AccountLayoutTests](../../tests/Sidetto.App.Tests/AccountLayoutTests.cs)。
 
 ## 已经打开了 Sidetto，再点一次快捷方式呢？
 

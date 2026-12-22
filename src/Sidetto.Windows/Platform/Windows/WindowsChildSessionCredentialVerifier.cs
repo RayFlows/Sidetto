@@ -20,7 +20,10 @@ public static class WindowsChildSessionCredentialVerifier
     /// <param name="credentials">本次填写的凭据，调用结束前由调用方保持有效。</param>
     /// <exception cref="ArgumentException">账户和域的填写格式有误。</exception>
     /// <exception cref="Win32Exception">验证未通过或 Windows 无法完成验证，具体原因见 NativeErrorCode。</exception>
-    public static void Verify(WindowsChildSessionCredentials credentials)
+    public static void Verify(WindowsChildSessionCredentials credentials) => Verify(credentials, null);
+
+    /// <summary>保存前比对 Windows 返回的令牌，防止同名本机账户和域账户混用。</summary>
+    internal static void Verify(WindowsChildSessionCredentials credentials, string? expectedSid)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         var (user, domain) = ResolveAccount(credentials.UserName, credentials.Domain);
@@ -33,6 +36,11 @@ public static class WindowsChildSessionCredentialVerifier
             using (token)
             {
                 if (!accepted) throw new Win32Exception(error, UiText.CheckCredentialError);
+                if (expectedSid != null)
+                {
+                    using var verified = new System.Security.Principal.WindowsIdentity(token.DangerousGetHandle());
+                    if (verified.User?.Value != expectedSid) throw new InvalidOperationException(UiText.WrongSavedOwner);
+                }
             }
         }
         finally { Marshal.ZeroFreeGlobalAllocUnicode(buffer); }
