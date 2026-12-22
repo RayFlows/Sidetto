@@ -62,8 +62,10 @@ internal sealed partial class ParchmentPreviewForm
                     title.MinimumSize = new Size(0, Scaled(compact ? 50 : 55));
                     int commandGap = Scaled(compact ? 14 : 19);
                     commands.Margin = new Padding(0, commandGap, 0, commandGap);
-                    _connectButton!.MinimumSize = new Size(Scaled(138), Scaled(38));
-                    _connectButton.Margin = new Padding(0, 0, Scaled(8), 0);
+                    bool compactActions = narrow && _homeSignOut.Visible;
+                    _connectButton!.MinimumSize = new Size(Scaled(compactActions ? 112 : 138), Scaled(38));
+                    _homeSignOut.MinimumSize = new Size(Scaled(compactActions ? 96 : 112), Scaled(38));
+                    _connectButton.Margin = _homeSignOut.Margin = new Padding(0, 0, Scaled(8), 0);
                     _homeSettings!.MinimumSize = new Size(Scaled(112), Scaled(38));
                     int iconWidth = Math.Max(Scaled(22), rows.Max(r =>
                         TextRenderer.MeasureText(r.Icon.Text, r.Icon.Font).Width + r.Icon.Margin.Horizontal));

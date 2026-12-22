@@ -69,6 +69,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private Label?  _checkCredentialIcon, _checkCredentialText;
     private Button? _enableChildButton, _configureCredentialsButton;
     private Button? _connectButton;
+    private Button _homeSignOut = null!;
     private readonly ToolTip _commandHints = new();
     private Control? _sessionCommands;
     private Button? _credentialsRow;
@@ -330,13 +331,13 @@ internal sealed partial class ParchmentPreviewForm : Form
         FlowLayoutPanel commands = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.None, Margin = Padding.Empty,
             WrapContents = false, BackColor = Color.Transparent };
         commands.Controls.Add(_connectButton);
-        Button advanced = MakePaperCommand(UiText.Advanced, ToggleSettings);
-        _homeSettings = advanced;
-        advanced.AutoSize = true;
-        advanced.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        advanced.MinimumSize = new Size(112, 38);
-        advanced.Margin = Padding.Empty;
-        commands.Controls.Add(advanced);
+        _homeSignOut = MakePaperCommand(UiText.SignOutChild, LogoffChildSession);
+        _homeSignOut.ForeColor = StatusErr;
+        _homeSignOut.AccessibleName = UiText.SignOutAction;
+        _homeSignOut.Visible = _homeSignOut.Enabled = false;
+        commands.Controls.Add(_homeSignOut);
+        _homeSettings = MakePaperCommand(UiText.Advanced, ToggleSettings);
+        commands.Controls.Add(_homeSettings);
         card.Controls.Add(commands, 0, card.RowCount - 1);
         card.ResumeLayout(true);
         ConfigureHomeLayout(container, card, title, commands);
@@ -397,7 +398,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         {
             Text = text, Font = _bodyFont, ForeColor = TextMuted,
             FlatStyle = FlatStyle.Flat, BackColor = Color.Transparent,
-            Size = new Size(120, 36), Margin = new Padding(2, 2, 6, 2),
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(112, 38), Margin = Padding.Empty,
         };
         button.FlatAppearance.MouseOverBackColor = PaperFieldSurface.Hover;
         button.Click += action;
@@ -794,8 +796,10 @@ internal sealed partial class ParchmentPreviewForm : Form
             RequireDisplayedAccount();
             var account = _accounts.Selected;
             _accounts.Require(account, child.Id);
-            if (!PaperDialog.Confirm(this, string.Format(UiText.SignOutId, child.Id.Value),
-                string.Format(UiText.AccountSignOut, account.Name), UiText.SignOutChild)) return;
+            using var dialog = new PaperDialog(Program.DisplayName, string.Format(UiText.SignOutId, child.Id.Value),
+                string.Format(UiText.AccountSignOut, account.Name));
+            dialog.AddConfirmation(UiText.SignOutChild);
+            if (_showAccountDialog(dialog) != DialogResult.OK) return;
             _awaitingReconnect = false;
             CancelRemoteControl();
             _recovery.Cancel();
@@ -949,9 +953,8 @@ internal sealed partial class ParchmentPreviewForm : Form
             if (disconnected && !_remoteControl.Active) _singleUseLogin = false;
             if (!disconnected && child is { IsDesktopReady: true })
                 _accounts.Require(_connectingAccount ?? throw new InvalidOperationException(UiText.OwnerMismatch), _expectedSession ?? child.Id);
+            ShowHomeSessionActions(_accounts.Existing.HasValue);
             PresentAccount();
-            if (_connectButton != null)
-                _connectButton.Text = SessionStatus.ExistingChildId(child, parent.Id).HasValue ? UiText.Reconnect : UiText.Connect;
             string windowsStatus = SessionStatus.Summary(enabled, parent, child);
             if (_lastWindowsSessionStatus != windowsStatus)
             {
@@ -1056,7 +1059,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             if (!childWasRead)
             {
                 UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, UiText.CannotConfirm);
-                if (_connectButton != null) _connectButton.Text = UiText.Connect;
+                ShowHomeSessionActions(false);
             }
             _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, ex.Message));
             SwitchMainView(RdpPreviewConnectionState.Disconnected);
@@ -1206,11 +1209,19 @@ internal sealed partial class ParchmentPreviewForm : Form
         if (_watchGuard) FocusWatchSurface();
     }
 
-    /// <summary>让侧栏按钮和标题栏菜单使用同一份可操作状态。目标失效时同时禁用两个注销入口。</summary>
+    /// <summary>只有主桌面仍保留子会话时，才在重新连接旁显示注销入口。</summary>
+    private void ShowHomeSessionActions(bool retained)
+    {
+        if (_connectButton != null) _connectButton.Text = retained ? UiText.Reconnect : UiText.Connect;
+        _homeSignOut.Visible = retained;
+    }
+
+    /// <summary>首页、侧栏和标题栏菜单共用注销校验。首页仅在连接已断开时开放注销。</summary>
     internal void UpdateSessionCommands(bool canDisconnect, bool canLogoff)
     {
         _canDisconnect = canDisconnect;
         _canLogoff = canLogoff;
+        _homeSignOut.Enabled = canLogoff && !canDisconnect;
         if (_disconnectCommand != null) _disconnectCommand.Enabled = canDisconnect;
         if (_logoffCommand != null) _logoffCommand.Enabled = canLogoff;
         if (_credentialSignOut is { IsDisposed: false }) _credentialSignOut.Enabled = canLogoff;

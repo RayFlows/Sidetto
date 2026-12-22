@@ -199,6 +199,16 @@ public sealed class AccountLayoutTests
         panel.PerformLayout();
         var cards = controls.OfType<AccountChoice>().Where(x => x.Visible).OrderBy(x => x.Top).ToArray();
         var connect = controls.OfType<Button>().Single(x => x.Text == (disconnected ? UiText.Reconnect : UiText.Connect));
+        var signOut = controls.OfType<Button>().Single(x => x.Text == UiText.SignOutChild);
+        Assert.AreEqual(disconnected, signOut.Visible);
+        if (disconnected)
+        {
+            var advanced = controls.OfType<Button>().Single(x => x.Text == UiText.Advanced);
+            Assert.AreSame(connect.Parent, signOut.Parent);
+            Assert.IsTrue(connect.Right < signOut.Left && signOut.Right < advanced.Left);
+            Assert.AreEqual(connect.Top, signOut.Top);
+            Assert.AreEqual(connect.Height, signOut.Height);
+        }
         Render(panel, $"home-{language}-{disconnected}-{both}");
         Assert.HasCount(disconnected ? 1 : both ? 3 : 2, cards);
         var login = controls.OfType<SettingsActionRow>().Single(b => b.Text == UiText.Credentials);
@@ -236,6 +246,66 @@ public sealed class AccountLayoutTests
         deck.ShowChecks(false, animate: true);
         deck.ShowChecks(false, animate: false);
         Assert.IsTrue(login.Visible && !mainStatus.Visible);
+        Assert.IsFalse(form.IsHandleCreated);
+    }
+
+    /// <summary>用离屏首页点击注销并取消，切换内存快照验证身份失配和会话结束。绝不提交注销。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN", false)]
+    [DataRow("zh-CN", true)]
+    [DataRow("en-US", false)]
+    [DataRow("en-US", true)]
+    public void DisconnectedHomeOffersSignOutForTheOriginalSession(string language, bool separate)
+    {
+        using var culture = new Language(language);
+        var local = new FakeAccounts();
+        var account = separate ? new LoginAccount("Sidetto-Standard", "standard", "test") : local.Desktop;
+        if (separate) local.Accounts.Add(account);
+        local.ChildSid = account.Sid;
+        int confirmations = 0;
+        using var form = OfflineForm(local, prompt: dialog =>
+        {
+            confirmations++;
+            Assert.IsFalse(dialog.IsHandleCreated);
+            Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+            Assert.AreEqual(DialogResult.Cancel, dialog.CancelButton!.DialogResult);
+            var labels = All(dialog).OfType<Label>().Select(b => b.Text).ToArray();
+            Assert.Contains(string.Format(UiText.SignOutId, FakeAccounts.Child.Id.Value), labels);
+            Assert.Contains(string.Format(UiText.AccountSignOut, account.Name), labels);
+            return DialogResult.Cancel;
+        });
+        using var home = new Panel { Size = new(424, 545) };
+        using var host = new Panel { Size = new(352, 790) };
+        MountDrawer(form, home, host);
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        void Refresh() => typeof(ParchmentPreviewForm).GetMethod("RefreshSessionStatus", fields)!.Invoke(form, null);
+        // 仅模拟预览控件准备就绪，不创建 ActiveX，不发起连接。
+        typeof(ParchmentPreviewForm).GetField("_rdpPrepared", fields)!.SetValue(form, true);
+        Refresh();
+        var controls = All(home).OfType<Button>().ToArray();
+        var accounts = controls.Single(b => b.Text == UiText.LoginAccounts);
+        if (accounts.Visible) accounts.PerformClick();
+        var connect = controls.Single(b => b.Text == UiText.Reconnect);
+        var signOut = controls.Single(b => b.Text == UiText.SignOutChild);
+        Assert.IsTrue(signOut.Visible && signOut.Enabled && connect.Enabled);
+        Assert.IsTrue(connect.Parent!.Width <= home.Width);
+        Render(home, $"signout-{language}-{separate}");
+        home.Width = 776;
+        Render(home, $"reconnect-{language}-{separate}");
+        signOut.PerformClick();
+        Assert.AreEqual(1, confirmations);
+        Assert.AreEqual(account.Sid, local.ChildSid);
+        Assert.AreEqual(UiText.Reconnect, connect.Text);
+        Assert.IsTrue(signOut.Enabled && connect.Enabled);
+        local.ChildSid = "unknown";
+        Refresh();
+        Assert.IsFalse(signOut.Enabled);
+        signOut.PerformClick();
+        Assert.AreEqual(1, confirmations);
+        local.ChildSid = null;
+        Refresh();
+        Assert.AreEqual(UiText.Connect, connect.Text);
+        Assert.IsFalse(signOut.Visible);
         Assert.IsFalse(form.IsHandleCreated);
     }
 
