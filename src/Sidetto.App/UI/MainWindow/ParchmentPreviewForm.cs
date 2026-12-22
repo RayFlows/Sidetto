@@ -735,7 +735,7 @@ internal sealed partial class ParchmentPreviewForm : Form
                 SelectedStore.Delete();
                 RefreshCredentialCheck();
                 AppendLog(UiText.DeletedLocally, LogLevel.Warning);
-            }, target, _accounts.Separate, NavigateBack, credentials =>
+            }, target, _accounts.Separate, credentials =>
             {
                 VerifyOwner();
                 StartPreviewConnection(credentials, UiText.ConnectOnce, once: true);

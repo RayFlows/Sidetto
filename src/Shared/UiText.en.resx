@@ -3162,10 +3162,10 @@ If a script is running, we recommend choosing Later.</value>
     <value>For everyday use. System changes need administrator approval.</value>
   </data>
   <data name="StoreHere" xml:space="preserve">
-    <value>Save on this PC</value>
+    <value>Remember password</value>
   </data>
   <data name="StoreNote" xml:space="preserve">
-    <value>Stored in Windows Credential Manager on this PC.</value>
+    <value>Windows Credential Manager will store the password on this PC for future connections.</value>
   </data>
   <data name="NoStoredLogin" xml:space="preserve">
     <value>Not saved</value>
@@ -3272,6 +3272,15 @@ If this PC restricts remote sign-in for standard users, reconnecting may fail.</
   </data>
   <data name="LocalDomainNote" xml:space="preserve">
     <value>Local account · {0}
-This PC manages the account. Its computer name is the sign-in domain.</value>
+The PC name is the sign-in domain.</value>
+  </data>
+  <data name="NoStoreNote" xml:space="preserve">
+    <value>Create the account without saving its password. Enter it again when you connect.</value>
+  </data>
+  <data name="PasswordSaved" xml:space="preserve">
+    <value>Password saved</value>
+  </data>
+  <data name="LoginActionsNote" xml:space="preserve">
+    <value>Save for future sign-ins. Connect once signs in now without saving this password.</value>
   </data>
 </root>

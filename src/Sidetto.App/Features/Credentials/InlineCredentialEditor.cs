@@ -23,21 +23,18 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private readonly SettingsCaption _feedback = new();
     private readonly Action<WindowsChildSessionCredentials> _save;
     private readonly Action _delete;
-    private readonly Action? _keep;
-    private readonly Action<WindowsChildSessionCredentials>? _once;
-    private readonly SettingsSwitch _remember;
+    private readonly SettingsActionRow? _connectOnce;
     private readonly PasswordVisibilityButton _eye;
     private readonly LoginAccount? _owner;
     private readonly bool _separate;
     private readonly Action<WindowsChildSessionCredentials>? _validateOwner;
-    private bool _hasSaved;
     private readonly SettingsActionRow _remove;
     private readonly FlowLayoutPanel _confirm = new();
 
     /// <summary>建立登录凭据设置页。所有入口都提供相同的保存操作，存在保存项时开放删除。</summary>
     internal InlineCredentialEditor(Font font, Font smallFont, bool hasSavedCredentials,
         CredentialSaveCheck check, Action<WindowsChildSessionCredentials> save, Action delete, LoginAccount? owner = null, bool separate = false,
-        Action? keep = null, Action<WindowsChildSessionCredentials>? once = null,
+        Action<WindowsChildSessionCredentials>? once = null,
         Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false)
     {
         Font = font;
@@ -47,10 +44,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _delete = delete;
         _owner = owner;
         _validateOwner = validateOwner;
-        _hasSaved = hasSavedCredentials;
         _separate = separate;
-        _keep = keep;
-        _once = once;
         if (owner != null) { _account.Text = owner.Name; _account.ReadOnly = true; }
         _eye = new PasswordVisibilityButton(_password);
         TableLayoutPanel stack = new() { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -76,8 +70,6 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         domainRow.Visible = _advanced.Checked;
         _fields.AddRow(domainRow);
         _advanced.CheckedChanged += (_, _) => domainRow.Visible = _advanced.Checked;
-        _remember = new SettingsSwitch(UiText.StoreHere, font) { Checked = true, Visible = once != null };
-        _fields.AddRow(_remember);
         _hint = SettingsCaption.Footnote(CredentialPasswordHelp.PasswordHint, smallFont);
         stack.Controls.Add(_hint);
         foreach (var field in new[] { _account, _password, _domain }) field.TextChanged += ClearError;
@@ -92,12 +84,16 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
 
         var actions = new SettingsList(6, 2);
         stack.Controls.Add(actions);
-        _submit = new SettingsActionRow(UiText.SaveCredentials, font, Submit);
+        _submit = new SettingsActionRow(UiText.SaveCredentials, font, (_, _) => Submit());
         actions.AddRow(_submit);
+        if (once != null)
+        {
+            _connectOnce = new SettingsActionRow(UiText.ConnectOnce, font, (_, _) => Submit(once));
+            actions.AddRow(_connectOnce);
+        }
         _remove = new SettingsActionRow(UiText.DeleteSavedCredentials, font, (_, _) => SetConfirmation(true))
             { Visible = hasSavedCredentials, ForeColor = Color.FromArgb(137, 65, 52) };
         actions.AddRow(_remove);
-        _remember.CheckedChanged += (_, _) => UpdateAction();
         _password.TextChanged += (_, _) => UpdateAction();
         UpdateAction();
         _feedback.AutoSize = true;
@@ -113,14 +109,14 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _confirm.Controls.Add(ConfirmationButton(UiText.Cancel, (_, _) => SetConfirmation(false)));
         _confirm.Controls.Add(ConfirmationButton(UiText.ConfirmRemove, DeleteSaved));
         stack.Controls.Add(_confirm);
-        stack.Controls.Add(SettingsCaption.Footnote(UiText.SaveCredentialsPrivacy, smallFont));
+        stack.Controls.Add(SettingsCaption.Footnote(once == null ? UiText.SaveCredentialsPrivacy : UiText.LoginActionsNote, smallFont));
         stack.ResumeLayout(false);
         SetPageContent(stack);
         _password.KeyDown += (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
-            Submit(this, EventArgs.Empty);
+            _submit.PerformClick();
         };
     }
 
@@ -148,6 +144,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     {
         if (_accountOptions != null) _accountOptions.Enabled = !show;
         _confirm.Visible = show;
+        UpdateAction();
         _feedback.Text = show ? UiText.DeleteCredentialsPrompt : string.Empty;
         if (show) _confirm.Controls[0].Focus();
         else _remove.Focus();
@@ -166,7 +163,6 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _advanced.Checked = false;
             _remove.Visible = _confirm.Visible = false;
             if (_accountOptions != null) _accountOptions.Enabled = true;
-            _hasSaved = false;
             _password.PlaceholderText = UiText.WindowsPassword;
             UpdateAction();
             _feedback.Text = UiText.CredentialsRemoved;
@@ -198,12 +194,11 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _hint.Text = CredentialPasswordHelp.PasswordHint;
     }
 
-    /// <summary>等待验证期间冻结本次输入和删除操作，保留返回与收起侧栏的入口。</summary>
+    /// <summary>两个操作只使用新输入；留空保留原凭据，不把一次连接当作新的保存偏好。</summary>
     private void UpdateAction()
     {
-        if (_once == null || Disposing || IsDisposed) return;
-        _submit.Text = _remember.Checked ? UiText.SaveCredentials : UiText.ConnectOnce;
-        _submit.Enabled = _password.TextLength > 0 || (_remember.Checked && _hasSaved);
+        if (_connectOnce == null || Disposing || IsDisposed) return;
+        _submit.Enabled = _connectOnce.Enabled = _password.TextLength > 0 && !_confirm.Visible;
     }
 
     /// <summary>验证时禁止重复提交。</summary>
@@ -212,16 +207,16 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _submit.Text = checking ? UiText.Verifying : UiText.SaveCredentials;
         if (_accountOptions != null) _accountOptions.Enabled = !checking;
         _fields.Enabled = _submit.Enabled = _remove.Enabled = _help.Enabled = !checking;
+        if (checking && _connectOnce != null) _connectOnce.Enabled = false;
         if (!checking) UpdateAction();
     }
 
-    /// <summary>按钮和回车共用一次验证。只有原页面仍在，才允许写入本次凭据。</summary>
-    private async void Submit(object? sender, EventArgs e)
+    /// <summary>保存时验证并写入；仅本次连接直接交给连接流程，不修改原凭据。</summary>
+    private async void Submit(Action<WindowsChildSessionCredentials>? connectOnce = null)
     {
         if (_confirm.Visible || !_submit.Enabled) return;
         if (_check.IsChecking) { ShowError(UiText.CheckInProgress); return; }
         if (string.IsNullOrWhiteSpace(_account.Text)) { _account.Focus(); ShowError(UiText.EnterUsername); return; }
-        if (_password.TextLength == 0 && _remember.Checked && _remove.Visible && _keep != null) { _keep(); return; }
         if (_password.TextLength == 0) { _password.Focus(); ShowError(UiText.EnterPassword); return; }
         try
         {
@@ -230,7 +225,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             string domain = _separate ? _owner!.Domain : _advanced.Checked ? _domain.Text : "";
             using var credentials = CredentialInputDialog.ReadFields(_account, domain, _password);
             _validateOwner?.Invoke(credentials);
-            if (!_remember.Checked && _once != null) { _once(credentials); return; }
+            if (connectOnce != null) { connectOnce(credentials); return; }
             SetChecking(true);
             if (await _check.CanSaveAsync(this, credentials, ShowVerificationFailure, _owner?.Sid) && !IsDisposed && Visible)
                 _save(credentials);

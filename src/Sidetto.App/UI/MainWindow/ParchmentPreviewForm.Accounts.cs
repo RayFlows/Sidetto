@@ -38,11 +38,7 @@ internal sealed partial class ParchmentPreviewForm
         _loginDeck = new LoginDeck(CardLight, _checkRows.BackgroundImage);
         card.Controls.Add(_loginDeck, 0, 1);
         _checkSummary = SwitchPage(false);
-        _mainChoice = new(_sectionFont, _labelFont, _drawerArrowFont, "\uE7F4", (sender, e) =>
-        {
-            if (_accounts.HasSession) ManageCredentials(sender, e);
-            else SelectAccount(_accounts.Desktop);
-        });
+        _mainChoice = new(_sectionFont, _labelFont, _drawerArrowFont, "\uE7F4", (_, _) => SelectAccount(_accounts.Desktop));
         for (int i = 0; i < _ownChoices.Length; i++)
         {
             _ownChoices[i] = new(_sectionFont, _labelFont, _drawerArrowFont, "\uE77B", (sender, _) =>
@@ -150,8 +146,7 @@ internal sealed partial class ParchmentPreviewForm
             _mainChoice.SetCompact(compact);
             _mainChoice.Present(existing ? blocked ? UiText.CannotConfirm : SelectedCaption : UiText.DesktopAccount + " · " + _accounts.Desktop.Name,
                 existing ? blocked ? UiText.OwnerMismatch : UiText.ExistingChildData : UiText.DesktopData,
-                existing ? null : !_accounts.Separate);
-            _mainChoice.Enabled = !existing || !blocked;
+                existing ? null : !_accounts.Separate, readOnly: existing);
             for (int i = 0; i < _ownChoices.Length; i++)
             {
                 var choice = _ownChoices[i];
@@ -244,8 +239,7 @@ internal sealed partial class ParchmentPreviewForm
         foreach (var profile in _accounts.Profiles)
             Add(profile.Account, RoleLabel(profile), profile.Administrator.HasValue);
         if (_accounts.CanCreate)
-            list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true, true), true)
-                { ForeColor = PaperFieldSurface.EditableInk });
+            list.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true, true), true));
         if (_accounts.Separate && _accounts.Administrator is bool admin)
         {
             bool available = _accounts.CanAssign(!admin, _accounts.Selected);

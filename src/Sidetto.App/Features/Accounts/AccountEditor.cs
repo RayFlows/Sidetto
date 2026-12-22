@@ -65,7 +65,12 @@ internal sealed class AccountEditor : PaperScrollPage
         _remember = new SettingsSwitch(UiText.StoreHere, font) { Checked = true };
         save.AddRow(_remember);
         stack.Controls.Add(save);
-        if (Creating) stack.Controls.Add(SettingsCaption.Footnote(UiText.StoreNote, small));
+        if (Creating)
+        {
+            var note = SettingsCaption.Footnote(UiText.StoreNote, small);
+            _remember.CheckedChanged += (_, _) => note.Text = _remember.Checked ? UiText.StoreNote : UiText.NoStoreNote;
+            stack.Controls.Add(note);
+        }
         _submit = PaperCommandButton.DialogAction(Creating ? UiText.ConfirmOwn : UiText.ChangeRole, true);
         _submit.Font = heading;
         _submit.Dock = DockStyle.Top;

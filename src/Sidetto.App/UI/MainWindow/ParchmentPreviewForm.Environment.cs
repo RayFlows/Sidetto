@@ -179,7 +179,7 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             bool saved = _accounts.Problem == null && SelectedStore.HasSavedCredentials();
-            _loginRow.SetEditableValue(saved ? UiText.SavedLocally : UiText.NoStoredLogin, PaperFieldSurface.EditableInk, SelectedCaption);
+            _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);
             _configureCredentialsButton.Visible = !saved;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText,
                 saved ? CheckResult.Ok : CheckResult.Pending,

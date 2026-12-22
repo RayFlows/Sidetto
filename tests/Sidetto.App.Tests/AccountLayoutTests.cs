@@ -60,6 +60,7 @@ public sealed class AccountLayoutTests
         var submit = items.OfType<Button>().Single(x => x.Text == UiText.ConfirmOwn);
         var save = items.OfType<SettingsSwitch>().Single();
         Assert.IsTrue(save.Checked);
+        var note = items.OfType<SettingsCaption>().Single(x => x.Text == UiText.StoreNote);
         Assert.AreEqual("Sidetto", name.Text);
         Assert.AreEqual(0, password.TextLength);
         Assert.AreEqual(UiText.NewSecret, password.PlaceholderText);
@@ -80,6 +81,7 @@ public sealed class AccountLayoutTests
         Assert.AreEqual(before, queries, "Password edits must not check Windows account names");
         roles[1].PerformClick();
         save.Checked = false;
+        Assert.AreEqual(UiText.NoStoreNote, note.Text);
         Assert.AreEqual("Custom", name.Text);
         Assert.AreEqual(32, password.TextLength);
         name.Text = "Taken";
@@ -218,10 +220,10 @@ public sealed class AccountLayoutTests
         using var font = TheatreTypography.Create(11);
         using var small = TheatreTypography.Create(9);
         using var panel = new Panel { Size = new Size(305, 425), BackColor = SettingsPlacement.WingPaper };
-        int kept = 0, deleted = 0, saved = 0, used = 0;
+        int verified = 0, deleted = 0, saved = 0, used = 0;
         var account = new LoginAccount("Sidetto-Admin", "second", "test");
-        using var editor = new InlineCredentialEditor(font, small, true, new(_ => Task.CompletedTask),
-            _ => saved++, () => deleted++, account, true, () => kept++, c =>
+        using var editor = new InlineCredentialEditor(font, small, true, new(_ => { verified++; return Task.CompletedTask; }),
+            _ => saved++, () => deleted++, account, true, c =>
             {
                 Assert.AreEqual(account.Name, c.UserName);
                 Assert.AreEqual(account.Domain, c.Domain);
@@ -233,19 +235,23 @@ public sealed class AccountLayoutTests
         var password = items.OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
         var eye = items.OfType<PasswordVisibilityButton>().Single();
         var submit = items.OfType<Button>().Single(x => x.Text == UiText.SaveCredentials);
-        var remember = items.OfType<SettingsSwitch>().Single(x => x.Text == UiText.StoreHere);
+        var once = items.OfType<Button>().Single(x => x.Text == UiText.ConnectOnce);
         Assert.AreEqual(0, password.TextLength);
         Assert.AreEqual(UiText.SameSecret, password.PlaceholderText);
         eye.PerformClick();
         Assert.AreEqual(0, password.TextLength);
-        submit.PerformClick();
-        Assert.AreEqual(1, kept);
-        remember.Checked = false;
-        Assert.IsFalse(submit.Enabled);
+        Assert.IsFalse(submit.Enabled || once.Enabled);
+        password.Text = Guid.NewGuid().ToString("N");
+        once.PerformClick();
+        Assert.AreEqual(1, used);
+        Assert.AreEqual(0, verified + saved + deleted + password.TextLength);
+        Assert.IsFalse(submit.Enabled || once.Enabled);
         password.Text = Guid.NewGuid().ToString("N");
         submit.PerformClick();
+        Assert.AreEqual(1, saved);
+        Assert.AreEqual(1, verified);
         Assert.AreEqual(1, used);
-        Assert.AreEqual(0, saved + deleted + password.TextLength);
+        Assert.AreEqual(0, password.TextLength);
         var remove = items.OfType<Button>().Single(x => x.Text == UiText.DeleteSavedCredentials);
         remove.PerformClick();
         items.OfType<Button>().Single(x => x.Text == UiText.Cancel).PerformClick();
@@ -268,9 +274,13 @@ public sealed class AccountLayoutTests
     {
         using var culture = new Language(language);
         var local = new FakeAccounts();
-        if (registered) local.Accounts.Add(new("Sidetto-Standard", "other", "test"));
-        if (retained) local.ChildSid = "other";
-        using var form = OfflineForm(local);
+        if (registered) local.Accounts.Add(new(retained ? "Sidetto-Admin" : "Sidetto-Standard", "other", "test"));
+        if (retained)
+        {
+            local.ChildSid = "other";
+            local.Admins.Add("other");
+        }
+        using var form = OfflineForm(local, savedSid: local.ChildSid);
         const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         // 轮询应看到仍可见的首页，否则会走从预览退回首页、自动收起侧栏的分支。
         using var homeHost = new Panel { Size = new(776, 545) };
@@ -289,6 +299,20 @@ public sealed class AccountLayoutTests
         TextBox Password() => All(host).OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
         var overview = All(host).OfType<PaperScrollPage>().Single();
         Assert.IsFalse(Buttons().Any(b => b.Text == UiText.ChildAccounts));
+        if (retained)
+        {
+            var accounts = All(homeHost).OfType<Button>().Single(x => x.Text == UiText.LoginAccounts);
+            if (accounts.Visible) accounts.PerformClick();
+            var status = All(homeHost).OfType<AccountChoice>().Single(x => x.Visible);
+            Assert.AreEqual(AccessibleRole.StaticText, status.AccessibleRole);
+            Assert.IsFalse(status.TabStop || status.Enabled);
+            Render(homeHost, $"retained-{language}");
+            status.PerformClick();
+            Assert.IsTrue(overview.Visible);
+            All(homeHost).OfType<Button>().Single(x => x.Text == UiText.Credentials).PerformClick();
+            Buttons().Single(b => b.AccessibleName == UiText.BackHome).PerformClick();
+            typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
+        }
         int flashes = 0;
         overview.VisibleChanged += (_, _) => { if (overview.Visible) flashes++; };
         Buttons().Single(b => b.Text == UiText.Credentials).PerformClick();
@@ -297,6 +321,8 @@ public sealed class AccountLayoutTests
         if (retained)
         {
             Assert.IsTrue(Buttons().Any(b => b.Text == UiText.SignOutAction));
+            Assert.AreEqual(UiText.SameSecret, Password().PlaceholderText);
+            Assert.AreEqual(0, Password().TextLength);
             Assert.IsTrue(All(first).Any(x => x.Visible && x.Text == UiText.SessionRetained));
             Assert.IsFalse(Buttons().Any(b => b.Text == UiText.CreateOwn || b.Text.Contains(UiText.DesktopAccount)));
             Assert.IsTrue(All(first).OfType<TextBox>().Any(x => x.Visible && x.ReadOnly && x.Text == local.Accounts.Single().Name));
@@ -341,7 +367,16 @@ public sealed class AccountLayoutTests
         }
         Buttons().Single(b => b.AccessibleName == UiText.BackAdvanced).PerformClick();
         Assert.IsTrue(overview.Visible);
-        if (!retained)
+        if (retained)
+        {
+            // 仅改变内存快照；原子会话结束后，首页恢复为可用的账户选择。
+            local.ChildSid = null;
+            typeof(ParchmentPreviewForm).GetMethod("RefreshSessionStatus", fields)!.Invoke(form, null);
+            var choices = All(homeHost).OfType<AccountChoice>().Where(x => x.Visible).ToArray();
+            Assert.HasCount(2, choices);
+            Assert.IsTrue(choices.All(x => x.TabStop && x.Enabled && x.AccessibleRole == AccessibleRole.RadioButton));
+        }
+        else
         {
             var switcher = All(homeHost).OfType<Button>().Single(x => x.Text == UiText.LoginAccounts);
             if (switcher.Visible) switcher.PerformClick();
@@ -363,9 +398,9 @@ public sealed class AccountLayoutTests
     }
 
     /// <summary>隔离会话、账户、存储、桌面按键、远控和连接。</summary>
-    private static ParchmentPreviewForm OfflineForm(FakeAccounts local)
+    private static ParchmentPreviewForm OfflineForm(FakeAccounts local, string? savedSid = null)
     {
-        var vault = new AccountVault(sid => new(() => sid == null, () => throw new AssertFailedException(),
+        var vault = new AccountVault(sid => new(() => sid == null || sid == savedSid, () => throw new AssertFailedException(),
             _ => Assert.Fail(), () => Assert.Fail()));
         return new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
             Path.Combine(AppContext.BaseDirectory, "account-check"), pollSessions: false, sessionInspector: local,
