@@ -78,6 +78,9 @@ public sealed class ChildSessionPreviewControl : AxHost
     /// <summary>本次连接的主动或被动断开原因，按控件的原始编码保留。</summary>
     public int? DisconnectReason { get; private set; }
 
+    /// <summary>本次连接断开时 ActiveX 报告的扩展原因；未收到断开通知或无法读取时为空。</summary>
+    public int? ExtendedDisconnectReason { get; private set; }
+
     /// <summary>
     /// 获取本控件使用的子会话音频输出模式。
     /// </summary>
@@ -446,8 +449,9 @@ public sealed class ChildSessionPreviewControl : AxHost
 
                 if (state == RdpPreviewConnectionState.Disconnected && Environment.TickCount64 - start > 500)
                 {
-                    object? reason = GetComProperty(GetActiveXOrThrow(), "ExtendedDisconnectReason");
-                    throw new InvalidOperationException(string.Format(UiText.ConnectionLost, DisconnectReason, reason, FatalError));
+                    int extended = ExtendedDisconnectReason ?? ReadExtendedDisconnectReason();
+                    throw new InvalidOperationException(
+                        RdpErrorDescription.DescribeConnectionLost(DisconnectReason, extended, FatalError));
                 }
 
                 if (Environment.TickCount64 - start > 30000)
@@ -723,9 +727,11 @@ public sealed class ChildSessionPreviewControl : AxHost
         DisconnectPending = false;
         _inputBlocked = false;
         if (IsHandleCreated) RdpInputWindowControl.ClearCache(Handle);
+        int extended = ReadExtendedDisconnectReason();
         DisconnectReason = reason;
+        ExtendedDisconnectReason = extended;
         TryClearRdpPassword();
-        ReportNotice(new(RdpPreviewEvent.Disconnected, reason));
+        ReportNotice(new(RdpPreviewEvent.Disconnected, reason, extended));
     }
 
     /// <summary>
@@ -814,7 +820,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             if (_relativeMouseConfigured) ConfigureRelativeMouse(GetActiveXOrThrow(), RelativeMouseMode);
             _expectedConnectionTarget = expected;
             _connectionTarget = null;
-            LastLogonNotice = FatalError = DisconnectReason = null;
+            LastLogonNotice = FatalError = DisconnectReason = ExtendedDisconnectReason = null;
             _lastNotice = null;
             LoginCompleted = false;
             DisconnectPending = false;
@@ -1211,6 +1217,24 @@ public sealed class ChildSessionPreviewControl : AxHost
         catch (Exception exception) when (exception is COMException or InvalidCastException)
         {
             // 连接收尾期间 COM 可能已经销毁；后续断开与控件释放仍会再次尝试清理。
+        }
+    }
+
+    /// <summary>
+    /// 读取控件报告的扩展断开原因；未创建控件或读取失败时返回 0，不传播事件回调中的异常。
+    /// </summary>
+    private int ReadExtendedDisconnectReason()
+    {
+        if (GetOcx() is not { } activeX) return 0;
+        try
+        {
+            object? value = GetComProperty(activeX, "ExtendedDisconnectReason");
+            return value is null ? 0 : Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (Exception exception) when (exception is COMException or TargetInvocationException
+            or InvalidCastException or FormatException or OverflowException)
+        {
+            return 0;
         }
     }
 

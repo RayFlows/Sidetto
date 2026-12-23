@@ -48,9 +48,17 @@ public sealed class ActivityLogTests
     [DataRow(RdpPreviewEvent.LogonNotice, -2, "Info", "继续登录", "signing you in")]
     [DataRow(RdpPreviewEvent.LogonNotice, 0, "Warning", "未接受登录凭据", "didn't accept your credentials")]
     [DataRow(RdpPreviewEvent.LogonNotice, 1, "Warning", "更改密码", "Change your password")]
+    [DataRow(RdpPreviewEvent.LogonNotice, unchecked((int)0xC0000072), "Warning", "禁用", "disabled")]
+    [DataRow(RdpPreviewEvent.LogonNotice, unchecked((int)0xC0000234), "Warning", "锁定", "locked")]
     [DataRow(RdpPreviewEvent.LogonNotice, 45678, "Info", "登录通知", "sign-in notification")]
     [DataRow(RdpPreviewEvent.Disconnected, 1, "Info", "本地断开", "This PC ended the connection")]
+    [DataRow(RdpPreviewEvent.Disconnected, 4, "Error", "登录阶段", "during sign-in")]
     [DataRow(RdpPreviewEvent.Disconnected, 264, "Error", "超时", "timed out")]
+    [DataRow(RdpPreviewEvent.Disconnected, 516, "Error", "无法连接到本机远程桌面服务", "Couldn't connect to the local Remote Desktop service")]
+    [DataRow(RdpPreviewEvent.Disconnected, 2055, "Error", "未接受登录凭据", "didn't accept the sign-in credentials")]
+    [DataRow(RdpPreviewEvent.Disconnected, 3335, "Error", "锁定", "locked")]
+    [DataRow(RdpPreviewEvent.Disconnected, 8455, "Error", "已保存的凭据", "saved credentials")]
+    [DataRow(RdpPreviewEvent.FatalError, 2, "Error", "内存不足", "out of memory")]
     [DataRow(RdpPreviewEvent.FatalError, 100, "Error", "致命错误", "fatal error")]
     public void RdpLogPreservesMeaningAndCode(RdpPreviewEvent kind, int code, string severity, string chinese, string english)
     {
@@ -58,6 +66,40 @@ public sealed class ActivityLogTests
         Assert.AreEqual(severity, entry.Level.ToString());
         Assert.Contains(DisplayLanguage.IsEnglish ? english : chinese, entry.Message);
         Assert.Contains(DisplayLanguage.IsEnglish ? $" {code})" : $" {code}）", entry.Message);
+    }
+
+    /// <summary>断开事件同时保留扩展原因码并给出对应说明，未知扩展原因也保留原码。</summary>
+    [TestMethod]
+    [DataRow(4, 10, "重新输入凭据", "fresh credentials", "代码 10", "code 10")]
+    [DataRow(3335, 0, "锁定", "locked", "3335）", "3335)")]
+    [DataRow(516, 999, "无法连接", "Couldn't connect", "扩展原因代码 999", "Extended reason code 999")]
+    public void DisconnectIncludesExtendedReason(int code, int extended, string chinese, string english,
+        string chineseCode, string englishCode)
+    {
+        var entry = RdpActivityLog.Describe(new(RdpPreviewEvent.Disconnected, code, extended));
+        Assert.Contains(DisplayLanguage.IsEnglish ? english : chinese, entry.Message);
+        Assert.Contains(DisplayLanguage.IsEnglish ? englishCode : chineseCode, entry.Message);
+    }
+
+    /// <summary>未知原因码保留原码并提示排查；连接核验异常组合断开、扩展和致命错误说明。</summary>
+    [TestMethod]
+    public void ErrorDescriptionCoversUnknownAndConnectionLost()
+    {
+        string unknown = RdpErrorDescription.DescribeDisconnect(9876);
+        Assert.Contains("9876", unknown);
+        Assert.Contains(DisplayLanguage.IsEnglish ? "didn't provide more detail" : "未提供此原因码的详细说明", unknown);
+        Assert.AreEqual("Warning", RdpActivityLog.Describe(new(RdpPreviewEvent.Disconnected, 9876)).Level.ToString());
+
+        string missing = RdpErrorDescription.DescribeConnectionLost(null, null, null);
+        Assert.Contains(DisplayLanguage.IsEnglish ? "without a reason code" : "没有收到原因码", missing);
+
+        string lost = RdpErrorDescription.DescribeConnectionLost(4, 10, 100);
+        Assert.Contains(DisplayLanguage.IsEnglish ? "during sign-in" : "登录阶段", lost);
+        Assert.Contains(DisplayLanguage.IsEnglish ? "fresh credentials" : "重新输入凭据", lost);
+        Assert.Contains("Winsock", lost);
+        Assert.Contains("4", lost);
+        Assert.Contains("10", lost);
+        Assert.Contains("100", lost);
     }
 
     /// <summary>生成与首版完全相同的文件名，并设置确定的大小和历史写入时间。</summary>
