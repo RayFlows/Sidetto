@@ -17,19 +17,21 @@ internal static class RdpActivityLog
             RdpPreviewEvent.Connected => (UiText.RdpConnected, Info),
             RdpPreviewEvent.LoginComplete => (UiText.RdpSignedIn, Info),
             RdpPreviewEvent.LogonNotice => DescribeLogon(notice.Code),
-            RdpPreviewEvent.Disconnected => notice.Code switch
-            {
-                1 => (UiText.LocalDisconnect, Info),
-                2 => (UiText.RemoteDisconnect, Info),
-                3 => (UiText.ServerDisconnect, Info),
-                264 => (UiText.RdpTimeout, Error),
-                2055 => (UiText.LogonFailure, Error),
-                8455 => (UiText.ManualSignIn, Error),
-                _ => (string.Format(UiText.RdpDisconnected, notice.Code), Warning),
-            },
-            RdpPreviewEvent.FatalError => (string.Format(UiText.RdpFatal, notice.Code), Error),
+            RdpPreviewEvent.Disconnected => (
+                RdpErrorDescription.DescribeDisconnect(notice.Code, notice.ExtendedCode),
+                DisconnectLevel(notice.Code)),
+            RdpPreviewEvent.FatalError => (RdpErrorDescription.DescribeFatalError(notice.Code), Error),
             _ => (string.Format(UiText.RdpUnknown, notice.Kind, notice.Code), Warning),
         };
+
+    /// <summary>正常断开保持 Info；已知错误为 Error；原因码 0 和未知代码保持 Warning。</summary>
+    private static LogLevel DisconnectLevel(int code) => code switch
+    {
+        1 or 2 or 3 => Info,
+        0 => Warning,
+        _ when RdpErrorDescription.IsDisconnectError(code) => Error,
+        _ => Warning,
+    };
 
     /// <summary>按 OnLogonError 的定义区分登录进度、可交互的失败和未列出的通知，保留原码以便核对。</summary>
     private static (string, LogLevel) DescribeLogon(int code)
@@ -46,6 +48,15 @@ internal static class RdpActivityLog
             0 or unchecked((int)0xC000006A) or unchecked((int)0xC000006D) => (UiText.CheckCredentials, Warning),
             1 or unchecked((int)0xC0000224) => (UiText.MustChangePassword, Warning),
             unchecked((int)0xC000006E) => (UiText.SignInRestricted, Warning),
+            unchecked((int)0xC0000064) => (UiText.AccountMissing, Warning),
+            unchecked((int)0xC000006F) => (UiText.SignInHours, Warning),
+            unchecked((int)0xC0000070) => (UiText.DeviceRestriction, Warning),
+            unchecked((int)0xC0000071) => (UiText.MustChangePassword, Warning),
+            unchecked((int)0xC0000072) => (UiText.AccountDisabled, Warning),
+            unchecked((int)0xC0000193) => (UiText.AccountExpired, Warning),
+            unchecked((int)0xC0000234) => (UiText.AccountLocked, Warning),
+            unchecked((int)0xC000005E) => (UiText.NoLogonServers, Warning),
+            unchecked((int)0xC0000061) => (UiText.SignInDenied, Warning),
             2 => (UiText.SignInFailed, Warning),
             3 => (UiText.SeeSignIn, Warning),
             _ => (UiText.SignInNotice, Info),

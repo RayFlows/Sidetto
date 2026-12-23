@@ -42,6 +42,17 @@ public sealed class ChildSessionPreviewControlTests
             new(RdpPreviewEvent.Disconnected, 1) }, observed);
     }
 
+    /// <summary>未创建 ActiveX 时断开仍保留扩展原因 0，不抛 COM 异常，并记录原始原因码。</summary>
+    [STATestMethod]
+    public void DisconnectWithoutActiveXRecordsZeroExtendedReason()
+    {
+        using var preview = new ChildSessionPreviewControl();
+        InvokePrivateMethod(preview, "OnRemoteDisconnect", 4);
+        Assert.AreEqual<int?>(4, preview.DisconnectReason);
+        Assert.AreEqual<int?>(0, preview.ExtendedDisconnectReason);
+        Assert.AreEqual(0, (int)InvokePrivateMethod(preview, "ReadExtendedDisconnectReason")!);
+    }
+
     /// <summary>在真实 mstscax 上往返切换相对模式，读回原生坐标开关，并确认测试没有建立连接。</summary>
     [STATestMethod]
     public void RelativeMouse_RoundTripsOnInstalledControl()

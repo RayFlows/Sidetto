@@ -536,7 +536,7 @@ Saving will replace any existing credentials. Windows may ask for your password 
     <value>Connection failed: {0}</value>
   </data>
   <data name="ConnectionLost" xml:space="preserve">
-    <value>Child session disconnected. Reason {0}, extended reason {1}, fatal error {2}.</value>
+    <value>The child session connection ended. {0}</value>
   </data>
   <data name="ConsoleChanged" xml:space="preserve">
     <value>The local console changed while waiting. Skipped recovery.</value>
@@ -1265,9 +1265,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="LoginPending" xml:space="preserve">
     <value>Sign-in hasn't finished in the child session.</value>
   </data>
-  <data name="LogonFailure" xml:space="preserve">
-    <value>Disconnected because sign-in failed (RDP code 2055).</value>
-  </data>
+
   <data name="MachineRun" xml:space="preserve">
     <value>All users</value>
   </data>
@@ -1299,7 +1297,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Couldn't download the file list for this version. Check your connection and try again.</value>
   </data>
   <data name="ManualSignIn" xml:space="preserve">
-    <value>Windows requires manual sign-in. Remote Desktop disconnected (code 8455).</value>
+    <value>Windows doesn't allow saved credentials and requires you to enter them again (code 8455).</value>
   </data>
   <data name="Maximize" xml:space="preserve">
     <value>Maximize</value>
@@ -1698,13 +1696,13 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Couldn't disconnect Remote Desktop</value>
   </data>
   <data name="RdpDisconnected" xml:space="preserve">
-    <value>Remote Desktop disconnected (code {0}).</value>
+    <value>Remote Desktop disconnected (code {0}). Windows didn't provide more detail for this code. Try again, or check the Remote Desktop service and event log.</value>
   </data>
   <data name="RdpDisposed" xml:space="preserve">
     <value>The Remote Desktop control has been released.</value>
   </data>
   <data name="RdpFatal" xml:space="preserve">
-    <value>The Remote Desktop control reported a fatal error (code {0}).</value>
+    <value>The Remote Desktop control reported a fatal error: {0} (code {1}).</value>
   </data>
   <data name="RdpNotCreated" xml:space="preserve">
     <value>Create the RDP ActiveX control before accessing its COM interfaces.</value>
@@ -3316,5 +3314,158 @@ The PC name is the sign-in domain.</value>
   </data>
   <data name="LoginActionsNote" xml:space="preserve">
     <value>Save for future sign-ins. Connect once signs in now without saving this password.</value>
+  </data>
+  <data name="RdpAccountDisabled" xml:space="preserve">
+    <value>The selected Windows account is disabled, so Remote Desktop disconnected (code {0}). Enable the account or choose another account.</value>
+  </data>
+  <data name="RdpAccountExpired" xml:space="preserve">
+    <value>The selected Windows account has expired, so Remote Desktop disconnected (code {0}). Choose another account or contact your administrator.</value>
+  </data>
+  <data name="RdpAccountLocked" xml:space="preserve">
+    <value>The selected Windows account is locked, so Remote Desktop disconnected (code {0}). Wait for the account to unlock or choose another account.</value>
+  </data>
+  <data name="RdpAccountRestricted" xml:space="preserve">
+    <value>The selected Windows account is restricted from signing in, so Remote Desktop disconnected (code {0}). Check the account's sign-in hours or device restrictions.</value>
+  </data>
+  <data name="RdpCertificateError" xml:space="preserve">
+    <value>Remote Desktop couldn't unpack the server certificate (code {0}). Check the system certificate settings and try again.</value>
+  </data>
+  <data name="RdpCertificateExpired" xml:space="preserve">
+    <value>The local Remote Desktop certificate is expired or invalid (code {0}). Check the system time and certificate settings.</value>
+  </data>
+  <data name="RdpCredentialsRejected" xml:space="preserve">
+    <value>Windows didn't accept the sign-in credentials, so Remote Desktop disconnected (code {0}). Check your user name and password.</value>
+  </data>
+  <data name="RdpDelegationPolicy" xml:space="preserve">
+    <value>The Windows credential delegation policy doesn't allow this connection (code {0}). Ask an administrator to check the credential delegation policy.</value>
+  </data>
+  <data name="RdpDisconnectNoInfo" xml:space="preserve">
+    <value>Remote Desktop disconnected, but Windows didn't provide a reason (code {0}). Try again; if the problem continues, check the Remote Desktop service.</value>
+  </data>
+  <data name="RdpDisconnectedNoReason" xml:space="preserve">
+    <value>Remote Desktop disconnected without a reason code. Try again.</value>
+  </data>
+  <data name="RdpExtendedAppDisconnect" xml:space="preserve">
+    <value>An application requested the disconnect</value>
+  </data>
+  <data name="RdpExtendedAppLogoff" xml:space="preserve">
+    <value>An application requested sign-out</value>
+  </data>
+  <data name="RdpExtendedDenied" xml:space="preserve">
+    <value>The server denied the connection</value>
+  </data>
+  <data name="RdpExtendedDeniedFips" xml:space="preserve">
+    <value>The server denied the connection for FIPS security reasons</value>
+  </data>
+  <data name="RdpExtendedDetail" xml:space="preserve">
+    <value>Extended reason: {0} (code {1}).</value>
+  </data>
+  <data name="RdpExtendedFreshCreds" xml:space="preserve">
+    <value>The server requires fresh credentials</value>
+  </data>
+  <data name="RdpExtendedIdleTimeout" xml:space="preserve">
+    <value>The server disconnected an idle session</value>
+  </data>
+  <data name="RdpExtendedInsufficientPrivileges" xml:space="preserve">
+    <value>The server denied the connection because of insufficient privileges</value>
+  </data>
+  <data name="RdpExtendedInvalidCredentials" xml:space="preserve">
+    <value>The encrypted RDP credentials are invalid</value>
+  </data>
+  <data name="RdpExtendedLicenseFailed" xml:space="preserve">
+    <value>Remote Desktop licensing failed</value>
+  </data>
+  <data name="RdpExtendedLogoffByUser" xml:space="preserve">
+    <value>The user signed out</value>
+  </data>
+  <data name="RdpExtendedLogonTimeout" xml:space="preserve">
+    <value>The server timed out while waiting for sign-in</value>
+  </data>
+  <data name="RdpExtendedOutOfMemory" xml:space="preserve">
+    <value>The server ran out of memory</value>
+  </data>
+  <data name="RdpExtendedReplaced" xml:space="preserve">
+    <value>Another connection replaced this one</value>
+  </data>
+  <data name="RdpExtendedUnknown" xml:space="preserve">
+    <value>Extended reason code {0}.</value>
+  </data>
+  <data name="RdpExtendedUserDisconnect" xml:space="preserve">
+    <value>User activity caused the disconnect</value>
+  </data>
+  <data name="RdpFatalInternal" xml:space="preserve">
+    <value>an internal error</value>
+  </data>
+  <data name="RdpFatalOutOfMemory" xml:space="preserve">
+    <value>out of memory</value>
+  </data>
+  <data name="RdpFatalUnknown" xml:space="preserve">
+    <value>an unknown error</value>
+  </data>
+  <data name="RdpFatalUnrecoverable" xml:space="preserve">
+    <value>an unrecoverable error occurred during the client connection</value>
+  </data>
+  <data name="RdpFatalWindow" xml:space="preserve">
+    <value>couldn't create the preview window</value>
+  </data>
+  <data name="RdpFatalWinsock" xml:space="preserve">
+    <value>Winsock initialization failed</value>
+  </data>
+  <data name="RdpFipsRequired" xml:space="preserve">
+    <value>The local Remote Desktop host requires FIPS encryption, which this connection doesn't support (code {0}). Check the system security policy.</value>
+  </data>
+  <data name="RdpHostUnavailable" xml:space="preserve">
+    <value>Couldn't connect to the local Remote Desktop service (code {0}). Make sure Remote Desktop is enabled and the service is running.</value>
+  </data>
+  <data name="RdpInternalError" xml:space="preserve">
+    <value>The Remote Desktop control hit an internal error (code {0}). Try again; if the problem continues, restart Sidetto.</value>
+  </data>
+  <data name="RdpInvalidAddress" xml:space="preserve">
+    <value>Remote Desktop used an invalid local address (code {0}). Check the Windows Remote Desktop settings.</value>
+  </data>
+  <data name="RdpLicensingFailed" xml:space="preserve">
+    <value>Remote Desktop licensing failed (code {0}). Try again later or contact your administrator.</value>
+  </data>
+  <data name="RdpLoginStageFailed" xml:space="preserve">
+    <value>Remote Desktop disconnected during sign-in (code {0}). The user name or password may be incorrect, or the account can't sign in right now. Check your credentials and try again.</value>
+  </data>
+  <data name="RdpLogonHoursRestricted" xml:space="preserve">
+    <value>Windows restricts this account's sign-in hours, so Remote Desktop disconnected (code {0}). Adjust the sign-in hours or choose another account.</value>
+  </data>
+  <data name="RdpLogonTypeRestricted" xml:space="preserve">
+    <value>Windows restricts this account's logon type, so Remote Desktop disconnected (code {0}). Ask an administrator to check the Remote Desktop logon policy.</value>
+  </data>
+  <data name="RdpNlaRequired" xml:space="preserve">
+    <value>The local Remote Desktop host requires Network Level Authentication (NLA), which this connection doesn't support (code {0}). Update Windows and try again.</value>
+  </data>
+  <data name="RdpNoAuthenticatingAuthority" xml:space="preserve">
+    <value>Windows couldn't verify this account right now (code {0}). Try again later or check the account's domain.</value>
+  </data>
+  <data name="RdpOutOfMemory" xml:space="preserve">
+    <value>Not enough memory; Remote Desktop disconnected (code {0}). Close some programs and try again.</value>
+  </data>
+  <data name="RdpPasswordExpired" xml:space="preserve">
+    <value>The selected Windows account's password has expired, so Remote Desktop disconnected (code {0}). Change the password in Windows and try again.</value>
+  </data>
+  <data name="RdpPasswordMustChange" xml:space="preserve">
+    <value>Windows requires a password change before signing in, so Remote Desktop disconnected (code {0}). Change the password in Windows and try again.</value>
+  </data>
+  <data name="RdpSecurityFailed" xml:space="preserve">
+    <value>Remote Desktop security negotiation or data validation failed (code {0}). Try again; if the problem continues, check the system encryption policy or update Windows.</value>
+  </data>
+  <data name="RdpSecurityPackageError" xml:space="preserve">
+    <value>A security package error occurred in the Remote Desktop transport layer (code {0}). Update Windows and try again.</value>
+  </data>
+  <data name="RdpSmartCardFailed" xml:space="preserve">
+    <value>Smart card authentication failed (code {0}). Check the smart card and try again.</value>
+  </data>
+  <data name="RdpSocketFailed" xml:space="preserve">
+    <value>The network connection to the local Remote Desktop service was interrupted (code {0}). Try again; if the problem continues, check network or firewall settings.</value>
+  </data>
+  <data name="RdpTimeoutOccurred" xml:space="preserve">
+    <value>The Remote Desktop connection timed out (code {0}). Try again.</value>
+  </data>
+  <data name="RdpWorkstationRestricted" xml:space="preserve">
+    <value>Windows restricts which computers this account can sign in to, so Remote Desktop disconnected (code {0}). Adjust the restriction or choose another account.</value>
   </data>
 </root>

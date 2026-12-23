@@ -533,7 +533,7 @@
     <value>连接失败：{0}</value>
   </data>
   <data name="ConnectionLost" xml:space="preserve">
-    <value>子会话连接已断开。原因 {0}，扩展原因 {1}，致命错误 {2}。</value>
+    <value>子会话连接已断开。{0}</value>
   </data>
   <data name="ConsoleChanged" xml:space="preserve">
     <value>等待期间本机控制台已变化，已跳过接回。</value>
@@ -1262,9 +1262,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="LoginPending" xml:space="preserve">
     <value>子会话尚未完成登录。</value>
   </data>
-  <data name="LogonFailure" xml:space="preserve">
-    <value>RDP 因登录失败而断开（原因码 2055）。</value>
-  </data>
+
   <data name="MachineRun" xml:space="preserve">
     <value>全机登录项</value>
   </data>
@@ -1296,7 +1294,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>未能取得此版本的安装文件清单，请检查网络连接，稍后再试。</value>
   </data>
   <data name="ManualSignIn" xml:space="preserve">
-    <value>Windows 要求手动输入凭据，RDP 已断开（原因码 8455）。</value>
+    <value>Windows 不允许使用已保存的凭据，要求重新输入（原因码 8455）。</value>
   </data>
   <data name="Maximize" xml:space="preserve">
     <value>最大化</value>
@@ -1695,13 +1693,13 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>无法断开 RDP 连接</value>
   </data>
   <data name="RdpDisconnected" xml:space="preserve">
-    <value>RDP 连接已断开（原因码 {0}）。</value>
+    <value>RDP 连接已断开（原因码 {0}）。Windows 未提供此原因码的详细说明；请重试，或检查 Windows 远程桌面服务与事件日志。</value>
   </data>
   <data name="RdpDisposed" xml:space="preserve">
     <value>RDP 控件句柄已释放。</value>
   </data>
   <data name="RdpFatal" xml:space="preserve">
-    <value>RDP 控件报告致命错误（错误码 {0}）。</value>
+    <value>RDP 控件报告致命错误：{0}（错误码 {1}）。</value>
   </data>
   <data name="RdpNotCreated" xml:space="preserve">
     <value>RDP ActiveX 尚未创建，不能读取或调用其 COM 接口。</value>
@@ -3311,5 +3309,158 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="LoginActionsNote" xml:space="preserve">
     <value>保存后，下次连接自动使用此密码。
 「仅本次连接」立即登录，不保存新密码。</value>
+  </data>
+  <data name="RdpAccountDisabled" xml:space="preserve">
+    <value>所选 Windows 账户已被禁用，RDP 连接已断开（原因码 {0}）。请启用账户或换用其他账户。</value>
+  </data>
+  <data name="RdpAccountExpired" xml:space="preserve">
+    <value>所选 Windows 账户已过期，RDP 连接已断开（原因码 {0}）。请更换账户或联系管理员。</value>
+  </data>
+  <data name="RdpAccountLocked" xml:space="preserve">
+    <value>所选 Windows 账户已被锁定，RDP 连接已断开（原因码 {0}）。请等待账户解锁，或换用其他账户。</value>
+  </data>
+  <data name="RdpAccountRestricted" xml:space="preserve">
+    <value>所选 Windows 账户受到登录限制，RDP 连接已断开（原因码 {0}）。请检查账户的登录时间或设备限制。</value>
+  </data>
+  <data name="RdpCertificateError" xml:space="preserve">
+    <value>RDP 服务器证书无法解析（原因码 {0}）。请检查系统证书设置后重试。</value>
+  </data>
+  <data name="RdpCertificateExpired" xml:space="preserve">
+    <value>本机远程桌面证书已过期或无效（原因码 {0}）。请检查系统时间和证书设置。</value>
+  </data>
+  <data name="RdpCredentialsRejected" xml:space="preserve">
+    <value>Windows 未接受登录凭据，RDP 连接已断开（原因码 {0}）。请检查用户名和密码。</value>
+  </data>
+  <data name="RdpDelegationPolicy" xml:space="preserve">
+    <value>Windows 凭据委派策略不允许此连接（原因码 {0}）。请让管理员检查凭据委派策略。</value>
+  </data>
+  <data name="RdpDisconnectNoInfo" xml:space="preserve">
+    <value>RDP 连接已断开，但 Windows 没有提供具体原因（原因码 {0}）。请重试；如果问题持续，请检查 Windows 远程桌面服务。</value>
+  </data>
+  <data name="RdpDisconnectedNoReason" xml:space="preserve">
+    <value>RDP 连接已断开，但没有收到原因码。请重试。</value>
+  </data>
+  <data name="RdpExtendedAppDisconnect" xml:space="preserve">
+    <value>应用请求断开连接</value>
+  </data>
+  <data name="RdpExtendedAppLogoff" xml:space="preserve">
+    <value>应用请求注销</value>
+  </data>
+  <data name="RdpExtendedDenied" xml:space="preserve">
+    <value>服务器拒绝了连接</value>
+  </data>
+  <data name="RdpExtendedDeniedFips" xml:space="preserve">
+    <value>服务器因 FIPS 安全要求拒绝了连接</value>
+  </data>
+  <data name="RdpExtendedDetail" xml:space="preserve">
+    <value>扩展原因：{0}（代码 {1}）。</value>
+  </data>
+  <data name="RdpExtendedFreshCreds" xml:space="preserve">
+    <value>服务器要求重新输入凭据</value>
+  </data>
+  <data name="RdpExtendedIdleTimeout" xml:space="preserve">
+    <value>服务器因空闲超时断开</value>
+  </data>
+  <data name="RdpExtendedInsufficientPrivileges" xml:space="preserve">
+    <value>服务器因权限不足拒绝了连接</value>
+  </data>
+  <data name="RdpExtendedInvalidCredentials" xml:space="preserve">
+    <value>RDP 加密凭据无效</value>
+  </data>
+  <data name="RdpExtendedLicenseFailed" xml:space="preserve">
+    <value>远程桌面授权失败</value>
+  </data>
+  <data name="RdpExtendedLogoffByUser" xml:space="preserve">
+    <value>用户已注销</value>
+  </data>
+  <data name="RdpExtendedLogonTimeout" xml:space="preserve">
+    <value>服务器等待登录超时</value>
+  </data>
+  <data name="RdpExtendedOutOfMemory" xml:space="preserve">
+    <value>服务器内存不足</value>
+  </data>
+  <data name="RdpExtendedReplaced" xml:space="preserve">
+    <value>连接被另一个连接替换</value>
+  </data>
+  <data name="RdpExtendedUnknown" xml:space="preserve">
+    <value>扩展原因代码 {0}。</value>
+  </data>
+  <data name="RdpExtendedUserDisconnect" xml:space="preserve">
+    <value>用户操作导致断开</value>
+  </data>
+  <data name="RdpFatalInternal" xml:space="preserve">
+    <value>内部错误</value>
+  </data>
+  <data name="RdpFatalOutOfMemory" xml:space="preserve">
+    <value>内存不足</value>
+  </data>
+  <data name="RdpFatalUnknown" xml:space="preserve">
+    <value>未知错误</value>
+  </data>
+  <data name="RdpFatalUnrecoverable" xml:space="preserve">
+    <value>客户端连接过程中发生不可恢复的错误</value>
+  </data>
+  <data name="RdpFatalWindow" xml:space="preserve">
+    <value>无法创建预览窗口</value>
+  </data>
+  <data name="RdpFatalWinsock" xml:space="preserve">
+    <value>Winsock 初始化失败</value>
+  </data>
+  <data name="RdpFipsRequired" xml:space="preserve">
+    <value>本机远程桌面要求 FIPS 加密，但当前连接不支持（原因码 {0}）。请检查系统安全策略。</value>
+  </data>
+  <data name="RdpHostUnavailable" xml:space="preserve">
+    <value>无法连接到本机远程桌面服务（原因码 {0}）。请确认 Windows 远程桌面已启用，且服务正在运行。</value>
+  </data>
+  <data name="RdpInternalError" xml:space="preserve">
+    <value>RDP 控件内部错误（原因码 {0}）。请重试；如果问题持续，请重启 Sidetto。</value>
+  </data>
+  <data name="RdpInvalidAddress" xml:space="preserve">
+    <value>RDP 使用的本机地址无效（原因码 {0}）。请检查 Windows 远程桌面设置。</value>
+  </data>
+  <data name="RdpLicensingFailed" xml:space="preserve">
+    <value>远程桌面授权检查失败（原因码 {0}）。请稍后重试，或联系管理员。</value>
+  </data>
+  <data name="RdpLoginStageFailed" xml:space="preserve">
+    <value>RDP 连接在登录阶段断开（原因码 {0}）。常见原因是用户名或密码不正确，或所选账户当前无法登录；请检查登录凭据后重试。</value>
+  </data>
+  <data name="RdpLogonHoursRestricted" xml:space="preserve">
+    <value>Windows 限制了此账户的登录时间，RDP 连接已断开（原因码 {0}）。请调整登录时间限制或换用其他账户。</value>
+  </data>
+  <data name="RdpLogonTypeRestricted" xml:space="preserve">
+    <value>Windows 限制了此账户的登录方式，RDP 连接已断开（原因码 {0}）。请让管理员检查远程桌面登录策略。</value>
+  </data>
+  <data name="RdpNlaRequired" xml:space="preserve">
+    <value>本机远程桌面要求网络级别身份验证（NLA），但当前连接不支持（原因码 {0}）。请更新 Windows 后重试。</value>
+  </data>
+  <data name="RdpNoAuthenticatingAuthority" xml:space="preserve">
+    <value>Windows 暂时无法验证此账户（原因码 {0}）。请稍后重试，或检查账户所属域。</value>
+  </data>
+  <data name="RdpOutOfMemory" xml:space="preserve">
+    <value>内存不足，RDP 连接已断开（原因码 {0}）。请关闭部分程序后重试。</value>
+  </data>
+  <data name="RdpPasswordExpired" xml:space="preserve">
+    <value>所选 Windows 账户的密码已过期，RDP 连接已断开（原因码 {0}）。请在 Windows 中更改密码后重试。</value>
+  </data>
+  <data name="RdpPasswordMustChange" xml:space="preserve">
+    <value>Windows 要求先更改密码，RDP 连接已断开（原因码 {0}）。请在 Windows 中更改密码后重试。</value>
+  </data>
+  <data name="RdpSecurityFailed" xml:space="preserve">
+    <value>RDP 安全协商或数据校验失败（原因码 {0}）。请重试；如果问题持续，请检查系统加密策略或更新 Windows。</value>
+  </data>
+  <data name="RdpSecurityPackageError" xml:space="preserve">
+    <value>RDP 传输层安全包出错（原因码 {0}）。请更新 Windows 后重试。</value>
+  </data>
+  <data name="RdpSmartCardFailed" xml:space="preserve">
+    <value>智能卡验证失败（原因码 {0}）。请检查智能卡后重试。</value>
+  </data>
+  <data name="RdpSocketFailed" xml:space="preserve">
+    <value>与本机远程桌面服务的网络连接中断（原因码 {0}）。请重试；如果问题持续，请检查网络或防火墙设置。</value>
+  </data>
+  <data name="RdpTimeoutOccurred" xml:space="preserve">
+    <value>建立 RDP 连接超时（原因码 {0}）。请重试。</value>
+  </data>
+  <data name="RdpWorkstationRestricted" xml:space="preserve">
+    <value>Windows 限制了此账户可登录的设备，RDP 连接已断开（原因码 {0}）。请调整账户限制或换用其他账户。</value>
   </data>
 </root>
