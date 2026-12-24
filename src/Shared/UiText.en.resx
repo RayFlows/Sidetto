@@ -3799,4 +3799,10 @@ To: {1}</value>
   <data name="UpdatePathUnavailable" xml:space="preserve">
     <value>Some accounts can't open Sidetto from this location. Open the installer and choose a location all users can access.</value>
   </data>
+  <data name="AccountPreferencesUnavailable" xml:space="preserve">
+    <value>Account settings could not be read or saved. Your saved settings are preserved. Temporary settings are being used for this session.</value>
+  </data>
+  <data name="AccountPreferencesCleanup" xml:space="preserve">
+    <value>The account was deleted, but its connection settings could not be removed. A new account with the same name will use new settings.</value>
+  </data>
 </root>

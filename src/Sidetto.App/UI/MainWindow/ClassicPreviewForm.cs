@@ -42,11 +42,11 @@ internal sealed class ClassicPreviewForm : Form
     private const int DwmAttributeTextColor = 36;
     private const int DwmAttributeImmersiveDarkMode = 20;
 
-    private readonly SessionAccounts _accounts = new(new WindowsLocalAccounts(StartupElevation.SettingsKey));
+    private readonly SessionAccounts _accounts;
     private readonly WindowsSessionInspector _sessionInspector = new();
     private readonly WindowsChildSessionTerminator _sessionTerminator = new();
     private readonly WindowsChildSessionCredentialStore _credentialStore = new();
-    private readonly PreviewPreferences _previewPreferences;
+    private readonly IPreviewPreferences _previewPreferences;
     private readonly CredentialConnectionGuide _credentialGuide;
     private readonly ChildSessionPreviewPanel _previewPanel;
     private readonly ThemedButton _connectButton = new();
@@ -83,7 +83,20 @@ internal sealed class ClassicPreviewForm : Form
     /// </summary>
     public ClassicPreviewForm(string preferenceKey = StartupElevation.SettingsKey)
     {
-        _previewPreferences = new(preferenceKey);
+        var local = new WindowsLocalAccounts(preferenceKey);
+        _accounts = new(local);
+        bool preferencesUnavailable = false;
+        try
+        {
+            var profiles = new AccountPreviewPreferences(preferenceKey);
+            profiles.Initialize(local.Desktop.Sid, local.Registered.Select(account => account.Sid));
+            _previewPreferences = profiles.ForAccount(local.Desktop.Sid);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+        {
+            _previewPreferences = new AccountConnectionPreferences(ConnectionProfile.From(new PreviewPreferences(preferenceKey)), null);
+            preferencesUnavailable = true;
+        }
         _credentialGuide = new(preferenceKey);
         _previewPanel = new(_previewPreferences.Display, ChildSessionAudioMode.RedirectToThisComputer);
         Program.ApplyIdentity(this);
@@ -95,6 +108,7 @@ internal sealed class ClassicPreviewForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         BuildLayout();
+        if (preferencesUnavailable) AppendLog(UiText.AccountPreferencesUnavailable);
         _previewPanel.PreviewControl.ConnectionNotice += OnRdpNotice;
         ConfigureRefreshTimer();
         RefreshSessionStatus();

@@ -47,6 +47,8 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly string _settingsKey;
     private readonly ActivityLog _activityLog;
     private readonly PreviewPreferences _previewPreferences;
+    private readonly AccountPreviewPreferences _accountPreferences;
+    private IPreviewPreferences _connectionPreferences;
     private readonly ChildSessionPreviewPanel _previewPanel;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
 
@@ -128,6 +130,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         _accounts = new(localAccounts ?? new WindowsLocalAccounts(settingsKey));
         _updatePreferences = new(settingsKey);
         _previewPreferences = new(settingsKey);
+        _accountPreferences = new(settingsKey);
+        _connectionPreferences = _previewPreferences;
         InitializeShortcuts();
         _previewPanel = new(_previewPreferences.Display, ChildSessionAudioMode.RedirectToThisComputer,
             surface => new PaperScrollPage(surface) { BackColor = CardLight });
@@ -475,7 +479,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         bool enabled = _relativeMouseToggle!.Checked;
         if (!enabled) _mouseFeedback = null;
-        if (!_previewPreferences.SaveGameMouse(enabled))
+        if (!_connectionPreferences.SaveGameMouse(enabled))
             AppendLog(UiText.MouseSaveError, LogLevel.Warning);
         SyncGameMouse();
     }
@@ -862,7 +866,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         try
         {
             RemoteDesktopResolution resolution = resOpt.Resolution ??
-                (sender == _resolutionSelector ? _previewPreferences.LastCustomResolution : null) ??
+                (sender == _resolutionSelector ? _connectionPreferences.LastCustomResolution : null) ??
                 _previewPanel.Settings.Resolution;
             if (sender is TextBox field)
             {
@@ -872,14 +876,14 @@ internal sealed partial class ParchmentPreviewForm : Form
             ChildSessionPreviewSettings settings = new(
                 resolution, scaleOpt.Mode, _preserveAspectRatioToggle?.Checked ?? true);
             _previewPanel.SetSettings(settings);
-            if (!_previewPreferences.SaveDisplay(settings, resOpt.Resolution is null))
+            if (!_connectionPreferences.SaveDisplay(settings, resOpt.Resolution is null))
                 AppendLog(UiText.DisplayNotSaved, LogLevel.Warning);
             SynchronizeDisplaySettingsControls(settings, keepCustomResolution: resOpt.Resolution is null);
             AppendLog(string.Format(UiText.DisplaySettings, settings.Resolution, (settings.ScalingMode == PreviewScalingMode.OneToOne ? "1:1" : UiText.FitWindow), (settings.PreserveAspectRatio ? UiText.FitAspect : UiText.Fill)));
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            SynchronizeDisplaySettingsControls(_previewPanel.Settings, _previewPreferences.CustomResolution);
+            SynchronizeDisplaySettingsControls(_previewPanel.Settings, _connectionPreferences.CustomResolution);
             ShowError(UiText.DisplayChangeError, ex);
         }
         UpdateSettingsAvailability(_previewPanel.PreviewControl.GetConnectionState());

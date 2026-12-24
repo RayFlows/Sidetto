@@ -690,6 +690,8 @@ internal static class SettingsInteractionCheck
         string directory = Path.Combine(Path.GetTempPath(), "Sidetto.FrameCheck", id);
         var vault = new WindowsChildSessionCredentialStore($"Sidetto.FrameCheck.{id}");
         var sessions = new Program.FirstUseSessions();
+        string desktopSid = new WindowsLocalAccounts(key).Desktop.Sid;
+        AccountConnectionPreferences SavedConnection() => new AccountPreviewPreferences(key).ForAccount(desktopSid);
         try
         {
             using var client = new System.Net.Http.HttpClient();
@@ -705,12 +707,12 @@ internal static class SettingsInteractionCheck
             var aspect = controls.OfType<CheckBox>().Single(c => c.Text == "保持宽高比");
             var preview = controls.OfType<ChildSessionPreviewPanel>().Single();
             CheckListSelection(resolution, resolution.Items.Count - 1, confirmed =>
-                width.Visible == confirmed && new PreviewPreferences(key).CustomResolution == confirmed);
+                width.Visible == confirmed && SavedConnection().CustomResolution == confirmed);
             CheckListSelection(scaling, 1, confirmed =>
             {
                 var expected = confirmed ? PreviewScalingMode.OneToOne : PreviewScalingMode.Adaptive;
                 return aspect.Enabled == !confirmed && preview.Settings.ScalingMode == expected &&
-                    new PreviewPreferences(key).Display.ScalingMode == expected;
+                    SavedConnection().Display.ScalingMode == expected;
             });
             aspect.Checked = false;
             controls.OfType<CheckBox>().Single(c => c.Text == "静音子会话").Checked = false;

@@ -3794,4 +3794,10 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="UpdatePathUnavailable" xml:space="preserve">
     <value>部分账户无法从当前位置打开 Sidetto。请双击安装包，选择所有账户都能访问的位置。</value>
   </data>
+  <data name="AccountPreferencesUnavailable" xml:space="preserve">
+    <value>暂时无法读取或保存账户设置。原有设置已保留，本次使用临时设置。</value>
+  </data>
+  <data name="AccountPreferencesCleanup" xml:space="preserve">
+    <value>账户已删除，其连接设置暂未清理。同名新账户会使用新的设置。</value>
+  </data>
 </root>

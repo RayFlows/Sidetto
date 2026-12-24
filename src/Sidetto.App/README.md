@@ -15,7 +15,7 @@
 
 「登录凭据」里选中独立账户后，「删除已保存的凭据」只清除密码。「删除独立账户」需要主桌面原账户的管理员权限和单独确认。先保存工作并注销子会话，断开连接仍会保留会话。删除前请备份重要文件，特别是加密文件。Sidetto 保留用户文件夹，同名新账户的 Windows 身份会不同。删除成功后清除该账户的凭据、切回主桌面账户，空出对应的类型名额。
 
-独立账户暂不使用助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享；静音作用于本窗口。切回主桌面账户会恢复原偏好。内存和离屏用例见 [SessionAccountsTests](../../tests/Sidetto.App.Tests/SessionAccountsTests.cs) 和 [AccountLayoutTests](../../tests/Sidetto.App.Tests/AccountLayoutTests.cs)。
+独立账户暂不使用助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享。画面与声音按账户保存，静音作用于本窗口，切回原账户会恢复它的选择。通用默认值、账户配置与升级兼容见[设置说明](./Settings/README.md)。内存和离屏用例见 [SessionAccountsTests](../../tests/Sidetto.App.Tests/SessionAccountsTests.cs)、[AccountLayoutTests](../../tests/Sidetto.App.Tests/AccountLayoutTests.cs) 和 [AccountPreferencesBindingTests](../../tests/Sidetto.App.Tests/AccountPreferencesBindingTests.cs)。
 
 ## 已经打开了 Sidetto，再点一次快捷方式呢？
 

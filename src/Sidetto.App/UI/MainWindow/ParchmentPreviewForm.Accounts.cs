@@ -135,6 +135,7 @@ internal sealed partial class ParchmentPreviewForm
         _displayProblem = _accounts.Problem;
         _displaySession = _accounts.Existing;
         if (_restricted != _accounts.UnsafeTarget) ApplyAccountBoundary(_accounts.UnsafeTarget);
+        if (!blocked) LoadAccountPreferences();
 
         // 切换账户时状态图标、凭据操作和提示文字一起变化，只对最终状态重排一次。
         var card = _loginDeck.Accounts;
@@ -287,6 +288,8 @@ internal sealed partial class ParchmentPreviewForm
             if (_showAccountDialog(dialog) != DialogResult.OK || editor.IsDisposed || editor != _drawerChild) return;
             RequireIdle();
             _accounts.Delete(target, administrator, _vault);
+            if (!_accountPreferences.RemoveAccount(target.Sid))
+                AppendLog(UiText.AccountPreferencesCleanup, LogLevel.Warning);
             AppendLog(UiText.LocalDeleted);
             RemoveWorkspaceAccount(target.Sid);
             PresentAccount(reopenCredentials: true);
@@ -342,6 +345,8 @@ internal sealed partial class ParchmentPreviewForm
             else
             {
                 var created = _accounts.Create(credentials.UserName, admin, credentials);
+                // 先复制创建时的默认值，后续凭据保存失败也保留这个账户的独立配置。
+                LoadAccountPreferences();
                 if (save)
                 {
                     try

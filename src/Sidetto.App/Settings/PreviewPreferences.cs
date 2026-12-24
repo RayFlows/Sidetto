@@ -16,7 +16,7 @@ namespace Sidetto.App;
 internal enum SettingsEntryStyle { Brass = 0, Paperclip = 1, Standard = 2 }
 
 /// <summary>窗口创建时读取一次用户偏好。预览控件仍然只接收普通参数，可由其他宿主独立使用。</summary>
-internal sealed class PreviewPreferences
+internal sealed class PreviewPreferences : IPreviewPreferences
 {
     private readonly string _keyPath;
     private sealed record SavedResolution(int Width, int Height, bool Custom, int? LastWidth = null, int? LastHeight = null);
@@ -216,4 +216,19 @@ internal sealed class PreviewPreferences
             return false;
         }
     }
+
+    ChildSessionPreviewSettings IPreviewPreferences.Display => Display;
+    bool IPreviewPreferences.CustomResolution => CustomResolution;
+    RemoteDesktopResolution? IPreviewPreferences.LastCustomResolution => LastCustomResolution;
+    bool IPreviewPreferences.Muted => Muted;
+    bool IPreviewPreferences.ShareClipboard => ShareClipboard;
+    bool IPreviewPreferences.GameMouse => GameMouse;
+    /// <summary>为旧窗口提供原有显示偏好的兼容入口。</summary>
+    bool IPreviewPreferences.SaveDisplay(ChildSessionPreviewSettings settings, bool custom) => SaveDisplay(settings, custom);
+    /// <summary>为旧窗口提供原有声音偏好的兼容入口。</summary>
+    bool IPreviewPreferences.SaveMuted(bool muted) => SaveMuted(muted);
+    /// <summary>为旧窗口提供原有剪贴板偏好的兼容入口。</summary>
+    bool IPreviewPreferences.SaveClipboard(bool share) => SaveClipboard(share);
+    /// <summary>为旧窗口提供原有游戏鼠标偏好的兼容入口。</summary>
+    bool IPreviewPreferences.SaveGameMouse(bool enabled) => SaveGameMouse(enabled);
 }
