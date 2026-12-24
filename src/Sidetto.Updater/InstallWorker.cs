@@ -1,6 +1,6 @@
 /*
  * 文件职责：从缓存目录运行，在校验安装包、取得原进程句柄并收到明确授权后，等待主程序退出。
- * 安装边界：仅调用当前用户的 Inno 安装包；不终止进程，不操作 RDP、凭据或 Windows 服务。
+ * 安装边界：普通权限交接，安装包自行申请全机安装授权；不终止进程，不操作 RDP、凭据或 Windows 服务。
  * 失败处理：交接前的错误经管道显示在原窗口，交接后的错误由更新器显示，安装失败不启动新版。
  */
 using System.Diagnostics;
@@ -26,6 +26,12 @@ internal static class InstallWorker
         bool repair = false;
         try
         {
+            string registration = DesktopRestart.UninstallKey;
+            if (args is [_, _, _, var installationId] && Guid.TryParseExact(installationId, "D", out var guid))
+            {
+                registration = $"{DesktopRestart.UninstallRoot}{guid:B}_is1";
+                args = args[..3];
+            }
             // 旧版交接只传两个参数。新版从发起更新或修复的窗口取得本次显示语言。
             if (args is [_, _, DisplayLanguage.English or DisplayLanguage.Chinese])
             {
@@ -62,6 +68,9 @@ internal static class InstallWorker
             string directory = Path.GetDirectoryName(Environment.ProcessPath!)!;
             string installer = Path.Combine(directory, name);
             string appDirectory = Path.GetDirectoryName(app)!;
+            var before = UpdateInstallation.Read(registration);
+            if (!DesktopRestart.IsInstalledDirectory(before.Directory, appDirectory))
+                throw new IOException(UiText.UpdateLocation);
             InstallManifest? manifest = null;
             if (repair)
             {
@@ -78,6 +87,7 @@ internal static class InstallWorker
             if (input.ReadLine() != "INSTALL") return 2;
             committed = true;
             if (WaitForSingleObject(parent, 30000) != 0) throw new IOException(UiText.AppStillOpen);
+            if (UpdateInstallation.Read(registration) != before) throw new IOException(UiText.UpdateLocation);
             // 用户可能在检查后更换过文件，写入之前再确认目录里没有链接。
             if (manifest != null)
                 InstallationRepair.InspectAsync(appDirectory, manifest, CancellationToken.None).GetAwaiter().GetResult();
@@ -87,18 +97,22 @@ internal static class InstallWorker
             string updateArgument = sidetto ? "/SIDETTOUPDATE=1" : "/SIDESTAGEUPDATE=1";
             // 已在主窗口确认安装：跳过向导选择页，只显示真实的文件安装进度，不再弹出第二次确认。
             foreach (string arg in new[] { "/SILENT", "/NOCANCEL", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
-                "/SP-", updateArgument, $"/DIR={Path.GetDirectoryName(app)}", $"/LOG={log}" }) start.ArgumentList.Add(arg);
+                "/SP-", updateArgument, $"/DIR={appDirectory}", $"/LOG={log}" }) start.ArgumentList.Add(arg);
+            start.ArgumentList.Add("/SIDETTOREGISTEREDRESTART=1");
             start.ArgumentList.Add(DisplayLanguage.IsEnglish ? "/LANG=en" : "/LANG=zhcn");
             if (repair) start.ArgumentList.Add("/SIDETTOREPAIR=1");
             using var setup = Process.Start(start) ?? throw new IOException(UiText.InstallerFailed);
             setup.WaitForExit();
             if (setup.ExitCode != 0) throw new IOException(string.Format(UiText.InstallerExit, setup.ExitCode, log));
+            string entryName = sidetto ? "Sidetto.exe" : "SideStage.exe";
+            string requested = name[(name.IndexOf('-') + 1)..^"-Setup-x64.exe".Length];
+            appDirectory = before.RestartDirectory(UpdateInstallation.Read(registration), requested, entryName);
             if (manifest != null && InstallationRepair.InspectAsync(appDirectory, manifest, CancellationToken.None)
                 .GetAwaiter().GetResult().Length != 0)
                 throw new IOException(UiText.RepairMismatch);
             installed = true;
             // 安装包名已经过签名清单和摘要复核。按对应的固定入口重启，避免打开目录中残留的旧版。
-            string target = Path.Combine(appDirectory, sidetto ? "Sidetto.exe" : "SideStage.exe");
+            string target = Path.Combine(appDirectory, entryName);
             using var restarted = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = appDirectory })
                 ?? throw new IOException(UiText.LaunchRejected);
             return 0;

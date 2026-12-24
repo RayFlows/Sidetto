@@ -3790,4 +3790,13 @@ To: {1}</value>
   <data name="WorkspaceFileGone" xml:space="preserve">
     <value>The source file disappeared during the transfer.</value>
   </data>
+  <data name="UpdateFolderChanged" xml:space="preserve">
+    <value>The installation folder is no longer suitable for all users. Open the installer and choose a new location.</value>
+  </data>
+  <data name="UpdateReplaceableParent" xml:space="preserve">
+    <value>Other users may be able to move or replace Sidetto. Open the installer to confirm this location or choose another folder.</value>
+  </data>
+  <data name="UpdatePathUnavailable" xml:space="preserve">
+    <value>Some accounts can't open Sidetto from this location. Open the installer and choose a location all users can access.</value>
+  </data>
 </root>

@@ -2,8 +2,8 @@
 .SYNOPSIS
     在随机安装标识下验证首次安装、覆盖升级、同版本重装、文件占用和拒绝降级。
 .DESCRIPTION
-    从正式 Inno 脚本生成只更换安装标识、默认路径和快捷方式位置的验收副本。
-    测试负载只报告模拟的启动项恢复结果，用隔离目录验证卸载失败和重试。
+    隔离副本使用随机安装标识、个人登记和临时快捷方式。模拟目录检查结果和用户点击，
+    验证向导保存、复核确认记录以及换目录时清除旧确认。测试不修改真实目录权限。
 .PARAMETER Iscc
     Inno Setup 6.x 编译器路径；运行 Build-Installer.ps1 后可复用已校验的中文语言文件。
 .PARAMETER VerifyInteractiveElevation
@@ -19,8 +19,9 @@ $run = Join-Path $root "artifacts/checks/wizard/$id"
 $dir = Join-Path $run 'installed'
 $payload = Join-Path $run 'fixture'
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$id}_is1"
+$restart = "Software\Sidetto.Tests\Restart-$id"
 $realId = '28C18EA6-CBC7-4C56-AFC2-A5307EAD9573'
-if ((Test-Path -LiteralPath $run) -or (Test-Path -LiteralPath $key)) { throw '隔离测试位置已被占用。' }
+if ((Test-Path -LiteralPath $run) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath "HKCU:\$restart")) { throw '隔离测试位置已被占用。' }
 $null = New-Item -ItemType Directory -Path $payload
 $icon = Join-Path $root 'assets/branding/Sidetto.ico'
 $null = New-Item -ItemType Directory -Path "$payload/Licenses"
@@ -41,16 +42,43 @@ $fixtureFile = Join-Path $run 'RestoreFixture.cs'
 [IO.File]::WriteAllText($fixtureFile, $fixtureSource)
 & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe "/out:$payload/Sidetto.exe" $fixtureFile
 if ($LASTEXITCODE) { throw '卸载验收负载编译失败。' }
+# 第一个位置需要确认；换到第二个位置不再有提示。检查程序不建目录，由隔离向导写入测试负载。
+$guard = Join-Path $run 'Sidetto.DirectoryGuard.exe'
+$guardFile = Join-Path $run 'GuardFixture.cs'
+[IO.File]::WriteAllText($guardFile, @'
+using System;
+using System.IO;
+internal class GuardFixture {
+    /// <summary>模拟上级目录可替换、下级目录受保护的场景。</summary>
+    public static int Main(string[] args) {
+        if (args.Length != 4) return 1;
+        if (Path.GetFileName(args[2]) == "changed folder") return 0;
+        string value = new string('A', 64);
+        if (args[0] == "prepare" && args[3] == value) return 0;
+        Console.WriteLine(value);
+        return 7;
+    }
+}
+'@)
+& "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:exe "/out:$guard" $guardFile
+if ($LASTEXITCODE) { throw '目录验收负载编译失败。' }
 $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Sidetto.iss')).Replace($realId, $id).
-    Replace('{userprograms}', '{app}\links\start').Replace('{userdesktop}', '{app}\links\desktop').
-    Replace('{localappdata}\Programs\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', $icon).
-    Replace('OutputBaseFilename={#FilePrefix}-', 'OutputBaseFilename=Fixture-')
-if (-not $source.Contains("AppId={{$id}") -or $source.Contains($realId) -or $source -match '\{user(desktop|programs)\}') {
+    Replace('{autoprograms}', '{app}\links\start').Replace('{autodesktop}', '{app}\links\desktop').
+    Replace('{autopf}\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', $icon).
+    Replace('OutputBaseFilename={#FilePrefix}-', 'OutputBaseFilename=Fixture-').
+    Replace('PrivilegesRequired=admin', 'PrivilegesRequired=lowest').Replace('Software\Sidetto\SetupRestart', $restart)
+if (-not $source.Contains("AppId={{$id}") -or $source.Contains($realId) -or $source -match '\{auto(desktop|programs)\}' -or
+    $source.Contains('PrivilegesRequired=admin') -or !$source.Contains('PrivilegesRequired=lowest') -or !$source.Contains($restart)) {
     throw '测试向导尚未完全隔离，拒绝继续。'
 }
+# 只在临时向导内模拟用户点一次「继续使用这个位置」。后续静默操作必须自行核对登记。
+$source = $source.Replace('  if WizardSilent or IsAppUpdate then exit;', @'
+  if ExpandConstant('{param:TRIALCONFIRM|0}') = '1' then begin Result := True; exit; end;
+  if WizardSilent or IsAppUpdate then exit;
+'@)
 # 无参数才记录向导实际拿到的令牌，随后停止在任何安装写入之前。授权调用保持生产实现。
 $requestFile = Join-Path $run 'wizard-elevation.txt'
-$beforeRead = "  if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation'"
+$beforeRead = "  if not RegQueryStringValue(HKA, UninstallKey, 'InstallLocation'"
 if (!$source.Contains($beforeRead)) { throw '未找到隔离向导的权限采样位置。' }
 $source = $source.Replace($beforeRead, @"
   if ParamCount = 0 then begin
@@ -70,7 +98,7 @@ $digest = (Get-FileHash -LiteralPath $icon).Hash
 $rows = foreach ($culture in 'cs', 'de', 'fr', 'zh-Hans') { "$culture\System.Windows.Forms.resources.dll|$digest" }
 [IO.File]::WriteAllLines($legacyManifest, [string[]]$rows)
 foreach ($version in '0.1.0-beta.2','0.1.0-beta.10') {
-    & $compiler '/Q' "/DAppVersion=$version" '/DFileVersion=0.1.0.0' "/DPublishDir=$payload" "/DOutputDirPath=$run" "/DChineseMessages=$language" "/DLegacyManifest=$legacyManifest" $recipe
+    & $compiler '/Q' "/DAppVersion=$version" '/DFileVersion=0.1.0.0' "/DPublishDir=$payload" "/DOutputDirPath=$run" "/DChineseMessages=$language" "/DLegacyManifest=$legacyManifest" "/DDirectoryGuard=$guard" $recipe
     if ($LASTEXITCODE -ne 0) { throw '隔离安装包编译失败。' }
 }
 
@@ -78,12 +106,17 @@ foreach ($version in '0.1.0-beta.2','0.1.0-beta.10') {
 .SYNOPSIS
     对隔离安装运行一次静默操作，同时核对向导分支、退出状态和卸载记录的最终版本。
 #>
-function Test-Mode([string] $Name, [string] $Version, [string] $Mode, [string] $ExpectedVersion, [bool] $Success) {
+function Test-Mode([string] $Name, [string] $Version, [string] $Mode, [string] $ExpectedVersion, [bool] $Success, [string] $Options = '') {
     $log = Join-Path $run "$Name.log"
-    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LANG=zhcn /DIR=`"$dir`" /LOG=`"$log`""
+    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LANG=zhcn /DIR=`"$dir`" /LOG=`"$log`" $Options"
     $proc = Start-Process -FilePath (Join-Path $run "Fixture-$Version-Setup-x64.exe") -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
     if ((($proc.ExitCode -eq 0) -ne $Success) -or -not (Select-String -LiteralPath $log -SimpleMatch "Sidetto mode: $Mode" -Quiet)) {
         throw "向导分支或退出码不正确：$Name；日志 $log"
+    }
+    if (!$ExpectedVersion) {
+        if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath "$dir/Sidetto.exe")) { throw '未确认就写入了安装文件或登记。' }
+        Write-Output "$Name 通过，保留未安装状态。"
+        return
     }
     $entry = Get-ItemProperty -LiteralPath $key
     if ($entry.DisplayVersion -ne $ExpectedVersion -or $entry.InstallLocation.TrimEnd('\') -ne $dir) { throw "安装记录不正确：$Name" }
@@ -103,7 +136,13 @@ try {
         }
         Write-Output '无参数打开安装包后，隔离向导实际取得了管理员权限。'
     }
-    Test-Mode '首次安装' '0.1.0-beta.2' 'install' '0.1.0-beta.2' $true
+    Test-Mode '未确认的静默安装' '0.1.0-beta.2' 'install' '' $false
+    Test-Mode '首次安装' '0.1.0-beta.2' 'install' '0.1.0-beta.2' $true '/TRIALCONFIRM=1'
+    if ((Get-ItemProperty -LiteralPath $key).SidettoParentApproval -cne ('A' * 64)) { throw '未登记安装位置确认。' }
+    Set-ItemProperty -LiteralPath $key -Name SidettoParentApproval -Value ('B' * 64)
+    Test-Mode '旧确认不适用' '0.1.0-beta.10' 'update' '0.1.0-beta.2' $false '/SIDETTOUPDATE=1'
+    if ((Get-ItemProperty -LiteralPath $key).SidettoParentApproval -cne ('B' * 64)) { throw '失败后改写了原确认。' }
+    Set-ItemProperty -LiteralPath $key -Name SidettoParentApproval -Value ('A' * 64)
     $oldLicense = Join-Path $dir 'Licenses/SideStage-LICENSE.txt'
     Copy-Item -LiteralPath "$root/LICENSE" -Destination $oldLicense
     # 原样文件应清除；同名但已修改的文件、用户文件、空目录和指向目录外的联接必须保留。
@@ -122,7 +161,7 @@ try {
     finally { $lock.Dispose() }
     if (!(Test-Path -LiteralPath "$dir/cs/System.Windows.Forms.resources.dll") -or
         !(Test-Path -LiteralPath $oldLicense)) { throw '升级被阻止时不应提前清理旧版。' }
-    Test-Mode '向前升级' '0.1.0-beta.10' 'update' '0.1.0-beta.10' $true
+    Test-Mode '向前升级' '0.1.0-beta.10' 'update' '0.1.0-beta.10' $true '/SIDETTOUPDATE=1'
     if ((Test-Path -LiteralPath $oldLicense) -or
         (Get-FileHash -LiteralPath "$dir/Licenses/Sidetto-LICENSE.txt").Hash -ne (Get-FileHash -LiteralPath "$root/LICENSE").Hash) {
         throw '原版许可证迁移失败。'
@@ -133,11 +172,25 @@ try {
         throw '覆盖升级未精确迁移旧语言目录。'
     }
     [IO.File]::WriteAllText($oldLicense, 'modified by user')
-    Test-Mode '同版重装' '0.1.0-beta.10' 'reinstall' '0.1.0-beta.10' $true
+    Test-Mode '同版重装' '0.1.0-beta.10' 'reinstall' '0.1.0-beta.10' $true '/SIDETTOUPDATE=1 /SIDETTOREPAIR=1'
     if ([IO.File]::ReadAllText($oldLicense) -cne 'modified by user') { throw '重装覆盖了用户修改的同名文件。' }
     Test-Mode '拒绝降级' '0.1.0-beta.2' 'blocked (Downgrade)' '0.1.0-beta.10' $false
+    # 同一安装标识手动换目录。先模拟应用内请求传来不同目录，确认不能悄悄改位置。
+    $moved = Join-Path $run 'changed folder'
+    $wizard = Join-Path $run 'Fixture-0.1.0-beta.10-Setup-x64.exe'
+    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$moved`""
+    $blocked = Start-Process -FilePath $wizard -ArgumentList "$arguments /SIDETTOUPDATE=1" -Wait -PassThru -WindowStyle Hidden
+    if ($blocked.ExitCode -eq 0 -or (Test-Path -LiteralPath "$moved/Sidetto.exe") -or
+        (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '应用内更新更改了登记目录。' }
+    $move = Start-Process -FilePath $wizard -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($move.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $moved -or
+        !(Test-Path -LiteralPath "$moved/Sidetto.exe")) { throw '换目录后没有登记新位置。' }
+    $dir = $moved
+    if ((Get-ItemProperty -LiteralPath $key).SidettoParentApproval) { throw '换目录后保留了原位置确认。' }
+    Write-Output '应用内拒绝更换目录，手动安装可换目录，卸载入口随安装迁移。'
 }
 finally {
+    if (Test-Path -LiteralPath "HKCU:\$restart") { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey($restart) }
     if (Test-Path -LiteralPath $key) {
         $entry = Get-ItemProperty -LiteralPath $key
         $uninstall = [IO.Path]::GetFullPath($entry.UninstallString.Trim('"'))

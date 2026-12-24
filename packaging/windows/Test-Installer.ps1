@@ -88,14 +88,15 @@ function New-IsolatedSetup([string] $Package, [string] $Name) {
     if ($version -notmatch '^\d+\.\d+\.\d+(?:-(alpha|beta|rc)\.\d+)?$') { throw "不支持的版本：$version" }
     $recipe = Join-Path $sourceDir 'fixture.iss'
     $definition = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Sidetto.iss')).Replace($releaseId, $id).
-        Replace('{userprograms}', (Join-Path $run 'links/start')).Replace('{userdesktop}', (Join-Path $run 'links/desktop')).
-        Replace('{localappdata}\Programs\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', (Join-Path $root 'assets/branding/Sidetto.ico'))
+        Replace('{autoprograms}', (Join-Path $run 'links/start')).Replace('{autodesktop}', (Join-Path $run 'links/desktop')).
+        Replace('{autopf}\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', (Join-Path $root 'assets/branding/Sidetto.ico'))
+    $definition = "#define IsolatedFixture`r`n" + $definition
     # 装卸真实发行负载，只有恢复命令重定向到同一套代码的独立启动登记。
     $definition = $definition.Replace("Args := '--restore-startup-items'", "Args := '--startup-uninstall-fixture restore $id'").
         Replace("Exec(ExpandConstant('{app}\{#FilePrefix}.exe'), Args", "Exec('$($fixtureRunner.Replace("'","''"))', Args")
     if (!$definition.Contains("AppId={{$id}") -or $definition.Contains($releaseId) -or $definition.Contains('--restore-startup-items') -or
         !$definition.Contains("--startup-uninstall-fixture restore $id") -or !$definition.Contains($fixtureRunner.Replace("'","''")) -or
-        $definition -match '\{user(desktop|programs)\}') {
+        $definition -match '\{auto(desktop|programs)\}') {
         throw '隔离配方仍可能影响正式安装。'
     }
     [IO.File]::WriteAllText($recipe, $definition, [Text.UTF8Encoding]::new($true))

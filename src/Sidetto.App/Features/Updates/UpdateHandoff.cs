@@ -30,13 +30,13 @@ internal sealed class UpdateHandoff : IDisposable
     /// <summary>核对安装登记和工作进程的启动回执。开发目录和便携副本不可静默覆盖已安装应用。</summary>
     internal static async Task<UpdateHandoff> PrepareAsync(VerifiedUpdate package, CancellationToken cancel)
     {
-        using var entry = Registry.CurrentUser.OpenSubKey(DesktopRestart.UninstallKey);
+        using var entry = DesktopRestart.OpenInstallation(DesktopRestart.UninstallKey);
         return await PrepareAtPathAsync(package, entry?.GetValue("InstallLocation") as string, cancel);
     }
 
     /// <summary>仅从已登记目录复制随包的更新器。隔离验收使用随机安装记录，不读取或覆盖真实安装。</summary>
     internal static async Task<UpdateHandoff> PrepareAtPathAsync(VerifiedUpdate package, string? location,
-        CancellationToken cancel, RepairTicket? repair = null)
+        CancellationToken cancel, RepairTicket? repair = null, string registration = DesktopRestart.UninstallKey)
     {
         string? host = Environment.ProcessPath;
         bool standalone = repair != null && Path.GetFileName(host) == "Sidetto.Updater.exe";
@@ -44,7 +44,13 @@ internal sealed class UpdateHandoff : IDisposable
             : DesktopRestart.IsInstalledApp(location, host);
         if (!registered || location == null || host == null)
             throw new InvalidOperationException(UiText.UpdateLocation);
-        await Task.Run(() => UpdateFileUse.EnsureAvailable(location), cancel);
+        await Task.Run(() =>
+        {
+            var installed = UpdateInstallation.Read(registration);
+            if (!DesktopRestart.IsInstalledDirectory(installed.Directory, location))
+                throw new InvalidOperationException(UiText.UpdateLocation);
+            UpdateFileUse.EnsureAvailable(location);
+        }, cancel);
         string directory = Path.GetDirectoryName(package.FilePath)!;
         string workerPath = Path.Combine(directory, "Sidetto.Updater.exe");
         // 修复时另一份程序可能已经损坏。用本次入口的副本交接，并锁住已核对的副本直到工作进程启动。
@@ -54,7 +60,7 @@ internal sealed class UpdateHandoff : IDisposable
             throw new InvalidDataException(standalone ? UiText.RepairDamaged :
                 UiText.AppDamaged);
         string name = $"Sidetto.{(repair == null ? "Update" : "Repair")}.{Guid.NewGuid():N}";
-        using var worker = PersonalUpdateProcess.Start(workerPath, name);
+        using var worker = PersonalUpdateProcess.Start(workerPath, name, registration);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(40));
         // 更新器只需要验证连接者的 PID，不能借管道模拟管理员窗口。

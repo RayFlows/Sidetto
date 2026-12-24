@@ -70,9 +70,10 @@ Copy-Item -LiteralPath "$worker/Sidetto.Updater.exe" -Destination $payload
 $icon = Join-Path $root 'assets/branding/Sidetto.ico'
 $recipe = Join-Path $run 'fixture.iss'
 $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Sidetto.iss')).Replace('28C18EA6-CBC7-4C56-AFC2-A5307EAD9573', $id).
-    Replace('{userprograms}', '{app}\links\start').Replace('{userdesktop}', '{app}\links\desktop').
-    Replace('{localappdata}\Programs\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', $icon)
-if (!$source.Contains("AppId={{$id}") -or $source -match '\{user(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
+    Replace('{autoprograms}', '{app}\links\start').Replace('{autodesktop}', '{app}\links\desktop').
+    Replace('{autopf}\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', $icon)
+$source = "#define IsolatedFixture`r`n" + $source
+if (!$source.Contains("AppId={{$id}") -or $source -match '\{auto(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
 # 仅在隔离安装包的真实文件进度回调中采样。只检查最终版本会漏掉「确实安装了，但窗口完全不可见」的回归。
 $source += @'
 
@@ -121,9 +122,17 @@ try {
     if ($first.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '隔离安装未成功。' }
     $download = [IO.Directory]::CreateDirectory((Join-Path $run 'download')).FullName
     $next = "$download/$product-$nextVersion-Setup-x64.exe"
-    & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/$product-$nextVersion-Setup-x64.exe" -Destination $next `
+    & "$PSScriptRoot/New-SetupEntry.ps1" -IsolatedFixture -Payload "$run/$product-$nextVersion-Setup-x64.exe" -Destination $next `
         -Version $nextVersion -FileVersion "$nextVersion.0"
     $hash = (Get-FileHash -LiteralPath $next).Hash.ToLowerInvariant()
+    if (!$BridgeUpdater) {
+        try {
+            Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value $payload
+            $probe = Start-Process -FilePath "$dir/$previousPrefix.exe" -ArgumentList "moved `"$next`" $hash" -Wait -PassThru -WindowStyle Hidden
+            if ($probe.ExitCode -ne 0 -or (Test-Path -LiteralPath "$download/Sidetto.Updater.exe")) { throw '原窗口未能在交接之前识别安装目录变化。' }
+            Write-Output '安装位置变化时，在原窗口退出前停止更新。'
+        } finally { Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value "$dir\" }
+    }
     foreach ($action in 'busy','cancel','install') {
         $mode = @{}
         $arguments = "$action `"$next`" $hash"

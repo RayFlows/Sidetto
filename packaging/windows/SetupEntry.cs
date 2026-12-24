@@ -1,7 +1,7 @@
 /*
- * 文件职责：在个人安装向导启动前处理 Windows 授权，并把向导的退出码交还给调用者。
+ * 文件职责：在全机安装向导启动前处理 Windows 授权，并把向导的退出码交还给调用者。
  * 运行环境：使用 Windows 10/11 随附的 .NET Framework。安装负载嵌入本文件生成的 EXE。
- * 兼容约定：旧版更新器按普通权限静默覆盖个人安装，等待本入口退出后才重新打开主窗口。
+ * 兼容约定：旧版更新器按普通权限调用安装包，等待本入口退出后才重新打开主窗口。
  */
 using System;
 using System.ComponentModel;
@@ -74,7 +74,8 @@ internal static class SetupEntry
             {
                 bool elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
                 string owner = OwnerArgument + identity.User.Value;
-                if (args.Length > 0 && args[0].StartsWith(OwnerArgument, StringComparison.OrdinalIgnoreCase))
+                bool forwardedByUser = args.Length > 0 && args[0].StartsWith(OwnerArgument, StringComparison.OrdinalIgnoreCase);
+                if (forwardedByUser)
                 {
                     if (!elevated || !string.Equals(args[0], owner, StringComparison.Ordinal))
                         throw new InvalidOperationException(chinese ? "请使用打开安装包的 Windows 账户批准授权。"
@@ -83,13 +84,46 @@ internal static class SetupEntry
                     Array.Copy(args, 1, forwarded, 0, forwarded.Length);
                     args = forwarded;
                 }
+                #if ISOLATED_FIXTURE
                 else if (!elevated && !update)
+#else
+                else if (!elevated)
+#endif
                 {
+#if !ISOLATED_FIXTURE
+                    string personal = PersonalMigration.Location(Microsoft.Win32.Registry.CurrentUser, PersonalMigration.Record);
+                    string machine = PersonalMigration.Location(Microsoft.Win32.Registry.LocalMachine, PersonalMigration.Record);
+                    bool legacy = update && PersonalMigration.RouteUpdate(ref args, personal, machine);
+                    bool needsLink = legacy && !Array.Exists(args, a => a.Equals("/SIDETTOREGISTEREDRESTART=1", StringComparison.OrdinalIgnoreCase));
+                    var previous = machine == null && personal != null
+                        ? PersonalMigration.Capture(Microsoft.Win32.Registry.CurrentUser, PersonalMigration.Record, false) : null;
+                    if (previous != null && !CheckMove(previous, chinese, title)) return 1;
+#endif
                     var request = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,
                         owner + " " + CommandLine(args)) { UseShellExecute = true, Verb = "runas" };
-                    return RunAndWait(request);
+                    int code = RunAndWait(request);
+#if !ISOLATED_FIXTURE
+                    if (code == 0 && previous != null)
+                    {
+                        bool cleaned = FinishMove(previous, needsLink, chinese);
+                        if (!cleaned && needsLink) return 1;
+                    }
+#endif
+                    return code;
                 }
+#if ISOLATED_FIXTURE
                 return RunSetup(args, elevated);
+#else
+                var original = PersonalMigration.Capture(Microsoft.Win32.Registry.LocalMachine, PersonalMigration.Record, true);
+                if (original == null && !forwardedByUser &&
+                    PersonalMigration.Location(Microsoft.Win32.Registry.CurrentUser, PersonalMigration.Record) != null)
+                    throw new InvalidOperationException(chinese
+                        ? "请直接双击安装包，再按提示授权。这样更新后才能清理原账户安装的文件。"
+                        : "Double-click the installer, then approve the Windows prompt so Setup can remove the old installation from your account.");
+                int result = RunSetup(args, elevated);
+                if (result == 0 && original != null) FinishMove(original, false, chinese);
+                return result;
+#endif
             }
         }
         catch (Win32Exception ex)
@@ -103,6 +137,45 @@ internal static class SetupEntry
             if (!update) MessageBox.Show(ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    /// <summary>旧程序仍在运行或记录不完整时先停在原安装，避免完成后留下两份程序。</summary>
+    private static bool CheckMove(PersonalMigration previous, bool chinese, string title)
+    {
+        try
+        {
+            if (previous.ReadyForMove()) return true;
+            MessageBox.Show(chinese
+                ? "旧版 Sidetto 的安装记录与文件不一致。请先修复旧版，再重新运行安装包。"
+                : "The previous Sidetto installation doesn't match its records. Repair it before running Setup again.",
+                title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+            MessageBox.Show(chinese
+                ? "无法替换旧版的程序文件。请先退出 Sidetto 和子会话助手，再重试。"
+                : "Setup can't replace the old files. Exit Sidetto and the child session assistant, then try again.",
+                title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        return false;
+    }
+
+    /// <summary>新版已经安装。旧文件无法清理时单独说明，不让旧更新器误启动原版。</summary>
+    private static bool FinishMove(PersonalMigration previous, bool legacy, bool chinese)
+    {
+        try
+        {
+            if (previous.Complete(Microsoft.Win32.Registry.LocalMachine, legacy)) return true;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (System.Security.SecurityException) { }
+        MessageBox.Show(chinese
+            ? "新版已安装，原目录中还有文件未能清理。请从开始菜单打开新版 Sidetto。"
+            : "Sidetto was installed, but some files remain in the old folder. Open the new version from the Start menu.",
+            chinese ? "Sidetto 更新" : "Sidetto Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return false;
     }
 
     /// <summary>只释放内嵌的固定向导。授权后使用受保护的系统程序目录暂存，普通更新使用本账户的临时目录。</summary>

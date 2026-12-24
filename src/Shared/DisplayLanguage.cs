@@ -38,7 +38,7 @@ internal static class DisplayLanguage
     private static string InitialChoice(string? registration)
     {
         if (registration == null) return SystemDefault;
-        using var install = Registry.CurrentUser.OpenSubKey(registration);
+        using var install = Registry.LocalMachine.OpenSubKey(registration) ?? Registry.CurrentUser.OpenSubKey(registration);
         return install?.GetValue("SidettoInitialLanguage", null, RegistryValueOptions.DoNotExpandEnvironmentNames) switch
         {
             "en" => English,

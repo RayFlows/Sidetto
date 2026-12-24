@@ -138,7 +138,7 @@ internal sealed class RepairWindow : Form
                 return;
             }
             token.ThrowIfCancellationRequested();
-            Handoff = await UpdateHandoff.PrepareAtPathAsync(_verified, directory, token, _report.Ticket(Environment.ProcessPath!));
+            Handoff = await UpdateHandoff.PrepareAtPathAsync(_verified, directory, token, _report.Ticket(Environment.ProcessPath!), _registration);
             token.ThrowIfCancellationRequested();
             DialogResult = DialogResult.OK;
         }

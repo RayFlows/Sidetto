@@ -3785,4 +3785,13 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="WorkspaceFileGone" xml:space="preserve">
     <value>源文件在迁移期间已不存在</value>
   </data>
+  <data name="UpdateFolderChanged" xml:space="preserve">
+    <value>这个安装位置已不适合所有账户使用。请双击安装包，选择新的位置。</value>
+  </data>
+  <data name="UpdateReplaceableParent" xml:space="preserve">
+    <value>其他账户可能移走或替换 Sidetto。请双击安装包，确认继续使用这个位置，或选择其他文件夹。</value>
+  </data>
+  <data name="UpdatePathUnavailable" xml:space="preserve">
+    <value>部分账户无法从当前位置打开 Sidetto。请双击安装包，选择所有账户都能访问的位置。</value>
+  </data>
 </root>

@@ -3,6 +3,7 @@
   <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>Sidetto</AssemblyName></PropertyGroup>
   <Import Project="../../src/Shared/UiText.targets" />
   <ItemGroup>
+    <Compile Include="../../packaging/windows/DirectoryGuard.cs" Link="Updates/DirectoryGuard.cs" />
     <Compile Include="../../src/Shared/DisplayLanguage.cs" Link="DisplayLanguage.cs" />
     <Compile Include="../../src/Sidetto.App/Features/Updates/UpdateHandoff.cs" Link="UpdateHandoff.cs" />
     <Compile Include="../../src/Sidetto.App/Features/Updates/UpdateFileUse.cs" Link="UpdateFileUse.cs" />
