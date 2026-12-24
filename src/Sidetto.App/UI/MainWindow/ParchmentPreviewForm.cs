@@ -110,7 +110,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly Font _labelFont = TheatreTypography.Create(9);
 
     /// <summary>创建默认验收窗口。初始状态只读取系统信息，由用户发起连接。</summary>
-    public ParchmentPreviewForm() : this(new WindowsChildSessionCredentialStore()) { }
+    public ParchmentPreviewForm() : this(new WindowsChildSessionCredentialStore(), accountHome: true) { }
 
     /// <summary>建立实际主窗口。正式入口使用构建指定的更新源及用户偏好；界面验收可隔离凭据、发行数据和更新偏好。</summary>
     internal ParchmentPreviewForm(WindowsChildSessionCredentialStore credentialStore, string? logDirectory = null,
@@ -122,8 +122,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         Func<RemoteAppInstallations>? readRemoteApps = null, ILocalAccounts? localAccounts = null,
         AccountVault? vault = null, bool registerDesktopKeys = true,
         Func<PaperDialog, DialogResult>? showAccountDialog = null,
-        ISharedWorkspaceService? workspace = null)
+        ISharedWorkspaceService? workspace = null, bool accountHome = false)
     {
+        _accountHome = accountHome;
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
         _settingsKey = settingsKey;
         _registerDesktopKeys = registerDesktopKeys;
@@ -208,6 +209,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         if (IsDisposed || Disposing || _confirmingClose || !IsHandleCreated) return;
         RefreshCredentialCheck();
+        RefreshHome();
         if (_pendingUpdatePrompt || _pendingNotice != null) BeginInvoke(TryPresentStartupUpdate);
     }
 
@@ -266,7 +268,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>将会话检查和操作居中排在整张纸面上，保持中文字段和值便于扫读的行宽。</summary>
     private Panel BuildCenterCard()
     {
-        const int checkCount = 8;
+        if (_accountHome) return BuildAccountShell();
         // 纸页自己绘制整张背景。透明底只用于中央小表，拖动时无需逐层回调父窗口重画整页。
         PaperSurface container = new() { Margin = Padding.Empty, AutoScroll = true };
         _homePaper = container;
@@ -293,31 +295,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         };
         card.Controls.Add(title, 0, 0);
 
-        // 一次切换整个检查区，避免折叠时逐个移动、隐藏或重新创建每个单元格。
-        _checkRows = new PaperSurface.CheckTable(container)
-        {
-            ColumnCount = 3, RowCount = checkCount, Margin = Padding.Empty,
-            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top,
-        };
-        _checkRows.SuspendLayout();
-        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < checkCount; row++) _checkRows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
-        _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
-        _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator);
-        _systemText.Text = UiText.Loading;
-        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
-        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 4, UiText.MainDesktop);
-        (_childSessionIcon, _childSessionText) = AddCheckRow(_checkRows, 5, UiText.CurrentChild);
-        (_connectionIcon, _connectionText) = AddCheckRow(_checkRows, 6, UiText.RdpConnection);
-        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
-
-        _checkRows.ResumeLayout(false);
+        BuildCheckRows(container);
 
         // 主连接按钮
         BuildAccountHome(card);
@@ -348,6 +326,37 @@ internal sealed partial class ParchmentPreviewForm : Form
         card.ResumeLayout(true);
         ConfigureHomeLayout(container, card, title, commands);
         return viewport;
+    }
+
+    /// <summary>两种首页使用同一套八项检查、状态来源和修复操作。</summary>
+    private void BuildCheckRows(PaperSurface container)
+    {
+        const int checkCount = 8;
+        // 一次切换整个检查区，避免折叠时逐个移动、隐藏或重新创建每个单元格。
+        _checkRows = new PaperSurface.CheckTable(container)
+        {
+            ColumnCount = 3, RowCount = checkCount, Margin = Padding.Empty,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top,
+        };
+        _checkRows.SuspendLayout();
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _checkRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int row = 0; row < checkCount; row++) _checkRows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
+        _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
+        _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
+        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator);
+        _systemText.Text = UiText.Loading;
+        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 4, UiText.MainDesktop);
+        (_childSessionIcon, _childSessionText) = AddCheckRow(_checkRows, 5, UiText.CurrentChild);
+        (_connectionIcon, _connectionText) = AddCheckRow(_checkRows, 6, UiText.RdpConnection);
+        (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
+
+        _checkRows.ResumeLayout(false);
     }
 
     /// <summary>构造由状态色标、字段名和右对齐动态值组成的一行。</summary>
@@ -454,7 +463,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         p.AddRow(_muteAudioToggle);
         var clipboard = new SettingsSwitch(UiText.ShareClipboard, _bodyFont,
             new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.ShareClipboard, UiText.ClipboardTip));
-        p.AddRow(clipboard);
+        var input = _accountHome ? _inputOptions = new SettingsList() : p;
+        input.AddRow(clipboard);
         _sharing = new(_previewPanel.PreviewControl, _previewPreferences, _muteAudioToggle, clipboard,
             (message, level) => AppendLog(message, level));
         var mouseInfo = new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.GameMouseHelp,
@@ -463,7 +473,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             { Checked = _previewPreferences.GameMouse };
         _commandHints.SetToolTip(_relativeMouseToggle, UiText.MouseTip);
         _relativeMouseToggle.CheckedChanged += ChangeRelativeMouse;
-        p.AddRow(_relativeMouseToggle);
+        input.AddRow(_relativeMouseToggle);
 
         // 注册变更事件
         _resolutionSelector.ConfirmedItemChanged += ChangeDisplaySettings;
@@ -518,7 +528,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         _drawerBack.Click += (_, _) => NavigateBack();
         _commandHints.SetToolTip(_drawerBack, UiText.BackAdvanced);
         heading.Controls.Add(_drawerBack, 0, 0);
-        _drawerTitle = new Label { Text = UiText.Advanced, Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
+        _drawerTitle = new Label { Text = _accountHome ? UiText.HomeSettingsTitle : UiText.Advanced, Font = _drawerTitleFont, ForeColor = TextOnLight, AutoSize = true,
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Margin = Padding.Empty };
         _drawerTitle.Paint += (sender, e) => { if (_drawerChild == null) PaintHeadingStars(sender, e); };
         DrawerMetrics.Bind(heading, () =>
@@ -564,6 +574,13 @@ internal sealed partial class ParchmentPreviewForm : Form
         _boundaryNotice.Visible = false;
         options.Controls.Add(_boundaryNotice);
         options.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true));
+        if (_accountHome)
+        {
+            BuildLiveOptions(options);
+            options.ResumeLayout(true);
+            layout.Controls.Add(_drawerPages, 0, 1);
+            return drawer;
+        }
         options.Controls.Add(BuildCompactSettingsPanel());
         options.Controls.Add(SettingsCaption.Footnote(
             UiText.DisplayHint, _labelFont));
@@ -679,6 +696,14 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         RequireDisplayedAccount();
         _accounts.Check(credentials);
+        if (_accountHome)
+        {
+            if (!ConfirmHomeAccess()) return;
+            RequireDisplayedAccount();
+            _homeFailure = null;
+            _homeAttempt = true;
+            GoHome(HomePage.Desktop);
+        }
         _singleUseLogin = once;
         _connectingAccount = _accounts.Selected;
         _expectedSession = _accounts.Existing;
@@ -726,7 +751,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private void OpenCredentialPage(bool hasSavedCredentials)
     {
         if (_settingsDrawer is null || _drawerPages is null) return;
-        if (!_drawerOpen) SetDrawerOpen(true, animate: false);
+        if (!_accountHome && !_drawerOpen) SetDrawerOpen(true, animate: false);
         var target = _accounts.Selected;
         var original = _accounts.Existing;
         void VerifyOwner()
@@ -757,8 +782,8 @@ internal sealed partial class ParchmentPreviewForm : Form
             {
                 VerifyOwner();
                 _accounts.Check(credentials);
-            }, AccountOptions(), retained: _accounts.HasSession,
-            deleteAccount: _accounts.Separate && !_accounts.HasSession && _accounts.Administrator is bool admin
+            }, _accountHome ? null : AccountOptions(), retained: _accounts.HasSession,
+            deleteAccount: !_accountHome && _accounts.Separate && !_accounts.HasSession && _accounts.Administrator is bool admin
                 ? () => DeleteAccount(target, admin) : null);
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
@@ -768,6 +793,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private void DisconnectPreview(object? sender, EventArgs e)
     {
         if (!_canDisconnect) return;
+        _homeAttempt = false;
         _awaitingReconnect = false;
         var preview = _previewPanel.PreviewControl;
         // 取消交接时只执行用户的断开请求，不重复结束 UU 刚启动的新串流。
@@ -915,7 +941,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>根据连接阶段更新可编辑性。自定义尺寸按整行显示或隐藏，使相邻分隔线随之收合。</summary>
     private void UpdateSettingsAvailability(RdpPreviewConnectionState state)
     {
-        bool disconnected   = state == RdpPreviewConnectionState.Disconnected && CurrentProgress == null;
+        bool disconnected   = state == RdpPreviewConnectionState.Disconnected && CurrentProgress == null && !(_accountHome && _accounts.HasSession);
         bool canChangeScale = state != RdpPreviewConnectionState.Connecting;
         bool isCustom       = _resolutionSelector?.ConfirmedItem is ResolutionOption { Resolution: null };
 
@@ -1019,7 +1045,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             bool verified = verifiedTarget.HasValue;
             ObserveRemoteControl(parent, verifiedTarget);
             SyncAssistant(child, verifiedTarget);
-            if (_connectButton != null)
+            if (!_accountHome && _connectButton != null)
                 _connectButton.Enabled = _accounts.Problem == null && enabled && _rdpPrepared && disconnected && !_remoteControl.Active;
             UpdateSettingsAvailability(prev);
             if (_registeredForSessions && ParentRecoveryEnabled)
@@ -1077,7 +1103,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             UpdateSessionCommands(observedConnection is RdpPreviewConnectionState.Connected or RdpPreviewConnectionState.Connecting || CurrentProgress?.ReconnectDetail != null, false);
             if (_muteAudioToggle != null) _muteAudioToggle.Enabled = false;
         }
-        finally { _refreshInProgress = false; UpdateChecks(); }
+        finally { _refreshInProgress = false; UpdateChecks(); RefreshHome(); }
     }
 
     /// <summary>同时更新色标和状态文字，使判断结果不只依赖颜色。</summary>
@@ -1199,6 +1225,11 @@ internal sealed partial class ParchmentPreviewForm : Form
             return;
         }
 
+        if (_accountHome)
+        {
+            SyncHomeSurface(showDesktop);
+            return;
+        }
         if (showDesktop && _centerCard?.Visible == true)
         {
             // 先按当前可用空间排好登录画面，再撤下首页，避免露出上次使用的预览尺寸。
@@ -1221,6 +1252,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>只有主桌面仍保留子会话时，才在重新连接旁显示注销入口。</summary>
     private void ShowHomeSessionActions(bool retained)
     {
+        if (_accountHome) return;
         if (_connectButton != null) _connectButton.Text = retained ? UiText.Reconnect : UiText.Connect;
         _homeSignOut.Visible = retained;
     }
@@ -1230,7 +1262,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     {
         _canDisconnect = canDisconnect;
         _canLogoff = canLogoff;
-        _homeSignOut.Enabled = canLogoff && !canDisconnect;
+        _homeSignOut.Enabled = canLogoff && (_accountHome || !canDisconnect);
         if (_disconnectCommand != null) _disconnectCommand.Enabled = canDisconnect;
         if (_logoffCommand != null) _logoffCommand.Enabled = canLogoff;
         if (_credentialSignOut is { IsDisposed: false }) _credentialSignOut.Enabled = canLogoff;
@@ -1258,6 +1290,13 @@ internal sealed partial class ParchmentPreviewForm : Form
             SyncWatchMode(false);
         }
         var (message, level) = RdpActivityLog.Describe(notice);
+        if (_homeAttempt && notice.Kind is RdpPreviewEvent.Disconnected or RdpPreviewEvent.FatalError or RdpPreviewEvent.LoginComplete)
+        {
+            _homeAttempt = false;
+            if (notice.Kind != RdpPreviewEvent.LoginComplete)
+                _homeFailure = notice is { Kind: RdpPreviewEvent.Disconnected, Code: 4, ExtendedCode: 0 } && _accounts.Separate
+                    ? UiText.HomeDenied : UiText.HomeFailure;
+        }
         AppendLog(message, level);
     }
 
@@ -1270,12 +1309,27 @@ internal sealed partial class ParchmentPreviewForm : Form
     /// <summary>按严重程度选择纸面主题颜色，交给日志控件维护可复制的最近记录。</summary>
     private void AppendLogLine(string line, LogLevel level)
     {
-        _eventLog?.AppendEntry(line, level switch
+        Color ink = level switch
         {
             LogLevel.Warning => Color.FromArgb(131, 81, 16),
             LogLevel.Error => Color.FromArgb(153, 46, 40),
             _ => Color.FromArgb(43, 86, 86),
-        });
+        };
+        if (_accountHome)
+        {
+            if (_homeLog.Count == ActivityLogStore.VisibleEntries)
+            {
+                var old = _homeLog.Dequeue();
+                if (old.Level == _logChoice)
+                {
+                    _eventLog!.ResetEntries();
+                    foreach (var item in _homeLog) if (item.Level == _logChoice) _eventLog.AppendEntry(item.Text, item.Color);
+                }
+            }
+            _homeLog.Enqueue((line, level, ink));
+            if (_logChoice != null && level != _logChoice) return;
+        }
+        _eventLog?.AppendEntry(line, ink);
     }
 
     /// <summary>将操作失败记录为错误，并在发起操作的窗口显示原因。</summary>

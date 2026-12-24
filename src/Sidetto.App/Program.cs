@@ -128,7 +128,7 @@ internal static class Program
 
         // 两种界面的默认布局不同，分别记住各自的主窗口大小。
         bool classic = args.Contains("--classic");
-        using Form window = classic ? new ClassicPreviewForm() : new ParchmentPreviewForm(credentials);
+        using Form window = classic ? new ClassicPreviewForm() : new ParchmentPreviewForm(credentials, accountHome: true);
         if (startupNotice != null)
         {
             if (window is ParchmentPreviewForm home) home.AppendLog(startupNotice, LogLevel.Warning);

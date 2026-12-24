@@ -179,8 +179,9 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             bool saved = _accounts.Problem == null && SelectedStore.HasSavedCredentials();
-            _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);
-            _configureCredentialsButton.Visible = !saved;
+            _homeSaved = saved;
+            if (!_accountHome) _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);
+            _configureCredentialsButton.Visible = !_accountHome && !saved;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText,
                 saved ? CheckResult.Ok : CheckResult.Pending,
                 saved ? UiText.SavedLocally : UiText.CredentialsSuggested,
@@ -189,6 +190,7 @@ internal sealed partial class ParchmentPreviewForm
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
+            _homeSaved = false;
             _configureCredentialsButton.Visible = false;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
                 UiText.ReadFailed, ex.Message);
@@ -208,7 +210,7 @@ internal sealed partial class ParchmentPreviewForm
     /// </summary>
     private void RefreshLocalRdpCheck()
     {
-        if (_checkRdpText is null || _centerCard?.Visible != true) return;
+        if (_checkRdpText is null || _centerCard?.Visible != true || _inDetails) return;
         long now = Environment.TickCount64;
         if (now < _nextRdpCheck) return;
         _nextRdpCheck = now + 5000;

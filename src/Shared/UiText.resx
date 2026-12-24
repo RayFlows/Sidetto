@@ -3800,4 +3800,130 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="AccountPreferencesCleanup" xml:space="preserve">
     <value>账户已删除，其连接设置暂未清理。同名新账户会使用新的设置。</value>
   </data>
+  <data name="HomeChecks" xml:space="preserve">
+    <value>环境检查</value>
+  </data>
+  <data name="HomePassed" xml:space="preserve">
+    <value>检查通过</value>
+  </data>
+  <data name="HomeReview" xml:space="preserve">
+    <value>需要注意</value>
+  </data>
+  <data name="HomeBlocked" xml:space="preserve">
+    <value>尚未就绪</value>
+  </data>
+  <data name="HomeAdd" xml:space="preserve">
+    <value>添加独立账户</value>
+  </data>
+  <data name="HomeGeneral" xml:space="preserve">
+    <value>通用设置</value>
+  </data>
+  <data name="HomeDetails" xml:space="preserve">
+    <value>账户详情</value>
+  </data>
+  <data name="HomeDesktop" xml:space="preserve">
+    <value>桌面</value>
+  </data>
+  <data name="HomeSettings" xml:space="preserve">
+    <value>账户设置</value>
+  </data>
+  <data name="HomeInput" xml:space="preserve">
+    <value>输入与共享</value>
+  </data>
+  <data name="HomeStartup" xml:space="preserve">
+    <value>启动项</value>
+  </data>
+  <data name="HomeManage" xml:space="preserve">
+    <value>账户管理</value>
+  </data>
+  <data name="HomeAvailable" xml:space="preserve">
+    <value>可连接</value>
+  </data>
+  <data name="HomeEnter" xml:space="preserve">
+    <value>进入子会话</value>
+  </data>
+  <data name="HomeWindows" xml:space="preserve">
+    <value>Windows 子会话</value>
+  </data>
+  <data name="HomeSession" xml:space="preserve">
+    <value>子会话 {0}</value>
+  </data>
+  <data name="HomeRetained" xml:space="preserve">
+    <value>子会话中的程序仍在运行，重新连接会回到原来的桌面。</value>
+  </data>
+  <data name="HomeSaved" xml:space="preserve">
+    <value>已记住此账户的密码，可以直接连接。</value>
+  </data>
+  <data name="HomePassword" xml:space="preserve">
+    <value>连接时输入此账户的 Windows 密码。</value>
+  </data>
+  <data name="HomeCheckHint" xml:space="preserve">
+    <value>请在左侧「环境检查」中查看尚未就绪的项目。</value>
+  </data>
+  <data name="HomeLog" xml:space="preserve">
+    <value>连接经过、账户操作和环境检查。</value>
+  </data>
+  <data name="HomeGeneralHint" xml:space="preserve">
+    <value>Sidetto 的使用偏好，以及新账户的默认选项。</value>
+  </data>
+  <data name="HomeDefaults" xml:space="preserve">
+    <value>新账户的默认选项</value>
+  </data>
+  <data name="HomeDefaultsHint" xml:space="preserve">
+    <value>添加账户时会复制这些选项。已有账户保留各自的设置。</value>
+  </data>
+  <data name="HomeRestore" xml:space="preserve">
+    <value>恢复通用默认</value>
+  </data>
+  <data name="HomeRestoreText" xml:space="preserve">
+    <value>将「{0}」的画面、声音、剪贴板和游戏鼠标设置恢复为当前通用默认值。</value>
+  </data>
+  <data name="HomeSizeLock" xml:space="preserve">
+    <value>注销子会话后可以更改分辨率。</value>
+  </data>
+  <data name="HomeBack" xml:space="preserve">
+    <value>返回上一页</value>
+  </data>
+  <data name="HomeSettingsTitle" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="HomeRights" xml:space="preserve">
+    <value>Sidetto 正以普通权限运行</value>
+  </data>
+  <data name="HomeRightsHint" xml:space="preserve">
+    <value>当前可能无法确认子会话属于哪个账户，部分功能也不可用。可以继续连接，或取消后以管理员身份重新打开 Sidetto。</value>
+  </data>
+  <data name="HomeContinue" xml:space="preserve">
+    <value>继续连接</value>
+  </data>
+  <data name="HomeSilence" xml:space="preserve">
+    <value>不再提醒</value>
+  </data>
+  <data name="HomeRemind" xml:space="preserve">
+    <value>以普通权限连接时提醒我</value>
+  </data>
+  <data name="HomeFailure" xml:space="preserve">
+    <value>连接未完成。请在「活动日志」中查看详情。</value>
+  </data>
+  <data name="HomeDenied" xml:space="preserve">
+    <value>Windows 拒绝了独立账户的连接。请尝试主桌面账户，或检查 Windows 更新。</value>
+  </data>
+  <data name="HomeLogAll" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="HomeLogWarn" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="HomeLogError" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="HomeFull" xml:space="preserve">
+    <value>已有一个管理员和一个标准用户。可在对应的「账户设置」里管理独立账户。</value>
+  </data>
+  <data name="HomeInUse" xml:space="preserve">
+    <value>请先在「{0}」的桌面页注销子会话，再更换登录账户。</value>
+  </data>
+  <data name="HomeAssistant" xml:space="preserve">
+    <value>助手</value>
+  </data>
 </root>

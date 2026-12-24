@@ -110,7 +110,7 @@ internal sealed partial class ParchmentPreviewForm
         if (failed != _checksFailed)
         {
             _checksFailed = failed;
-            ShowChecks(failed);
+            if (!_accountHome) ShowChecks(failed);
         }
     }
 
@@ -138,6 +138,13 @@ internal sealed partial class ParchmentPreviewForm
         if (!blocked) LoadAccountPreferences();
 
         // 切换账户时状态图标、凭据操作和提示文字一起变化，只对最终状态重排一次。
+        if (_accountHome)
+        {
+            RefreshCredentialCheck();
+            _credentialsRow!.Enabled = !blocked;
+            PresentHomeAccount();
+            return;
+        }
         var card = _loginDeck.Accounts;
         card.SuspendLayout();
         try
@@ -275,8 +282,9 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>确认期间可能发生登录或账户变化，必须回到原凭据页并再次核实。</summary>
     private void DeleteAccount(LoginAccount target, bool administrator)
     {
-        if (_drawerChild is not InlineCredentialEditor editor) return;
-        editor.MaskPassword();
+        var editor = _drawerChild as InlineCredentialEditor;
+        if (_accountHome ? _homePage != HomePage.Manage : editor == null) return;
+        editor?.MaskPassword();
         try
         {
             RequireIdle();
@@ -285,14 +293,16 @@ internal sealed partial class ParchmentPreviewForm
                 throw new InvalidOperationException(UiText.LocalChanged);
             if (_administrator != true) throw new InvalidOperationException(UiText.LocalAdminRequired);
             using var dialog = DeleteAccountDialog(target, administrator);
-            if (_showAccountDialog(dialog) != DialogResult.OK || editor.IsDisposed || editor != _drawerChild) return;
+            if (_showAccountDialog(dialog) != DialogResult.OK || editor?.IsDisposed == true || editor != _drawerChild ||
+                (_accountHome && _homePage != HomePage.Manage)) return;
             RequireIdle();
             _accounts.Delete(target, administrator, _vault);
             if (!_accountPreferences.RemoveAccount(target.Sid))
                 AppendLog(UiText.AccountPreferencesCleanup, LogLevel.Warning);
             AppendLog(UiText.LocalDeleted);
             RemoveWorkspaceAccount(target.Sid);
-            PresentAccount(reopenCredentials: true);
+            if (_accountHome) GoHome(HomePage.Desktop);
+            PresentAccount(reopenCredentials: !_accountHome);
             RefreshSessionStatus();
         }
         catch (Exception ex) when (IsDisplayable(ex))
@@ -314,7 +324,7 @@ internal sealed partial class ParchmentPreviewForm
                 !_accounts.CanAssign(!admin, target)) throw new InvalidOperationException(UiText.RoleOccupied);
             _editorFromCredentials = fromCredentials;
             if (!fromCredentials) _credentialsFromHome = true;
-            if (!_drawerOpen) SetDrawerOpen(true, animate: false);
+            if (!_accountHome && !_drawerOpen) SetDrawerOpen(true, animate: false);
             string title = creating ? UiText.CreateOwn : UiText.ChangeRole;
             var editor = new AccountEditor(_bodyFont, _labelFont, _sectionFont, _drawerArrowFont,
                 creating ? null : target.Name, creating ? null : _accounts.Administrator, _accounts.NameError,
@@ -359,7 +369,8 @@ internal sealed partial class ParchmentPreviewForm
                 }
             }
             RefreshWorkspaceAfterAccountChanged();
-            if (!_editorFromCredentials) NavigateBack();
+            if (_accountHome) GoHome(HomePage.Desktop);
+            else if (!_editorFromCredentials) NavigateBack();
             PresentAccount(reopenCredentials: _editorFromCredentials);
             RefreshSessionStatus();
         }
@@ -383,7 +394,7 @@ internal sealed partial class ParchmentPreviewForm
             _assistantChild = null;
         }
         _sharing.SetSeparate(restricted);
-        if (_startupInventoryRow != null) _startupInventoryRow.Enabled = !restricted && _administrator == true;
+        if (_startupInventoryRow != null) _startupInventoryRow.Enabled = _accountHome || !restricted && _administrator == true;
         if (_boundaryNotice != null) _boundaryNotice.Visible = restricted;
         ApplyRecoveryPrivilege(!restricted && _administrator == true);
         ApplyRemoteControlPrivilege();

@@ -3805,4 +3805,130 @@ To: {1}</value>
   <data name="AccountPreferencesCleanup" xml:space="preserve">
     <value>The account was deleted, but its connection settings could not be removed. A new account with the same name will use new settings.</value>
   </data>
+  <data name="HomeChecks" xml:space="preserve">
+    <value>System check</value>
+  </data>
+  <data name="HomePassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="HomeReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="HomeBlocked" xml:space="preserve">
+    <value>Not ready</value>
+  </data>
+  <data name="HomeAdd" xml:space="preserve">
+    <value>Add separate account</value>
+  </data>
+  <data name="HomeGeneral" xml:space="preserve">
+    <value>General settings</value>
+  </data>
+  <data name="HomeDetails" xml:space="preserve">
+    <value>Account details</value>
+  </data>
+  <data name="HomeDesktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="HomeSettings" xml:space="preserve">
+    <value>Account settings</value>
+  </data>
+  <data name="HomeInput" xml:space="preserve">
+    <value>Input &amp; sharing</value>
+  </data>
+  <data name="HomeStartup" xml:space="preserve">
+    <value>Startup apps</value>
+  </data>
+  <data name="HomeManage" xml:space="preserve">
+    <value>Manage account</value>
+  </data>
+  <data name="HomeAvailable" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="HomeEnter" xml:space="preserve">
+    <value>Enter session</value>
+  </data>
+  <data name="HomeWindows" xml:space="preserve">
+    <value>Windows child session</value>
+  </data>
+  <data name="HomeSession" xml:space="preserve">
+    <value>Child session {0}</value>
+  </data>
+  <data name="HomeRetained" xml:space="preserve">
+    <value>Apps are still running in this session. Reconnect to return to the same desktop.</value>
+  </data>
+  <data name="HomeSaved" xml:space="preserve">
+    <value>The password for this account is saved. You can connect directly.</value>
+  </data>
+  <data name="HomePassword" xml:space="preserve">
+    <value>Enter the Windows password for this account when connecting.</value>
+  </data>
+  <data name="HomeCheckHint" xml:space="preserve">
+    <value>Open System check on the left to see what needs attention.</value>
+  </data>
+  <data name="HomeLog" xml:space="preserve">
+    <value>Connections, account actions and system checks.</value>
+  </data>
+  <data name="HomeGeneralHint" xml:space="preserve">
+    <value>Sidetto preferences and defaults for new accounts.</value>
+  </data>
+  <data name="HomeDefaults" xml:space="preserve">
+    <value>Defaults for new accounts</value>
+  </data>
+  <data name="HomeDefaultsHint" xml:space="preserve">
+    <value>New accounts start with these settings. Existing accounts keep their own choices.</value>
+  </data>
+  <data name="HomeRestore" xml:space="preserve">
+    <value>Restore defaults</value>
+  </data>
+  <data name="HomeRestoreText" xml:space="preserve">
+    <value>Reset display, sound, clipboard and game mouse settings for {0} to the current defaults.</value>
+  </data>
+  <data name="HomeSizeLock" xml:space="preserve">
+    <value>Sign out of the child session to change the resolution.</value>
+  </data>
+  <data name="HomeBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="HomeSettingsTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="HomeRights" xml:space="preserve">
+    <value>Sidetto is running without administrator access</value>
+  </data>
+  <data name="HomeRightsHint" xml:space="preserve">
+    <value>Sidetto may be unable to verify which account owns the child session. Some features will be unavailable. Continue or cancel and reopen Sidetto as administrator.</value>
+  </data>
+  <data name="HomeContinue" xml:space="preserve">
+    <value>Continue connecting</value>
+  </data>
+  <data name="HomeSilence" xml:space="preserve">
+    <value>Don’t remind me again</value>
+  </data>
+  <data name="HomeRemind" xml:space="preserve">
+    <value>Remind me when connecting without administrator access</value>
+  </data>
+  <data name="HomeFailure" xml:space="preserve">
+    <value>Could not connect. Open Activity log for details.</value>
+  </data>
+  <data name="HomeDenied" xml:space="preserve">
+    <value>Windows declined the separate account connection. Try the main desktop account or check for Windows updates.</value>
+  </data>
+  <data name="HomeLogAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="HomeLogWarn" xml:space="preserve">
+    <value>Warnings</value>
+  </data>
+  <data name="HomeLogError" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="HomeFull" xml:space="preserve">
+    <value>You already have one administrator and one standard user. Open Account settings to manage either account.</value>
+  </data>
+  <data name="HomeInUse" xml:space="preserve">
+    <value>Sign out of the child session on the Desktop tab for {0} before changing accounts.</value>
+  </data>
+  <data name="HomeAssistant" xml:space="preserve">
+    <value>Assistant</value>
+  </data>
 </root>

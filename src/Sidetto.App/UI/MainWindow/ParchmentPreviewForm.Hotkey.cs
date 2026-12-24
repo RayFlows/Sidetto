@@ -108,6 +108,8 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_recording is not { } item)
         {
+            if (OnHome && keyData == Keys.Escape && _homePage != HomePage.Desktop &&
+                ActiveControl is not ComboBox { DroppedDown: true }) { BackHome(); return true; }
             if (keyData != Keys.Escape || !_drawerOpen || _resolutionSelector?.DroppedDown == true ||
                 _scalingModeSelector?.DroppedDown == true) return false;
             if (_drawerChild is AccountEditor or InlineCredentialEditor) NavigateBack();

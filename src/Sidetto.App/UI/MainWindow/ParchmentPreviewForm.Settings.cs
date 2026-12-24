@@ -109,7 +109,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>在原侧栏中打开可滚动的偏好页。保留总览的滚动位置和返回时接收焦点的入口。</summary>
     private void OpenPreferencePage(Button entry, Action<TableLayoutPanel> populate)
     {
-        LeaveDrawerPage();
+        if (!OnHome) LeaveDrawerPage();
         var page = new PaperScrollPage();
         var content = new TableLayoutPanel
         {
@@ -135,6 +135,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>编辑器返回凭据时直接替换页面；从首页直达的页面关闭侧栏。</summary>
     private void NavigateBack()
     {
+        if (OnHome) { BackHome(); return; }
         if (_drawerChild is AccountEditor && _editorFromCredentials)
             ManageCredentials(_credentialsFromHome ? _loginRow : _credentialsRow, EventArgs.Empty);
         else if (_drawerChild is (AccountEditor or InlineCredentialEditor) && _credentialsFromHome)
@@ -145,6 +146,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>先记下总览的可见区域，再切换页面。列表页在填入全部行后恢复自己的位置。</summary>
     private void ShowDrawerPage(Button entry, PaperScrollPage page, Action? populate = null)
     {
+        if (OnHome) { MountHomeChild(entry, page, populate); return; }
         if (_drawerChild == null)
         {
             _overviewPosition = _overview!.CapturePosition();
@@ -175,6 +177,7 @@ internal sealed partial class ParchmentPreviewForm
     private void LeaveDrawerPage()
     {
         if (_drawerChild == null || _drawerEntry == null) return;
+        if (OnHome) { GoHome(HomePage.Desktop); return; }
         var entry = _drawerEntry;
         _accountHelp!.Visible = false;
         if (_drawerChild is not (InlineCredentialEditor or AccountEditor)) _pagePositions[entry] = _drawerChild.CapturePosition();
@@ -268,13 +271,19 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>以用户最后一次点击为准，快速反向点击时从当前进度折返。</summary>
-    private void ToggleSettings(object? sender, EventArgs e) => SetDrawerOpen(!_drawerOpen);
+    private void ToggleSettings(object? sender, EventArgs e)
+    {
+        if (OnHome) GoHome(_homePage == HomePage.General ? HomePage.Desktop : HomePage.General);
+        else SetDrawerOpen(!_drawerOpen);
+    }
 
     /// <summary>开始开合前交还游戏指针。发起连接、切换主视图时可立即结束全部动画。</summary>
     private void SetDrawerOpen(bool open, bool animate = true)
     {
         if (_settingsDrawer == null || open && !Enabled || Disposing || IsDisposed) return;
         if (!open && !_drawerOpen && !_drawerMotion.Enabled) return;
+        if (OnHome && open) { GoHome(HomePage.General); return; }
+        if (_accountHome && open) HostConnectionOptions(true);
         RestorePaintedRim();
         bool restoreFocus = !open && (animate || ContainsFocus || _wing?.ContainsFocus == true);
         _drawerOpen = open;
@@ -379,6 +388,7 @@ internal sealed partial class ParchmentPreviewForm
             if (focus != null && (inside || outside)) focus.Focus();
         }
         if (!outside) _wing?.Hide();
+        if (_accountHome && !outside && !inside) HostConnectionOptions(false);
         if (inside || outside)
         {
             int width = Math.Min(workspace.Width, LogicalToDeviceUnits(348));

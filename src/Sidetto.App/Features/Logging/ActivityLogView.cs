@@ -10,6 +10,14 @@ internal sealed class ActivityLogView : PaperTextView
     private readonly Queue<int> _entryLengths = new();
     private bool _tailPending;
 
+    /// <summary>更改筛选条件时同步清空文本和滚动淘汰记录。</summary>
+    internal void ResetEntries()
+    {
+        _entryLengths.Clear();
+        Text = string.Empty;
+        _tailPending = false;
+    }
+
     /// <summary>按整条记录滚动保留最近的活动。选区随淘汰的字符平移，保留仍可复制的部分。</summary>
     internal void AppendEntry(string line, Color color)
     {

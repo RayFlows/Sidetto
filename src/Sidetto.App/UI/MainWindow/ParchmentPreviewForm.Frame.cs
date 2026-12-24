@@ -140,6 +140,14 @@ internal sealed partial class ParchmentPreviewForm
             WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized);
         _closeButton = _caption.CreateButton(UiText.Close, "\uE8BB", (_, _) => Close());
         _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(165, 58, 48);
+        if (_accountHome)
+        {
+            // 标题栏按钮使用符号字体；文字名称保留在辅助名称和提示中。
+            _detailsButton = _caption.CreateButton(UiText.HomeDetails, "\uE72B", (_, _) => ReturnToDetails());
+            _detailsButton.Font = _bodyFont;
+            _detailsButton.Visible = false;
+            Controls.Add(_detailsButton);
+        }
         Controls.AddRange([_settingsButton, _minimizeButton, _maximizeButton, _closeButton]);
         UpdateFrameGeometry();
     }
@@ -297,6 +305,11 @@ internal sealed partial class ParchmentPreviewForm
         int height = LogicalToDeviceUnits(WindowCaption.HeightDip);
         int right = ClientSize.Width - edge;
         _settingsButton?.SetBounds(right - 4 * width, edge, width, height);
+        if (_detailsButton != null)
+        {
+            int labelWidth = TextRenderer.MeasureText(_detailsButton.Text, _detailsButton.Font).Width + LogicalToDeviceUnits(22);
+            _detailsButton.SetBounds(right - 4 * width - labelWidth, edge, labelWidth, height);
+        }
         _minimizeButton.SetBounds(right - 3 * width, edge, width, height);
         _maximizeButton.SetBounds(right - 2 * width, edge, width, height);
         _closeButton.SetBounds(right - width, edge, width, height);
@@ -311,7 +324,7 @@ internal sealed partial class ParchmentPreviewForm
         base.OnPaint(e);
         if (Disposing || IsDisposed) return;
         Rectangle title = Rectangle.FromLTRB(Padding.Left + LogicalToDeviceUnits(8), Padding.Left,
-            _settingsButton?.Left ?? ClientSize.Width, Padding.Top);
+            _detailsButton?.Visible == true ? _detailsButton.Left : _settingsButton?.Left ?? ClientSize.Width, Padding.Top);
         BronzeWindowFrame.Paint(e.Graphics, ClientSize, DeviceDpi / 96f, WindowState == FormWindowState.Maximized,
             _workspace?.Bounds ?? Rectangle.Empty, title.Bottom, WindowCaption.Background);
         if (_cornerEdges?.BottomActive == true && WindowState == FormWindowState.Normal)
@@ -399,7 +412,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>远程画面和展开的设置侧栏都需要按新尺寸排版，才能绘制新露出的整片区域。</summary>
-    private bool NeedsFullResizeFrame => _frameGeometry.NativePreview || _settingsDrawer?.Visible == true;
+    private bool NeedsFullResizeFrame => _accountHome || _frameGeometry.NativePreview || _settingsDrawer?.Visible == true;
 
     /// <summary>按 Windows 的尺寸建议布局真实控件，再一次提交整幅画面。系统继续处理抓手、尺寸限制和取消。</summary>
     private void PresentPreviewSize(Rectangle target)
