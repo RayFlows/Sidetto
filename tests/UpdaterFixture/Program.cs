@@ -4,6 +4,7 @@
  */
 using System.Security.Principal;
 using System.Diagnostics;
+using System.IO.MemoryMappedFiles;
 using Sidetto;
 using Sidetto.App;
 
@@ -40,6 +41,7 @@ internal static class Program
         if (args is not [var action, var path, var hash]) return 2;
         string registration = $@"{DesktopRestart.UninstallRoot}{{{id}}}_is1";
         if (action == "busy") return await CheckBusyAsync(dir, new(path, hash), registration);
+        if (action == "mapped") return await CheckMappedAsync(dir, new(path, hash), registration);
         if (action == "moved")
         {
             try { using var unexpected = await UpdateHandoff.PrepareAtPathAsync(new(path, hash), dir, CancellationToken.None, registration: registration); return 7; }
@@ -60,6 +62,25 @@ internal static class Program
         }
         using var ticket = await preparation;
         if (action == "install") ticket.Commit();
+        return 0;
+    }
+
+    /// <summary>保留缓存文件的映射，主动确认 Windows 拒绝覆盖，再验证映射释放后能够重试交接。</summary>
+    private static async Task<int> CheckMappedAsync(string dir, VerifiedUpdate update, string registration)
+    {
+        string cache = Path.Combine(Path.GetDirectoryName(update.FilePath)!, "Sidetto.Updater.exe");
+        using var file = new FileStream(cache, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var mapping = MemoryMappedFile.CreateFromFile(file, null, 0, MemoryMappedFileAccess.Read,
+            HandleInheritability.None, leaveOpen: true);
+        using var view = mapping.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+        mapping.Dispose();
+        file.Dispose();
+        try { File.Copy(Path.Combine(dir, "Sidetto.Updater.exe"), cache, true); return 8; }
+        catch (IOException ex) when (ex.HResult == unchecked((int)0x800704C8)) { }
+        var preparation = UpdateHandoff.PrepareAtPathAsync(update, dir, CancellationToken.None, registration: registration);
+        await Task.Delay(1500);
+        view.Dispose();
+        using var ticket = await preparation;
         return 0;
     }
 

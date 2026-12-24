@@ -89,11 +89,12 @@ internal sealed class UpdateHandoff : IDisposable
 
     /// <summary>
     /// 取消上一次安装会关闭管道，独立更新器随后退出。立即重试时 Windows 可能还占用缓存中的副本。
-    /// 只对共享冲突等待至多两秒，保留取消请求和其他文件错误。
+    /// 只对共享冲突和 Windows 尚未释放的文件映射等待至多四秒，保留取消请求和其他文件错误。
     /// </summary>
     private static async Task CopyWorkerAsync(string workerPath, string original, CancellationToken cancel)
     {
         const int sharingViolation = unchecked((int)0x80070020);
+        const int userMappedFile = unchecked((int)0x800704C8);
         for (int retry = 0; ; retry++)
         {
             cancel.ThrowIfCancellationRequested();
@@ -106,7 +107,7 @@ internal sealed class UpdateHandoff : IDisposable
                 });
                 return;
             }
-            catch (IOException ex) when (ex.HResult == sharingViolation && retry < 20)
+            catch (IOException ex) when ((ex.HResult == sharingViolation || ex.HResult == userMappedFile) && retry < 40)
             {
                 await Task.Delay(100, cancel);
             }

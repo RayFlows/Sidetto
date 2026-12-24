@@ -133,7 +133,8 @@ try {
             Write-Output '安装位置变化时，在原窗口退出前停止更新。'
         } finally { Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value "$dir\" }
     }
-    foreach ($action in 'busy','cancel','install') {
+    $actions = if ($BridgeUpdater) { @('busy','cancel','install') } else { @('busy','cancel','mapped','install') }
+    foreach ($action in $actions) {
         $mode = @{}
         $arguments = "$action `"$next`" $hash"
         if ($ElevatedHost -and $action -eq 'install') {
