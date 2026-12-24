@@ -43,6 +43,13 @@ internal sealed class HomeLink : PaperCommandButton
         if (Width < 2 || Height < 2) return;
         int D(int n) => LogicalToDeviceUnits(n);
         Graphics g = e.Graphics;
+        // HomeLink 自己绘制文字和选中态，必须先擦回纸面底色。
+        // WinForms 的透明按钮不会自动合成父面板；不清理时真实窗口会留下黑色矩形。
+        Color backing = BackColor;
+        for (Control? parent = Parent; backing.A == 0 && parent != null; parent = parent.Parent)
+            backing = parent.BackColor;
+        if (backing.A == 0) backing = PaperFieldSurface.Paper;
+        g.Clear(backing);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var ink = PaperFieldSurface.Ink;
         var brass = PaperFieldSurface.Brass;
