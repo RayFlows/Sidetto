@@ -3468,4 +3468,296 @@ The PC name is the sign-in domain.</value>
   <data name="RdpWorkstationRestricted" xml:space="preserve">
     <value>Windows restricts which computers this account can sign in to, so Remote Desktop disconnected (code {0}). Adjust the restriction or choose another account.</value>
   </data>
+  <data name="Workspace" xml:space="preserve">
+    <value>Shared workspace</value>
+  </data>
+  <data name="WorkspaceLoading" xml:space="preserve">
+    <value>Loading workspace...</value>
+  </data>
+  <data name="WorkspaceCurrentPath" xml:space="preserve">
+    <value>Current workspace path</value>
+  </data>
+  <data name="WorkspaceStatusOk" xml:space="preserve">
+    <value>The workspace is available and all registered accounts have access.</value>
+  </data>
+  <data name="WorkspaceStatusUnavailable" xml:space="preserve">
+    <value>The workspace is currently unavailable.</value>
+  </data>
+  <data name="WorkspaceStatusMissingAccounts" xml:space="preserve">
+    <value>Some accounts do not have access to the workspace.</value>
+  </data>
+  <data name="WorkspaceOpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="WorkspaceChangeLocation" xml:space="preserve">
+    <value>Change workspace location...</value>
+  </data>
+  <data name="WorkspaceGrantAccess" xml:space="preserve">
+    <value>Grant access</value>
+  </data>
+  <data name="WorkspaceAdminRequired" xml:space="preserve">
+    <value>This action requires Sidetto to run as administrator.</value>
+  </data>
+  <data name="WorkspaceGrantAdminRequired" xml:space="preserve">
+    <value>Administrator permission is required to grant access; restart Sidetto as administrator and try again.</value>
+  </data>
+  <data name="WorkspaceGrantSuccess" xml:space="preserve">
+    <value>Workspace access granted.</value>
+  </data>
+  <data name="WorkspaceGrantFailed" xml:space="preserve">
+    <value>Could not grant access to {0}: {1}</value>
+  </data>
+  <data name="WorkspacePermissionTitle" xml:space="preserve">
+    <value>Workspace permissions required</value>
+  </data>
+  <data name="WorkspacePermissionMissing" xml:space="preserve">
+    <value>Target path: {0}
+Accounts missing access: {1}</value>
+  </data>
+  <data name="WorkspaceDenyAceConflict" xml:space="preserve">
+    <value>Account {0} has an explicit deny rule on the target folder, so access cannot be granted automatically.</value>
+  </data>
+  <data name="WorkspaceTargetSame" xml:space="preserve">
+    <value>The new workspace cannot be the current workspace.</value>
+  </data>
+  <data name="WorkspaceTargetInside" xml:space="preserve">
+    <value>The new workspace cannot be inside the current workspace.</value>
+  </data>
+  <data name="WorkspaceTargetContains" xml:space="preserve">
+    <value>The new workspace cannot contain the current workspace.</value>
+  </data>
+  <data name="WorkspaceTargetContainsFixedRoot" xml:space="preserve">
+    <value>A parent folder that contains the fixed public workspace folder cannot be used as the workspace.</value>
+  </data>
+  <data name="WorkspacePathUnsupported" xml:space="preserve">
+    <value>Only local absolute paths are supported; network and device paths are not supported.</value>
+  </data>
+  <data name="WorkspaceDriveOffline" xml:space="preserve">
+    <value>The target drive is not available.</value>
+  </data>
+  <data name="WorkspaceMissing" xml:space="preserve">
+    <value>The workspace folder does not exist or cannot be accessed.</value>
+  </data>
+  <data name="WorkspaceTargetIsFile" xml:space="preserve">
+    <value>The target path is a file and cannot be used as a workspace folder.</value>
+  </data>
+  <data name="WorkspaceReparsePoint" xml:space="preserve">
+    <value>Symbolic links and junctions are not supported: {0}</value>
+  </data>
+  <data name="WorkspaceMetadataLink" xml:space="preserve">
+    <value>The workspace metadata folder is a symbolic link or junction and was rejected.</value>
+  </data>
+  <data name="WorkspaceConfigCorruptFallback" xml:space="preserve">
+    <value>The workspace configuration is corrupt; fell back to the default workspace: {0} ({1})</value>
+  </data>
+  <data name="WorkspaceConfigQuarantined" xml:space="preserve">
+    <value>Moved the corrupt workspace configuration to {1} (from {0}).</value>
+  </data>
+  <data name="WorkspaceConfigQuarantineFailed" xml:space="preserve">
+    <value>Could not quarantine the corrupt workspace configuration {0}: {1}</value>
+  </data>
+  <data name="WorkspaceConfigWriteWarning" xml:space="preserve">
+    <value>Initializing the workspace configuration failed and will be retried when needed: {0}</value>
+  </data>
+  <data name="WorkspaceConfigAclWarning" xml:space="preserve">
+    <value>Setting workspace configuration permissions failed: {0}</value>
+  </data>
+  <data name="WorkspaceConfigTempCleanup" xml:space="preserve">
+    <value>Could not remove workspace configuration temporary file {0}: {1}</value>
+  </data>
+  <data name="WorkspaceAclWarning" xml:space="preserve">
+    <value>Setting access on workspace folder {0} failed: {1}</value>
+  </data>
+  <data name="WorkspaceMetadataAclWarning" xml:space="preserve">
+    <value>Setting access on metadata folder {0} failed: {1}</value>
+  </data>
+  <data name="WorkspaceAclCleanupFailed" xml:space="preserve">
+    <value>Cleaning up account access on {0} failed: {1}</value>
+  </data>
+  <data name="WorkspaceAccessDenied" xml:space="preserve">
+    <value>Modify access denied</value>
+  </data>
+  <data name="WorkspaceAccessUnknown" xml:space="preserve">
+    <value>Could not verify access for account {0}: {1}</value>
+  </data>
+  <data name="WorkspaceAncestorAccessDenied" xml:space="preserve">
+    <value>Account {0} cannot traverse a parent folder: {1}</value>
+  </data>
+  <data name="WorkspaceAccessSyncWarning" xml:space="preserve">
+    <value>Synchronizing workspace account access reported: {0}</value>
+  </data>
+  <data name="WorkspaceMoveTitle" xml:space="preserve">
+    <value>Switch shared workspace</value>
+  </data>
+  <data name="WorkspaceMoveBody" xml:space="preserve">
+    <value>From: {0}
+To: {1}</value>
+  </data>
+  <data name="WorkspaceTransferFiles" xml:space="preserve">
+    <value>Transfer existing files</value>
+  </data>
+  <data name="WorkspaceKeepOriginal" xml:space="preserve">
+    <value>Keep the original files in place</value>
+  </data>
+  <data name="WorkspaceMoveExplanationMove" xml:space="preserve">
+    <value>Existing workspace files will be moved to the new location; the public root and configuration remain in place.</value>
+  </data>
+  <data name="WorkspaceMoveExplanationCopy" xml:space="preserve">
+    <value>Files will be copied to the new location and the originals will be kept (copy, not move).</value>
+  </data>
+  <data name="WorkspaceMoveExplanationSwitchOnly" xml:space="preserve">
+    <value>Only the workspace location will change; no files will be moved or copied.</value>
+  </data>
+  <data name="WorkspaceSwitchOnly" xml:space="preserve">
+    <value>Switch without migrating</value>
+  </data>
+  <data name="WorkspaceMoveAction" xml:space="preserve">
+    <value>Migrate and switch</value>
+  </data>
+  <data name="WorkspaceConflictTitle" xml:space="preserve">
+    <value>Resolve workspace conflicts</value>
+  </data>
+  <data name="WorkspaceConflictBody" xml:space="preserve">
+    <value>The following items conflict with the new workspace. Choose how to handle them:</value>
+  </data>
+  <data name="WorkspaceConflictSkip" xml:space="preserve">
+    <value>Skip (keep source files)</value>
+  </data>
+  <data name="WorkspaceConflictOverwrite" xml:space="preserve">
+    <value>Overwrite destination</value>
+  </data>
+  <data name="WorkspaceConflictRename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="WorkspaceConflictContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="WorkspaceConflictCanceled" xml:space="preserve">
+    <value>Migration canceled.</value>
+  </data>
+  <data name="WorkspaceConflictKindFileExists" xml:space="preserve">
+    <value>File exists</value>
+  </data>
+  <data name="WorkspaceConflictKindDirectoryExists" xml:space="preserve">
+    <value>Directory exists</value>
+  </data>
+  <data name="WorkspaceConflictKindFileVsDirectory" xml:space="preserve">
+    <value>File conflicts with directory</value>
+  </data>
+  <data name="WorkspaceConflictKindDirectoryVsFile" xml:space="preserve">
+    <value>Directory conflicts with file</value>
+  </data>
+  <data name="WorkspaceLockedTitle" xml:space="preserve">
+    <value>Workspace files are in use</value>
+  </data>
+  <data name="WorkspaceLockedBody" xml:space="preserve">
+    <value>The following files are in use by other programs:
+{0}</value>
+  </data>
+  <data name="WorkspaceLockedRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="WorkspacePhaseMoving" xml:space="preserve">
+    <value>Moving files...</value>
+  </data>
+  <data name="WorkspacePhaseCopying" xml:space="preserve">
+    <value>Copying files...</value>
+  </data>
+  <data name="WorkspacePhaseCopyingMove" xml:space="preserve">
+    <value>Copying and verifying files...</value>
+  </data>
+  <data name="WorkspacePhaseRollingBack" xml:space="preserve">
+    <value>Rolling back...</value>
+  </data>
+  <data name="WorkspaceProgressTitle" xml:space="preserve">
+    <value>Switching workspace</value>
+  </data>
+  <data name="WorkspaceProgressCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="WorkspaceProgressCanceling" xml:space="preserve">
+    <value>Canceling and rolling back...</value>
+  </data>
+  <data name="WorkspaceMoveSuccess" xml:space="preserve">
+    <value>Moved or copied {0} files into the workspace.</value>
+  </data>
+  <data name="WorkspaceSwitchSuccess" xml:space="preserve">
+    <value>Workspace switched to {0}.</value>
+  </data>
+  <data name="WorkspaceMoveFailedLog" xml:space="preserve">
+    <value>Workspace operation did not complete ({0}): {1}</value>
+  </data>
+  <data name="WorkspaceMoveFailedRolledBack" xml:space="preserve">
+    <value>Migration failed and was rolled back: {0}</value>
+  </data>
+  <data name="WorkspaceMoveCanceledRolledBack" xml:space="preserve">
+    <value>Migration was canceled and rolled back.</value>
+  </data>
+  <data name="WorkspaceRollbackFailed" xml:space="preserve">
+    <value>Migration failed and automatic rollback was incomplete. Keep the recovery folders below and check the activity log: {0}
+{1}</value>
+  </data>
+  <data name="WorkspaceRollbackOperationFailed" xml:space="preserve">
+    <value>Rollback operation {0} failed: {1}</value>
+  </data>
+  <data name="WorkspaceCleanupWarning" xml:space="preserve">
+    <value>Could not clean the workspace temporary folders ({0}): {1}</value>
+  </data>
+  <data name="WorkspaceBackupConflict" xml:space="preserve">
+    <value>Rollback backup path already exists: {0}</value>
+  </data>
+  <data name="WorkspaceVerifyFailed" xml:space="preserve">
+    <value>File copy verification failed: {0}</value>
+  </data>
+  <data name="WorkspaceRenameFailed" xml:space="preserve">
+    <value>Could not generate a non-conflicting name.</value>
+  </data>
+  <data name="WorkspaceDiskSpace" xml:space="preserve">
+    <value>Not enough free space at {0}: {1} bytes required, {2} bytes available.</value>
+  </data>
+  <data name="WorkspaceRecoveryCleaned" xml:space="preserve">
+    <value>Cleaned up a completed workspace transaction: {0}</value>
+  </data>
+  <data name="WorkspaceRecoveryRolledBack" xml:space="preserve">
+    <value>Rolled back an unfinished workspace transaction: {0}</value>
+  </data>
+  <data name="WorkspaceRecoveryInvalid" xml:space="preserve">
+    <value>Invalid workspace transaction journal paths; skipped: {0}</value>
+  </data>
+  <data name="WorkspaceRecoveryFailed" xml:space="preserve">
+    <value>Could not recover workspace transaction ({0}): {1}</value>
+  </data>
+  <data name="WorkspaceChangedConcurrently" xml:space="preserve">
+    <value>The workspace was changed by another window or process. Please retry.</value>
+  </data>
+  <data name="WorkspaceDropBoxTitle" xml:space="preserve">
+    <value>Drag files or folders here</value>
+  </data>
+  <data name="WorkspaceDropBoxHint" xml:space="preserve">
+    <value>Drop to move them into the current workspace; multiple files and folders are supported</value>
+  </data>
+  <data name="WorkspaceDropBoxActiveTitle" xml:space="preserve">
+    <value>Drop to move into the workspace</value>
+  </data>
+  <data name="WorkspaceDropBoxActiveHint" xml:space="preserve">
+    <value>Files will be moved into the current workspace</value>
+  </data>
+  <data name="WorkspaceDropBoxBusy" xml:space="preserve">
+    <value>Processing dropped items...</value>
+  </data>
+  <data name="WorkspaceDropBoxBusyHint" xml:space="preserve">
+    <value>Keep this window open until processing completes</value>
+  </data>
+  <data name="WorkspaceDropIgnored" xml:space="preserve">
+    <value>The dropped items are already inside the workspace; nothing was changed.</value>
+  </data>
+  <data name="WorkspaceDropContainsWorkspace" xml:space="preserve">
+    <value>Cannot drop a folder that contains the current workspace: {0} (workspace: {1})</value>
+  </data>
+  <data name="WorkspaceDropContainsFixedRoot" xml:space="preserve">
+    <value>Cannot drop a folder that contains the fixed public workspace folder: {0} (public folder: {1})</value>
+  </data>
+  <data name="WorkspaceOpenFailed" xml:space="preserve">
+    <value>Could not open the workspace folder: {0}</value>
+  </data>
 </root>

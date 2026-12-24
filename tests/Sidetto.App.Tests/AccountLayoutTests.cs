@@ -574,7 +574,8 @@ public sealed class AccountLayoutTests
 
     /// <summary>隔离会话、账户、存储、桌面按键、远控和连接。</summary>
     private static ParchmentPreviewForm OfflineForm(FakeAccounts local, string? savedSid = null,
-        Func<PaperDialog, DialogResult>? prompt = null, Action<string?>? remove = null)
+        Func<PaperDialog, DialogResult>? prompt = null, Action<string?>? remove = null,
+        ISharedWorkspaceService? workspace = null)
     {
         var vault = new AccountVault(sid => new(() => sid == null || sid == savedSid, () => throw new AssertFailedException(),
             _ => Assert.Fail(), () => { if (remove == null) Assert.Fail(); else remove(sid); }));
@@ -582,7 +583,15 @@ public sealed class AccountLayoutTests
             Path.Combine(AppContext.BaseDirectory, "account-check"), pollSessions: false, sessionInspector: local,
             settingsKey: @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N"), requestPreviewConnection: _ => Assert.Fail(),
             readRemoteApps: () => default, localAccounts: local, vault: vault, registerDesktopKeys: false,
-            showAccountDialog: prompt ?? (_ => throw new AssertFailedException()));
+            showAccountDialog: prompt ?? (_ => throw new AssertFailedException()),
+            workspace: workspace ?? FakeWorkspace());
+    }
+
+    private static FakeSharedWorkspaceService FakeWorkspace()
+    {
+        var fake = new FakeSharedWorkspaceService();
+        fake.SetLocation(Path.Combine(AppContext.BaseDirectory, "account-check", "SidettoWorkspace"));
+        return fake;
     }
 
     private sealed class Language : IDisposable
