@@ -288,6 +288,7 @@ internal sealed partial class ParchmentPreviewForm
             RequireIdle();
             _accounts.Delete(target, administrator, _vault);
             AppendLog(UiText.LocalDeleted);
+            RemoveWorkspaceAccount(target.Sid);
             PresentAccount(reopenCredentials: true);
             RefreshSessionStatus();
         }
@@ -337,10 +338,11 @@ internal sealed partial class ParchmentPreviewForm
             RequireIdle();
             _accounts.Require(target, null);
             if (_administrator != true) throw new InvalidOperationException(UiText.LocalAdminRequired);
+            LoginAccount? createdAccount = null;
             if (credentials == null) _accounts.ChangeRole(target, admin);
             else
             {
-                var created = _accounts.Create(credentials.UserName, admin, credentials);
+                var created = createdAccount = _accounts.Create(credentials.UserName, admin, credentials);
                 if (save)
                 {
                     try
@@ -352,6 +354,8 @@ internal sealed partial class ParchmentPreviewForm
                     catch (Exception ex) when (IsDisplayable(ex)) { throw new InvalidOperationException(UiText.LocalSaveFailed); }
                 }
             }
+            if (createdAccount != null) SyncWorkspaceAfterAccountCreated(createdAccount);
+            else RefreshWorkspaceAfterAccountChanged();
             if (!_editorFromCredentials) NavigateBack();
             PresentAccount(reopenCredentials: _editorFromCredentials);
             RefreshSessionStatus();

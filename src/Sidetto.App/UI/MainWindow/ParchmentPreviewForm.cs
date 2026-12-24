@@ -119,7 +119,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null,
         Func<RemoteAppInstallations>? readRemoteApps = null, ILocalAccounts? localAccounts = null,
         AccountVault? vault = null, bool registerDesktopKeys = true,
-        Func<PaperDialog, DialogResult>? showAccountDialog = null)
+        Func<PaperDialog, DialogResult>? showAccountDialog = null,
+        ISharedWorkspaceService? workspace = null)
     {
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
         _settingsKey = settingsKey;
@@ -154,6 +155,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         _credentialGuide = new(settingsKey);
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
         _activityLog = new(logDirectory, openFolder, AppendLogLine);
+        _sharedWorkspace = workspace ?? CreateDefaultWorkspaceService();
         Program.ApplyIdentity(this);
         BackColor = BronzeWindowFrame.OuterInk;
         Size work = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
@@ -572,6 +574,9 @@ internal sealed partial class ParchmentPreviewForm : Form
         // 警示和入口是同一行的独立控件，入口禁用后仍可悬停或用键盘打开说明。
         _startupPrivilegeWarning = PaperInfoButton.PrivilegeWarning(_drawerArrowFont, _labelFont, UiText.StartupAccess, AdministratorPrivilegeHint);
         account.Controls.Add(_startupPrivilegeWarning, 1, account.GetRow(_startupInventoryRow));
+        _workspaceRow = new SettingsActionRow(UiText.Workspace, _bodyFont, OpenWorkspacePage, disclosure: true);
+        account.AddRow(_workspaceRow);
+        account.SetColumnSpan(_workspaceRow, 2);
         options.Controls.Add(account);
         options.Controls.Add(SectionHeading(Program.DisplayName));
         AddStartupPermissionSetting(options);
