@@ -17,6 +17,7 @@
     <Compile Include="../Shared/MouseInputPermissions.cs" Link="Input/MouseInputPermissions.cs" />
     <InternalsVisibleTo Include="Sidetto.Core.Tests" />
     <InternalsVisibleTo Include="Sidetto" />
+    <InternalsVisibleTo Include="Sidetto.App.Tests" />
     <InternalsVisibleTo Include="Sidetto.App.FrameCheck" />
     <ProjectReference Include="../Sidetto.Core/Sidetto.Core.csproj" />
     <!-- 开发构建随库复制代理；打包脚本单独发布同一架构的代理，避免混入开发版 apphost。 -->

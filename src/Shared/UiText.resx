@@ -3463,4 +3463,335 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="RdpWorkstationRestricted" xml:space="preserve">
     <value>Windows 限制了此账户可登录的设备，RDP 连接已断开（原因码 {0}）。请调整账户限制或换用其他账户。</value>
   </data>
+  <data name="Workspace" xml:space="preserve">
+    <value>共享工作区</value>
+  </data>
+  <data name="WorkspaceLoading" xml:space="preserve">
+    <value>正在读取工作区…</value>
+  </data>
+  <data name="WorkspaceCurrentPath" xml:space="preserve">
+    <value>当前工作区路径</value>
+  </data>
+  <data name="WorkspaceStatusOk" xml:space="preserve">
+    <value>工作区可用，所有已登记账户均有访问权限。</value>
+  </data>
+  <data name="WorkspaceStatusUnavailable" xml:space="preserve">
+    <value>工作区当前不可用。</value>
+  </data>
+  <data name="WorkspaceStatusMissingAccounts" xml:space="preserve">
+    <value>部分账户缺少工作区访问权限。</value>
+  </data>
+  <data name="WorkspaceOpenFolder" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="WorkspaceChangeLocation" xml:space="preserve">
+    <value>更改工作区位置…</value>
+  </data>
+  <data name="WorkspaceGrantAccess" xml:space="preserve">
+    <value>授予访问权限</value>
+  </data>
+  <data name="WorkspaceAdminRequired" xml:space="preserve">
+    <value>此操作需要以管理员身份运行 Sidetto。</value>
+  </data>
+  <data name="WorkspaceGrantAdminRequired" xml:space="preserve">
+    <value>需要管理员权限才能授予访问权限；请以管理员身份重新启动 Sidetto 后重试。</value>
+  </data>
+  <data name="WorkspaceGrantSuccess" xml:space="preserve">
+    <value>已授予工作区访问权限。</value>
+  </data>
+  <data name="WorkspaceGrantFailed" xml:space="preserve">
+    <value>无法为 {0} 授予访问权限：{1}</value>
+  </data>
+  <data name="WorkspacePermissionTitle" xml:space="preserve">
+    <value>工作区访问权限不足</value>
+  </data>
+  <data name="WorkspacePermissionMissing" xml:space="preserve">
+    <value>目标路径：{0}
+缺少访问权限的账户：{1}</value>
+  </data>
+  <data name="WorkspaceDenyAceConflict" xml:space="preserve">
+    <value>账户 {0} 在目标目录上存在显式拒绝规则，无法自动授权。</value>
+  </data>
+  <data name="WorkspaceTargetSame" xml:space="preserve">
+    <value>新工作区不能与当前工作区相同。</value>
+  </data>
+  <data name="WorkspaceTargetInside" xml:space="preserve">
+    <value>新工作区不能位于当前工作区内部。</value>
+  </data>
+  <data name="WorkspaceTargetContains" xml:space="preserve">
+    <value>新工作区不能包含当前工作区。</value>
+  </data>
+  <data name="WorkspaceTargetContainsFixedRoot" xml:space="preserve">
+    <value>不能选择包含固定公共工作区目录的上级目录作为工作区。</value>
+  </data>
+  <data name="WorkspacePathUnsupported" xml:space="preserve">
+    <value>只支持本地绝对路径，不支持网络路径或设备路径。</value>
+  </data>
+  <data name="WorkspaceDriveOffline" xml:space="preserve">
+    <value>目标驱动器当前不可用。</value>
+  </data>
+  <data name="WorkspaceMissing" xml:space="preserve">
+    <value>工作区文件夹不存在或无法访问。</value>
+  </data>
+  <data name="WorkspaceTargetIsFile" xml:space="preserve">
+    <value>目标路径是文件，不能作为工作区文件夹。</value>
+  </data>
+  <data name="WorkspaceReparsePoint" xml:space="preserve">
+    <value>不支持符号链接或目录联接：{0}</value>
+  </data>
+  <data name="WorkspaceMetadataLink" xml:space="preserve">
+    <value>工作区元数据目录是符号链接或目录联接，已拒绝使用。</value>
+  </data>
+  <data name="WorkspaceConfigCorruptFallback" xml:space="preserve">
+    <value>工作区配置损坏，已回退到默认工作区：{0}（{1}）</value>
+  </data>
+  <data name="WorkspaceConfigQuarantined" xml:space="preserve">
+    <value>已将损坏的工作区配置移至 {1}（原路径 {0}）。</value>
+  </data>
+  <data name="WorkspaceConfigQuarantineFailed" xml:space="preserve">
+    <value>无法隔离损坏的工作区配置 {0}：{1}</value>
+  </data>
+  <data name="WorkspaceConfigWriteWarning" xml:space="preserve">
+    <value>初始化工作区配置失败，将在需要时重试：{0}</value>
+  </data>
+  <data name="WorkspaceConfigAclWarning" xml:space="preserve">
+    <value>设置工作区配置访问权限失败：{0}</value>
+  </data>
+  <data name="WorkspaceConfigTempCleanup" xml:space="preserve">
+    <value>清理工作区配置临时文件 {0} 失败：{1}</value>
+  </data>
+  <data name="WorkspaceAclWarning" xml:space="preserve">
+    <value>设置工作区目录 {0} 的访问权限失败：{1}</value>
+  </data>
+  <data name="WorkspaceMetadataAclWarning" xml:space="preserve">
+    <value>设置元数据目录 {0} 的访问权限失败：{1}</value>
+  </data>
+  <data name="WorkspaceAclCleanupFailed" xml:space="preserve">
+    <value>清理 {0} 的账户权限失败：{1}</value>
+  </data>
+  <data name="WorkspaceAccessDenied" xml:space="preserve">
+    <value>没有修改权限</value>
+  </data>
+  <data name="WorkspaceAccessUnknown" xml:space="preserve">
+    <value>无法确认账户 {0} 的访问权限：{1}</value>
+  </data>
+  <data name="WorkspaceAncestorAccessDenied" xml:space="preserve">
+    <value>账户 {0} 无法遍历上级目录：{1}</value>
+  </data>
+  <data name="WorkspaceAccessSyncWarning" xml:space="preserve">
+    <value>同步工作区账户权限时出现问题：{0}</value>
+  </data>
+  <data name="WorkspaceMoveTitle" xml:space="preserve">
+    <value>切换共享工作区</value>
+  </data>
+  <data name="WorkspaceMoveBody" xml:space="preserve">
+    <value>从：{0}
+到：{1}</value>
+  </data>
+  <data name="WorkspaceTransferFiles" xml:space="preserve">
+    <value>转移现有文件</value>
+  </data>
+  <data name="WorkspaceKeepOriginal" xml:space="preserve">
+    <value>保留 C 盘原本的内容</value>
+  </data>
+  <data name="WorkspaceMoveExplanationMove" xml:space="preserve">
+    <value>将把现有工作区的文件移动到新位置；公共根目录和配置仍会保留。</value>
+  </data>
+  <data name="WorkspaceMoveExplanationCopy" xml:space="preserve">
+    <value>文件将被复制到新位置，原位置的文件会保留（实际为复制，不是剪切）。</value>
+  </data>
+  <data name="WorkspaceMoveExplanationSwitchOnly" xml:space="preserve">
+    <value>只切换工作区位置，不处理任何旧文件。</value>
+  </data>
+  <data name="WorkspaceSwitchOnly" xml:space="preserve">
+    <value>不迁移，直接切换</value>
+  </data>
+  <data name="WorkspaceMoveAction" xml:space="preserve">
+    <value>迁移并切换</value>
+  </data>
+  <data name="WorkspaceConflictTitle" xml:space="preserve">
+    <value>处理工作区冲突</value>
+  </data>
+  <data name="WorkspaceConflictBody" xml:space="preserve">
+    <value>新工作区中已存在以下冲突项，请选择处理方式：</value>
+  </data>
+  <data name="WorkspaceConflictSkip" xml:space="preserve">
+    <value>跳过（保留源文件）</value>
+  </data>
+  <data name="WorkspaceConflictOverwrite" xml:space="preserve">
+    <value>覆盖目标</value>
+  </data>
+  <data name="WorkspaceConflictRename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="WorkspaceConflictContinue" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="WorkspaceConflictCanceled" xml:space="preserve">
+    <value>已取消迁移。</value>
+  </data>
+  <data name="WorkspaceConflictKindFileExists" xml:space="preserve">
+    <value>文件同名</value>
+  </data>
+  <data name="WorkspaceConflictKindDirectoryExists" xml:space="preserve">
+    <value>目录同名</value>
+  </data>
+  <data name="WorkspaceConflictKindFileVsDirectory" xml:space="preserve">
+    <value>文件与目录同名</value>
+  </data>
+  <data name="WorkspaceConflictKindDirectoryVsFile" xml:space="preserve">
+    <value>目录与文件同名</value>
+  </data>
+  <data name="WorkspaceLockedTitle" xml:space="preserve">
+    <value>工作区文件被占用</value>
+  </data>
+  <data name="WorkspaceLockedBody" xml:space="preserve">
+    <value>以下文件正被其他程序占用：
+{0}</value>
+  </data>
+  <data name="WorkspaceLockedRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="WorkspacePhaseMoving" xml:space="preserve">
+    <value>正在移动文件…</value>
+  </data>
+  <data name="WorkspacePhaseCopying" xml:space="preserve">
+    <value>正在复制文件…</value>
+  </data>
+  <data name="WorkspacePhaseCopyingMove" xml:space="preserve">
+    <value>正在复制并校验文件…</value>
+  </data>
+  <data name="WorkspacePhaseRollingBack" xml:space="preserve">
+    <value>正在回滚…</value>
+  </data>
+  <data name="WorkspaceProgressTitle" xml:space="preserve">
+    <value>正在切换工作区</value>
+  </data>
+  <data name="WorkspaceProgressCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="WorkspaceProgressCanceling" xml:space="preserve">
+    <value>正在取消并回滚…</value>
+  </data>
+  <data name="WorkspaceMoveSuccess" xml:space="preserve">
+    <value>已移动或复制 {0} 个文件到工作区。</value>
+  </data>
+  <data name="WorkspaceSwitchSuccess" xml:space="preserve">
+    <value>工作区已切换到 {0}。</value>
+  </data>
+  <data name="WorkspaceMoveFailedLog" xml:space="preserve">
+    <value>工作区操作未完成（{0}）：{1}</value>
+  </data>
+  <data name="WorkspaceMoveFailedRolledBack" xml:space="preserve">
+    <value>迁移失败，已回滚到原状：{0}</value>
+  </data>
+  <data name="WorkspaceMoveCanceledRolledBack" xml:space="preserve">
+    <value>已取消迁移并回滚到原状。</value>
+  </data>
+  <data name="WorkspaceRollbackFailed" xml:space="preserve">
+    <value>迁移失败且自动回滚未完全成功。请保留以下恢复目录并查看活动日志：{0}
+{1}</value>
+  </data>
+  <data name="WorkspaceRollbackOperationFailed" xml:space="preserve">
+    <value>回滚操作 {0} 失败：{1}</value>
+  </data>
+  <data name="WorkspaceCleanupWarning" xml:space="preserve">
+    <value>清理工作区临时目录失败（{0}）：{1}</value>
+  </data>
+  <data name="WorkspaceBackupConflict" xml:space="preserve">
+    <value>回滚备份路径已存在：{0}</value>
+  </data>
+  <data name="WorkspaceVerifyFailed" xml:space="preserve">
+    <value>文件复制校验失败：{0}</value>
+  </data>
+  <data name="WorkspaceRenameFailed" xml:space="preserve">
+    <value>无法生成不冲突的新文件名。</value>
+  </data>
+  <data name="WorkspaceDiskSpace" xml:space="preserve">
+    <value>目标位置可用空间不足：{0} 需要 {1} 字节，可用 {2} 字节。</value>
+  </data>
+  <data name="WorkspaceRecoveryCleaned" xml:space="preserve">
+    <value>已清理已完成的工作区事务：{0}</value>
+  </data>
+  <data name="WorkspaceRecoveryRolledBack" xml:space="preserve">
+    <value>已恢复未完成的工作区事务：{0}</value>
+  </data>
+  <data name="WorkspaceRecoveryInvalid" xml:space="preserve">
+    <value>工作区事务日志路径无效，已跳过：{0}</value>
+  </data>
+  <data name="WorkspaceRecoveryFailed" xml:space="preserve">
+    <value>恢复工作区事务失败（{0}）：{1}</value>
+  </data>
+  <data name="WorkspaceChangedConcurrently" xml:space="preserve">
+    <value>工作区已被另一个窗口或进程修改，请重试。</value>
+  </data>
+  <data name="WorkspaceDropBoxTitle" xml:space="preserve">
+    <value>将文件或文件夹拖到这里</value>
+  </data>
+  <data name="WorkspaceDropBoxHint" xml:space="preserve">
+    <value>松开后按剪切方式移动到当前工作区；支持多个文件和文件夹</value>
+  </data>
+  <data name="WorkspaceDropBoxActiveTitle" xml:space="preserve">
+    <value>松开以移动到工作区</value>
+  </data>
+  <data name="WorkspaceDropBoxActiveHint" xml:space="preserve">
+    <value>文件将按剪切方式移动到当前工作区</value>
+  </data>
+  <data name="WorkspaceDropBoxBusy" xml:space="preserve">
+    <value>正在处理拖入内容…</value>
+  </data>
+  <data name="WorkspaceDropBoxBusyHint" xml:space="preserve">
+    <value>完成前请保持窗口打开</value>
+  </data>
+  <data name="WorkspaceDropIgnored" xml:space="preserve">
+    <value>拖入项已在工作区内，未执行操作。</value>
+  </data>
+  <data name="WorkspaceDropContainsWorkspace" xml:space="preserve">
+    <value>不能把包含当前工作区的文件夹拖入工作区：{0}（工作区：{1}）</value>
+  </data>
+  <data name="WorkspaceDropContainsFixedRoot" xml:space="preserve">
+    <value>不能把包含固定公共工作区目录的文件夹拖入工作区：{0}（公共目录：{1}）</value>
+  </data>
+  <data name="WorkspaceOpenFailed" xml:space="preserve">
+    <value>无法打开工作区文件夹：{0}</value>
+  </data>
+  <data name="WorkspaceGrantScope" xml:space="preserve">
+    <value>授权后，以上账户可以在这个文件夹及继承权限的子文件夹里读取、新建、修改和删除文件。单独登录 Windows 时也有这些权限。</value>
+  </data>
+  <data name="WorkspaceAbandoned" xml:space="preserve">
+    <value>检测到上次异常退出遗留的工作区互斥锁，已接管。</value>
+  </data>
+  <data name="WorkspaceBusy" xml:space="preserve">
+    <value>另一个 Sidetto 实例正在切换或修改工作区，请稍后重试。</value>
+  </data>
+  <data name="WorkspaceConfigLarge" xml:space="preserve">
+    <value>配置超过大小限制</value>
+  </data>
+  <data name="WorkspaceConfigEmpty" xml:space="preserve">
+    <value>配置为空</value>
+  </data>
+  <data name="WorkspaceConfigUnknown" xml:space="preserve">
+    <value>未知的配置版本</value>
+  </data>
+  <data name="WorkspaceConfigLocation" xml:space="preserve">
+    <value>工作区路径不能位于配置元数据目录内或包含固定公共目录</value>
+  </data>
+  <data name="WorkspaceSourceMissing" xml:space="preserve">
+    <value>源文件不存在</value>
+  </data>
+  <data name="WorkspaceStageMissing" xml:space="preserve">
+    <value>暂存副本不存在</value>
+  </data>
+  <data name="WorkspaceFileGone" xml:space="preserve">
+    <value>源文件在迁移期间已不存在</value>
+  </data>
+  <data name="UpdateFolderChanged" xml:space="preserve">
+    <value>这个安装位置已不适合所有账户使用。请双击安装包，选择新的位置。</value>
+  </data>
+  <data name="UpdateReplaceableParent" xml:space="preserve">
+    <value>其他账户可能移走或替换 Sidetto。请双击安装包，确认继续使用这个位置，或选择其他文件夹。</value>
+  </data>
+  <data name="UpdatePathUnavailable" xml:space="preserve">
+    <value>部分账户无法从当前位置打开 Sidetto。请双击安装包，选择所有账户都能访问的位置。</value>
+  </data>
 </root>

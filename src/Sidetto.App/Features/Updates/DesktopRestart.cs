@@ -12,9 +12,64 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Sidetto.App;
 
+/// <summary>交接前后核对的是同一份安装。只有从个人安装迁往全机时，更新器才能改从新位置启动。</summary>
+internal sealed record UpdateInstallation(string Directory, string Version, bool Machine)
+{
+    /// <summary>按全机优先顺序读取实际登记。在原窗口退出前就检查共享目录权限和目录链接。</summary>
+    internal static UpdateInstallation Read(string registration)
+    {
+        using var machine = Registry.LocalMachine.OpenSubKey(registration);
+        using var personal = machine == null ? Registry.CurrentUser.OpenSubKey(registration) : null;
+        var entry = machine ?? personal;
+        if (entry?.GetValue("InstallLocation", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string path ||
+            entry.GetValue("DisplayVersion") is not string { Length: > 0 } version ||
+            path.Length < 4 || path[1] != ':' || path[2] != '\\' || path.IndexOf(':', 2) >= 0 ||
+            !Path.IsPathFullyQualified(path) || new DriveInfo(path[..3]).DriveType != DriveType.Fixed)
+            throw new InvalidOperationException(UiText.UpdateLocation);
+        path = Path.TrimEndingDirectorySeparator(path);
+        if (Path.GetFullPath(path) != path || path.Length < 4)
+            throw new InvalidOperationException(UiText.UpdateLocation);
+        for (var part = new DirectoryInfo(path); part != null; part = part.Parent)
+            if (!part.Exists || part.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException(UiText.UpdateLocation);
+        if (machine != null)
+        {
+            string approval = machine.GetValue(DirectoryGuard.ApprovalValue, "", RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
+            int check = DirectoryGuard.CheckInstalled(path, approval);
+            if (check != 0) throw new IOException(check switch
+            {
+                DirectoryGuard.EditableParent or DirectoryGuard.ReplaceableParent => UiText.UpdateReplaceableParent,
+                DirectoryGuard.CannotOpen => UiText.UpdatePathUnavailable,
+                _ => UiText.UpdateFolderChanged
+            });
+        }
+        return new(path, version, machine != null);
+    }
+
+    /// <summary>安装器退出后复核版本、安装范围和入口。不能从旧目录或其他版本重新打开。</summary>
+    internal string RestartDirectory(UpdateInstallation result, string version, string executable)
+    {
+        if (result.Version != version || (Machine && !result.Machine) ||
+            (Machine == result.Machine && !DesktopRestart.IsInstalledDirectory(Directory, result.Directory)))
+            throw new IOException(UiText.InstallationRecordError);
+        string path = Path.Combine(result.Directory, executable);
+        if (!File.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException(UiText.InstallationRecordError);
+        return result.Directory;
+    }
+}
+
 internal static class DesktopRestart
 {
-    internal const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{28C18EA6-CBC7-4C56-AFC2-A5307EAD9573}_is1";
+    internal const string UninstallRoot = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\";
+    internal const string UninstallKey = UninstallRoot + "{28C18EA6-CBC7-4C56-AFC2-A5307EAD9573}_is1";
+    // 重启信号归发起更新的用户；全机卸载记录不能用作会被其他账户抢走的一次性信号。
+    internal const string RestartKey = @"Software\Sidetto\SetupRestart";
+
+    /// <summary>全机安装优先。只有尚未迁移的个人版才读取个人卸载记录。</summary>
+    internal static RegistryKey? OpenInstallation(string registration) =>
+        Registry.LocalMachine.OpenSubKey(registration) ?? Registry.CurrentUser.OpenSubKey(registration);
+
     private const string PendingValue = "SidettoPendingDesktopRestart";
     private const string LegacyPendingValue = "SideStagePendingDesktopRestart";
 
@@ -54,6 +109,15 @@ internal static class DesktopRestart
     /// </summary>
     internal static bool TryOpenPending(string registration, string app, WindowsIdentity caller)
     {
+        if (registration == UninstallKey)
+        {
+            using var machine = Registry.LocalMachine.OpenSubKey(registration);
+            if (machine != null)
+            {
+                if (!IsInstalledApp(machine.GetValue("InstallLocation") as string, app)) return false;
+                registration = RestartKey;
+            }
+        }
         if (!TryTakePending(registration, app)) return false;
         Open(app, caller);
         return true;

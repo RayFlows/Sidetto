@@ -99,13 +99,16 @@ $repairOptions = @()
 if ($publicKey -and $UpdateRepository -eq 'RayFlows/Sidetto' -and $CnbRepository -eq 'fouramstage/Sidetto') {
     $repairOptions += '/DEnableRepair'
 }
-& $compiler '/Q' @repairOptions "/DAppVersion=$Version" "/DFileVersion=$numericVersion" "/DPublishDir=$publish" `
+$guard = Join-Path $stage 'Sidetto.DirectoryGuard.exe'
+& "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 "/out:$guard" "$PSScriptRoot\DirectoryGuard.cs"
+if ($LASTEXITCODE) { throw '安装目录检查程序编译失败。' }
+& $compiler '/Q' @repairOptions "/DDirectoryGuard=$guard" "/DAppVersion=$Version" "/DFileVersion=$numericVersion" "/DPublishDir=$publish" `
     "/DOutputDirPath=$stage" "/DChineseMessages=$language" (Join-Path $PSScriptRoot 'Sidetto.iss')
 if ($LASTEXITCODE -ne 0) { throw '生成安装包失败。' }
 # 过渡版按附件前缀选择重启入口，须与主程序文件名一致。
 $installerName = "Sidetto-$Version-Setup-x64.exe"
 & "$PSScriptRoot/New-SetupEntry.ps1" -Payload (Join-Path $stage $installerName) -Destination (Join-Path $release $installerName) `
-    -Version $Version -FileVersion $numericVersion
+    -Version $Version -FileVersion $numericVersion -InstalledFiles $publish
 $installer = Get-Item -LiteralPath (Join-Path $release $installerName)
 $digest = (Get-FileHash -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
 "$digest  $($installer.Name)" | Set-Content -Encoding ASCII -LiteralPath (Join-Path $release 'SHA256SUMS.txt')

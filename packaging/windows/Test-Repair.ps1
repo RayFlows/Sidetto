@@ -40,15 +40,16 @@ try {
     if ($LASTEXITCODE) { throw '验收代理编译失败。' }
     Copy-Item -LiteralPath "$run/agent/Sidetto.SessionAgent.exe" -Destination $payload
     $source = [IO.File]::ReadAllText("$PSScriptRoot/Sidetto.iss").Replace('28C18EA6-CBC7-4C56-AFC2-A5307EAD9573', $id).
-        Replace('{userprograms}', "$run\links").Replace('{userdesktop}', "$run\desktop").
-        Replace('{localappdata}\Programs\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', "$root\assets\branding\Sidetto.ico")
-    if (!$source.Contains("AppId={{$id}") -or $source -match '\{user(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
+        Replace('{autoprograms}', "$run\links").Replace('{autodesktop}', "$run\desktop").
+        Replace('{autopf}\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', "$root\assets\branding\Sidetto.ico")
+    $source = "#define IsolatedFixture`r`n" + $source
+    if (!$source.Contains("AppId={{$id}") -or $source -match '\{auto(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
     [IO.File]::WriteAllText("$run/fixture.iss", $source, [Text.UTF8Encoding]::new($true))
     & $Iscc /Q /DEnableRepair "/DAppVersion=$version" "/DFileVersion=$version.0" "/DPublishDir=$payload" "/DOutputDirPath=$run/wizard" `
         "/DChineseMessages=$root/artifacts/tooling/ChineseSimplified-6.5.4.isl" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" "$run/fixture.iss"
     if ($LASTEXITCODE) { throw '编译隔离安装包失败。' }
     $wizard = Join-Path "$run/wizard" (Split-Path $installer -Leaf)
-    & "$PSScriptRoot/New-SetupEntry.ps1" -Payload $wizard -Destination $installer -Version $version -FileVersion "$version.0"
+    & "$PSScriptRoot/New-SetupEntry.ps1" -IsolatedFixture -Payload $wizard -Destination $installer -Version $version -FileVersion "$version.0"
     & "$PSScriptRoot/New-InstallManifest.ps1" -Directory $payload -Installer $installer -BuildId ($id.Replace('-','')) -Signer $signer
     $hash = (Get-FileHash -LiteralPath $installer).Hash.ToLowerInvariant()
     $sums = [Text.Encoding]::ASCII.GetBytes("$hash  $(Split-Path $installer -Leaf)`n")

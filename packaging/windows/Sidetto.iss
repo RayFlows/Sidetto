@@ -1,4 +1,4 @@
-; 文件职责：将已验证的 Windows x64 自包含发布目录封装为当前用户的安装包。
+; 文件职责：将已验证的 Windows x64 自包含发布目录封装为全机安装包。
 ; 安装范围：应用文件、开始菜单快捷方式和卸载记录。安装和卸载均不修改凭据、服务或会话。
 ; 构建入口：同目录 Build-Installer.ps1 提供版本、发布目录、输出目录和简体中文语言文件。
 
@@ -23,14 +23,18 @@ VersionInfoVersion={#FileVersion}
 VersionInfoProductName={#ProductName}
 VersionInfoDescription={#ProductName} Setup
 VersionInfoProductTextVersion={#AppVersion}
-DefaultDirName={localappdata}\Programs\{#ProductName}
+DefaultDirName={autopf}\{#ProductName}
 UsePreviousAppDir=yes
 DisableWelcomePage=no
 DisableReadyPage=no
-DisableDirPage=auto
+DisableDirPage=no
 DisableProgramGroupPage=yes
-; 安装范围与进程权限独立。入口已处理交互授权，此处始终沿用当前用户的卸载记录。
+; 验收配方只有随机标识、个人注册表与临时快捷方式。发行包没有个人安装选项。
+#ifdef IsolatedFixture
 PrivilegesRequired=lowest
+#else
+PrivilegesRequired=admin
+#endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -56,22 +60,51 @@ Name: "zhcn"; MessagesFile: "{#ChineseMessages}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
+#ifndef IsolatedFixture
+Source: "{#DirectoryGuard}"; DestName: "Sidetto.DirectoryGuard.exe"; Flags: dontcopy
+#endif
 ; 历史校验清单仅在升级时释放到安装器私有临时目录，不作为应用文件安装。
 Source: "{#LegacyManifest}"; Flags: dontcopy
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"
 #ifdef EnableRepair
-Name: "{userprograms}\{#ProductName} {cm:RepairTool}"; Filename: "{app}\{#FilePrefix}.Updater.exe"; Parameters: "--repair"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#ProductName} {cm:RepairTool}"; Filename: "{app}\{#FilePrefix}.Updater.exe"; Parameters: "--repair"; WorkingDir: "{app}"
 #endif
-Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 ; 从用户桌面打开，让主程序按自己的启动权限偏好运行。
 Filename: "{win}\explorer.exe"; Parameters: """{app}\{#FilePrefix}.exe"""; Description: "{cm:LaunchProgram,{#ProductName}}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
+zhcn.PersonalPath=这是个人文件夹。请选择其他安装位置，例如 %1。
+en.PersonalPath=This is a personal folder. Choose another location, such as %1.
+zhcn.MachinePath=请选择本机上所有账户都能打开、只有管理员能更改的程序文件夹，例如 %1。
+en.MachinePath=Choose a local program folder that all users can open and only administrators can change, such as %1.
+zhcn.ParentTitle=要把 Sidetto 安装在这里吗？
+en.ParentTitle=Install Sidetto here?
+zhcn.ParentPath=其他账户可以更改上级文件夹的权限，可能移走或替换 Sidetto。
+en.ParentPath=Other users can change permissions on a parent folder and may be able to move or replace Sidetto.
+zhcn.ReplaceableParent=其他账户可以删除或重命名上级文件夹，可能移走或替换 Sidetto。
+en.ReplaceableParent=Other users can delete or rename a parent folder and may be able to move or replace Sidetto.
+zhcn.ParentDetail=%1%n%n%2%n%nSidetto 默认会请求管理员权限。建议安装到 %3。
+en.ParentDetail=%1%n%n%2%n%nSidetto requests administrator privileges by default. We recommend installing it in %3.
+zhcn.ChooseAgain=重新选择文件夹
+en.ChooseAgain=Choose another folder
+zhcn.UseFolder=继续使用这个位置
+en.UseFolder=Use this location
+zhcn.RecheckParent=请重新选择安装位置，或在安装向导中确认继续使用这个文件夹。
+en.RecheckParent=Choose another location or confirm this folder in the setup wizard.
+zhcn.CannotOpen=部分账户无法通过这个路径打开 Sidetto。请选择所有账户都能访问的位置，例如 %1。
+en.CannotOpen=Some accounts can't open Sidetto from this path. Choose a location all users can access, such as %1.
+zhcn.OccupiedPath=这个文件夹里已有其他文件。请选择空文件夹，或输入新的文件夹名称。
+en.OccupiedPath=This folder already contains files. Choose an empty folder or enter a new folder name.
+zhcn.LinkedPath=这个路径经过了文件夹链接。请选择本机上的实际文件夹，例如 %1。
+en.LinkedPath=This path includes a folder link. Choose a local folder directly, such as %1.
+zhcn.MoveDetail=原位置：%1%n新位置：%2%n%n新版安装成功后会清理原位置的程序文件，保留设置、登录凭据和活动日志。
+en.MoveDetail=Current folder: %1%nNew folder: %2%n%nAfter installation, Setup will remove the old program files and keep your settings, saved credentials and activity logs.
 zhcn.RepairTool=修复工具
 en.RepairTool=Repair Tool
 zhcn.RestoreFailed=尚有启动项未能恢复。请查看 %1，处理后重试。取消将停止卸载并保留恢复所需的文件。
@@ -108,8 +141,8 @@ zhcn.Downgrade=已安装 %1，此安装包是 %2。为避免覆盖较新版本�
 en.Downgrade=Installed: %1. This installer contains %2. Setup stopped to avoid replacing a newer version.
 zhcn.UnknownVersion=无法比较现有版本 %1 与安装包版本 %2。未修改现有安装。
 en.UnknownVersion=Cannot compare installed version %1 with package version %2. The existing installation was not changed.
-zhcn.OtherDirectory=更新或重新安装须使用原目录：%1
-en.OtherDirectory=To update or reinstall, use the existing installation folder: %1
+zhcn.OtherDirectory=应用内更新和修复使用原目录：%1。要更换位置，请双击安装包。
+en.OtherDirectory=In-app updates and repairs use the existing folder: %1. Open the installer directly to change locations.
 zhcn.FileBusy=无法替换 %1。请先退出 {#ProductName} 再重试；需要保留子会话时，请先点「断开连接」。如果程序已退出，请检查安装目录的写入权限。
 en.FileBusy=Cannot replace %1. Exit {#ProductName} and retry; disconnect first to keep your child session. If the app is closed, check write access to the installation folder.
 zhcn.AfterMaintenance=已安装版本：%1。登录凭据和活动日志保持不变。
@@ -119,9 +152,11 @@ en.AfterMaintenance=Installed version: %1. Your saved credentials and activity l
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{28C18EA6-CBC7-4C56-AFC2-A5307EAD9573}_is1';
   PackageVersion = '{#AppVersion}';
+  ApprovalValue = 'SidettoParentApproval';
 var
-  InstalledVersion, InstalledDir: String;
-  IsRepair, ReplacingSideStage, LegacyShortcutName: Boolean;
+  InstalledVersion, InstalledDir, ParentApproval: String;
+  IsRepair, ReplacingSideStage, LegacyShortcutName, Migrating: Boolean;
+  PreviousHive: Cardinal;
 
 { 用户确认卸载后、移除文件前逐项恢复。静默卸载遇错直接停止；交互卸载可以重试。 }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -174,7 +209,14 @@ begin
             (ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1');
 end;
 
-{ 在任何写入前读取当前用户的卸载记录，分别处理首次安装、同版本重装和升级。 }
+{ 旧版登记和向导选项可能只有末尾的反斜杠不同。 }
+function ChangingDirectory: Boolean;
+begin
+  Result := (InstalledDir <> '') and
+    (CompareText(RemoveBackslashUnlessRoot(InstalledDir), RemoveBackslashUnlessRoot(WizardDirValue)) <> 0);
+end;
+
+{ 优先读取全机安装，首次迁移只使用个人记录核对版本，分别处理首次安装、同版本重装和升级。 }
 function InitializeSetup: Boolean;
 var
   OldCore, NewCore: Int64;
@@ -182,17 +224,24 @@ var
   Reason, PreviousIcon, PreviousName: String;
 begin
   Result := True;
-  if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', InstalledDir) or (InstalledDir = '') then begin
+  PreviousHive := HKA;
+  if not RegQueryStringValue(HKA, UninstallKey, 'InstallLocation', InstalledDir) or (InstalledDir = '') then begin
+#ifndef IsolatedFixture
+    Migrating := RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', InstalledDir) and (InstalledDir <> '');
+    if Migrating then PreviousHive := HKCU;
+#endif
+  end;
+  if InstalledDir = '' then begin
     { 应用内更新只允许覆盖现有安装，不能把已卸载的应用重新装回来。 }
     if IsAppUpdate then begin Result := False; exit; end;
     Log('Sidetto mode: install');
     exit;
   end;
-  if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', InstalledVersion) then InstalledVersion := '?';
+  if not RegQueryStringValue(PreviousHive, UninstallKey, 'DisplayVersion', InstalledVersion) then InstalledVersion := '?';
   { v0.3.0 显示为 Sidetto，卸载记录的图标仍指向 SideStage.exe。 }
-  if RegQueryStringValue(HKCU, UninstallKey, 'DisplayIcon', PreviousIcon) then
+  if RegQueryStringValue(PreviousHive, UninstallKey, 'DisplayIcon', PreviousIcon) then
     ReplacingSideStage := CompareText(PreviousIcon, AddBackslash(InstalledDir) + 'SideStage.exe') = 0;
-  if RegQueryStringValue(HKCU, UninstallKey, 'DisplayName', PreviousName) and
+  if RegQueryStringValue(PreviousHive, UninstallKey, 'DisplayName', PreviousName) and
      (CompareText(PreviousName, 'SideStage ' + InstalledVersion) = 0) then
     LegacyShortcutName := True;
   Reason := '';
@@ -255,12 +304,15 @@ begin
     wpWelcome: begin
       WizardForm.WelcomeLabel1.Caption := Title;
       WizardForm.WelcomeLabel2.Caption := Detail + #13#10#13#10 +
-        FmtMessage(CustomMessage('KeepData'), [RemoveBackslashUnlessRoot(InstalledDir)]);
+        FmtMessage(CustomMessage('KeepData'), [RemoveBackslashUnlessRoot(WizardDirValue)]);
     end;
     wpReady: begin
       WizardForm.PageNameLabel.Caption := ModeMessage('UpgradeReady', 'RepairReady');
       WizardForm.PageDescriptionLabel.Caption := Title;
       WizardForm.ReadyLabel.Caption := FmtMessage(ModeMessage('UpgradeConfirm', 'RepairConfirm'), [InstalledVersion, PackageVersion]);
+      if ChangingDirectory then
+        WizardForm.ReadyMemo.Text := FmtMessage(CustomMessage('MoveDetail'), [RemoveBackslashUnlessRoot(InstalledDir),
+          RemoveBackslashUnlessRoot(WizardDirValue)]) + #13#10#13#10 + WizardForm.ReadyMemo.Text;
       WizardForm.NextButton.Caption := ModeMessage('UpgradeAction', 'RepairAction');
     end;
     wpInstalling: begin
@@ -299,12 +351,112 @@ begin
   Result := FmtMessage(CustomMessage('FileBusy'), [Name]);
 end;
 
+#ifndef IsolatedFixture
+{ 仅在选目录这一步允许用户确认。静默安装和提交前的复核都不能代替用户作选择。 }
+function ConfirmParent(const Destination, Reason: String): Boolean;
+begin
+  Result := False;
+  if WizardSilent or IsAppUpdate then exit;
+  Result := TaskDialogMsgBox(CustomMessage('ParentTitle'),
+    FmtMessage(CustomMessage('ParentDetail'), [Destination, Reason, ExpandConstant('{autopf}\{#ProductName}')]),
+    mbConfirmation, MB_YESNO, [CustomMessage('ChooseAgain'), CustomMessage('UseFolder')], 0) = IDNO;
+end;
+
+{ 摘要只来自目录检查程序。换目录、个人版迁移或安装目录消失时，不能复用原全机记录。 }
+function ValidateDestination(Mode: String; var Pending: String): String;
+var
+  Code: Integer;
+  Action, Guard, DefaultPath, Destination, Approval, Saved: String;
+  Output: TExecOutput;
+begin
+  Pending := '';
+  DefaultPath := ExpandConstant('{autopf}\{#ProductName}');
+  Result := FmtMessage(CustomMessage('MachinePath'), [DefaultPath]);
+  Destination := RemoveBackslashUnlessRoot(WizardDirValue);
+  if (Pos('"', Destination) > 0) or (Length(Destination) < 4) then exit;
+  Action := 'new';
+  if (InstalledDir <> '') and not Migrating then begin
+    if ChangingDirectory and IsAppUpdate then begin
+      Result := FmtMessage(CustomMessage('OtherDirectory'), [InstalledDir]);
+      exit;
+    end;
+    if not ChangingDirectory then Action := 'installed';
+  end;
+  if ChangingDirectory and ((Pos(Lowercase(AddBackslash(InstalledDir)), Lowercase(AddBackslash(Destination))) = 1) or
+    (Pos(Lowercase(AddBackslash(Destination)), Lowercase(AddBackslash(InstalledDir))) = 1)) then begin
+    Result := CustomMessage('OccupiedPath');
+    exit;
+  end;
+  Guard := ExpandConstant('{tmp}\Sidetto.DirectoryGuard.exe');
+  if not FileExists(Guard) then ExtractTemporaryFile('Sidetto.DirectoryGuard.exe');
+  Approval := '-';
+  if (Mode = 'prepare') and (ParentApproval <> '') then Approval := ParentApproval;
+  if not ExecAndCaptureOutput(Guard, Mode + ' ' + Action + ' "' + Destination + '" ' + Approval,
+    ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code, Output) or Output.Error then exit;
+  if Code = 0 then begin
+    if Mode = 'check' then ParentApproval := '';
+    Result := '';
+  end
+  else if (Code = 3) or (Code = 7) then begin
+    if (Mode <> 'check') or (GetArrayLength(Output.StdOut) <> 1) then exit;
+    Pending := Output.StdOut[0];
+    if Length(Pending) <> 64 then begin Pending := ''; exit; end;
+    if (Action = 'installed') and DirExists(Destination) and
+       RegQueryStringValue(HKA, UninstallKey, ApprovalValue, Saved) and (Saved = Pending) then
+      ParentApproval := Saved;
+    if ParentApproval = Pending then begin
+      Pending := '';
+      Result := '';
+    end else if Code = 7 then Result := CustomMessage('ReplaceableParent')
+    else Result := CustomMessage('ParentPath');
+  end
+  else if Code = 2 then Result := FmtMessage(CustomMessage('PersonalPath'), [DefaultPath])
+  else if Code = 4 then Result := CustomMessage('OccupiedPath')
+  else if Code = 5 then Result := FmtMessage(CustomMessage('LinkedPath'), [DefaultPath])
+  else if Code = 6 then Result := FmtMessage(CustomMessage('CannotOpen'), [DefaultPath]);
+end;
+
+{ 提交时若权限已变化，用户可返回目录页重新确认。静默更新停在写入之前。 }
+function VerifyDestination(Mode: String): String;
+var
+  Pending: String;
+begin
+  Result := ValidateDestination(Mode, Pending);
+  if Pending <> '' then Result := Result + #13#10 + CustomMessage('RecheckParent');
+end;
+
+{ 选目录时就给出可更换的路径，静默更新在提交处复核。 }
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Reason, Pending: String;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then exit;
+  Reason := ValidateDestination('check', Pending);
+  Result := Reason = '';
+  if Pending <> '' then begin
+    Result := ConfirmParent(RemoveBackslashUnlessRoot(WizardDirValue), Reason);
+    if Result then ParentApproval := Pending;
+    exit;
+  end;
+  if not Result then SuppressibleMsgBox(Reason, mbError, MB_OK, IDOK);
+end;
+#endif
+
 { 写入前确认目录并检查主程序与会话代理；文件被占用时由用户退出或取消，不替用户结束窗口。 }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+#ifndef IsolatedFixture
+  Result := VerifyDestination('check');
+  if Result <> '' then exit;
+  if (InstalledDir = '') or Migrating or (not ChangingDirectory and not DirExists(WizardDirValue)) then begin
+    Result := VerifyDestination('prepare');
+    exit;
+  end;
+#endif
   if InstalledDir = '' then exit;
-  if CompareText(RemoveBackslashUnlessRoot(InstalledDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
+  if ChangingDirectory and IsAppUpdate then
     Result := FmtMessage(CustomMessage('OtherDirectory'), [InstalledDir])
   else begin
     Result := CheckReplaceable('Sidetto.exe');
@@ -317,6 +469,9 @@ begin
       if Result = '' then Result := CheckReplaceable('SideStage.Updater.exe');
     end;
     if (Result = '') and (InstalledVersion = '0.1.0-beta.1') then Result := CheckReplaceable('WinChildDesk.SessionAgent.exe');
+#ifndef IsolatedFixture
+    if (Result = '') and ChangingDirectory then Result := VerifyDestination('prepare');
+#endif
   end;
 end;
 
@@ -361,10 +516,10 @@ begin
   if not ReplacingSideStage or ('{#FilePrefix}' <> 'Sidetto') then exit;
   App := AddBackslash(Root) + 'SideStage.exe';
   if not MatchesPreviousBuild(App) then exit;
-  if LegacyShortcutName and FileExists(ExpandConstant('{userprograms}\Sidetto.lnk')) then
-    RetireShortcut(ExpandConstant('{userprograms}\SideStage.lnk'), App, '');
-  if LegacyShortcutName and FileExists(ExpandConstant('{userdesktop}\Sidetto.lnk')) then
-    RetireShortcut(ExpandConstant('{userdesktop}\SideStage.lnk'), App, '');
+  if LegacyShortcutName and FileExists(ExpandConstant('{autoprograms}\Sidetto.lnk')) then
+    RetireShortcut(ExpandConstant('{autoprograms}\SideStage.lnk'), App, '');
+  if LegacyShortcutName and FileExists(ExpandConstant('{autodesktop}\Sidetto.lnk')) then
+    RetireShortcut(ExpandConstant('{autodesktop}\SideStage.lnk'), App, '');
   Agent := AddBackslash(Root) + 'SideStage.SessionAgent.exe';
   Updater := AddBackslash(Root) + 'SideStage.Updater.exe';
   if MatchesPreviousBuild(Agent) and not DeleteFile(Agent) then Log('保留无法删除的旧代理：' + Agent);
@@ -409,27 +564,41 @@ var
   I: Integer;
 begin
   if CurStep <> ssPostInstall then exit;
+#ifndef IsolatedFixture
+  { 确认随全机安装登记保存。只有安装成功才更新，换到默认目录后不留旧确认。 }
+  if ParentApproval = '' then RegDeleteValue(HKA, UninstallKey, ApprovalValue)
+  else if not RegWriteStringValue(HKA, UninstallKey, ApprovalValue, ParentApproval) then
+    Log('Sidetto: could not record installation folder confirmation');
+#endif
   { 首次安装的语言随本次安装登记。用户已有偏好时仍以应用里的设置为准。 }
-  if InstalledDir = '' then begin
-    if not RegWriteStringValue(HKCU, UninstallKey, 'SidettoInitialLanguage', ActiveLanguage) then
+  if (InstalledDir = '') or Migrating then begin
+    if not RegWriteStringValue(HKA, UninstallKey, 'SidettoInitialLanguage', ActiveLanguage) then
       Log('Sidetto: could not record setup language');
-    exit;
+    if InstalledDir = '' then exit;
   end;
   { 只有应用内升级才需要脱离更新器的受限启动环境。新版主程序领取后立即删除标记。
-    使用本安装的卸载项，不碰用户偏好；手动安装由完成页直接从正常桌面启动。 }
-  if IsAppUpdate then
+    信号只给发起本次更新的账户；手动安装由完成页直接从正常桌面启动。 }
+  if IsAppUpdate then begin
+#ifndef IsolatedFixture
+    if RegWriteStringValue(HKCU, 'Software\Sidetto\SetupRestart', 'InstallLocation', ExpandConstant('{app}')) then
+      if not RegWriteDWordValue(HKCU, 'Software\Sidetto\SetupRestart', 'SidettoPendingDesktopRestart', 1) then
+        Log('Sidetto: could not record pending desktop restart');
+#else
     if not RegWriteDWordValue(HKCU, UninstallKey, 'SidettoPendingDesktopRestart', 1) then
       Log('Sidetto: could not record pending desktop restart');
+#endif
+  end;
+  if Migrating then exit;
   Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if (CompareText(RemoveBackslashUnlessRoot(InstalledDir), Root) <> 0) or
      ((GetFileAttributesW(Root) and $400) <> 0) then exit;
 #ifdef EnableRepair
   { 切换语言后沿用一个修复入口，只清理仍指向本次安装的旧语言快捷方式。 }
-  if FileExists(ExpandConstant('{userprograms}\{#ProductName} {cm:RepairTool}.lnk')) then begin
+  if FileExists(ExpandConstant('{autoprograms}\{#ProductName} {cm:RepairTool}.lnk')) then begin
     if ActiveLanguage = 'en' then
-      RetireShortcut(ExpandConstant('{userprograms}\{#ProductName} 修复工具.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair')
+      RetireShortcut(ExpandConstant('{autoprograms}\{#ProductName} 修复工具.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair')
     else
-      RetireShortcut(ExpandConstant('{userprograms}\{#ProductName} Repair Tool.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair');
+      RetireShortcut(ExpandConstant('{autoprograms}\{#ProductName} Repair Tool.lnk'), AddBackslash(Root) + '{#FilePrefix}.Updater.exe', '--repair');
   end;
 #endif
   RetireSideStage(Root);

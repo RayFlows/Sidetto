@@ -288,6 +288,7 @@ internal sealed partial class ParchmentPreviewForm
             RequireIdle();
             _accounts.Delete(target, administrator, _vault);
             AppendLog(UiText.LocalDeleted);
+            RemoveWorkspaceAccount(target.Sid);
             PresentAccount(reopenCredentials: true);
             RefreshSessionStatus();
         }
@@ -352,6 +353,7 @@ internal sealed partial class ParchmentPreviewForm
                     catch (Exception ex) when (IsDisplayable(ex)) { throw new InvalidOperationException(UiText.LocalSaveFailed); }
                 }
             }
+            RefreshWorkspaceAfterAccountChanged();
             if (!_editorFromCredentials) NavigateBack();
             PresentAccount(reopenCredentials: _editorFromCredentials);
             RefreshSessionStatus();

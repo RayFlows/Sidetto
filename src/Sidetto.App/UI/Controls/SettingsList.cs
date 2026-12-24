@@ -87,7 +87,7 @@ internal sealed class SettingsList : TableLayoutPanel
 internal sealed class SettingsActionRow : Button
 {
     private readonly bool _disclosure;
-    private readonly bool? _selected;
+    private bool? _selected;
     private string? _value;
     private Color _valueColor;
 
@@ -107,6 +107,18 @@ internal sealed class SettingsActionRow : Button
         FlatAppearance.BorderSize = 0;
         Cursor = Cursors.Hand;
         Click += click;
+    }
+
+    internal bool? Selected => _selected;
+
+    /// <summary>在同一组选项之间切换选中状态，沿用账户选择的单选圆点与辅助说明。</summary>
+    internal void SetSelected(bool? selected)
+    {
+        if (_selected == selected) return;
+        _selected = selected;
+        AccessibleRole = selected.HasValue ? AccessibleRole.RadioButton : AccessibleRole.PushButton;
+        AccessibleDescription = selected == true ? UiText.SelectedAccount : "";
+        Invalidate();
     }
 
     /// <summary>单独更新行尾可编辑值，并将当前值和操作方式一起提供给屏幕阅读器。</summary>

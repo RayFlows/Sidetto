@@ -14,10 +14,19 @@ namespace Sidetto.App;
 internal static class PersonalUpdateProcess
 {
     /// <summary>传递本次管道名、进程号和窗口语言。即使已选好下次启动的语言，本次安装仍沿用当前界面。</summary>
-    internal static Process Start(string worker, string pipe)
+    internal static Process Start(string worker, string pipe, string registration)
     {
         string language = DisplayLanguage.IsEnglish ? DisplayLanguage.English : DisplayLanguage.Chinese;
         string arguments = $"{Environment.ProcessId} {pipe} {language}";
+        // 正式交接沿用原来的三个参数。隔离安装只允许传安装 GUID，不能传注册表路径或命令行。
+        if (registration != DesktopRestart.UninstallKey)
+        {
+            if (!registration.StartsWith(DesktopRestart.UninstallRoot, StringComparison.OrdinalIgnoreCase) ||
+                !registration.EndsWith("_is1", StringComparison.Ordinal) ||
+                !Guid.TryParseExact(registration[DesktopRestart.UninstallRoot.Length..^4], "B", out var id))
+                throw new InvalidOperationException(UiText.UpdateLocation);
+            arguments += $" {id:D}";
+        }
         string directory = Path.GetDirectoryName(worker)!;
         if (!StartupElevation.IsAdministrator())
             return Process.Start(new ProcessStartInfo(worker, arguments) { UseShellExecute = false,

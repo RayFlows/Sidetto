@@ -27,6 +27,7 @@
          Deterministic="true" Win32Manifest="app.manifest" OutputAssembly="$(IntermediateOutputPath)Sidetto.StartupGate.exe" />
   </Target>
   <ItemGroup>
+    <Compile Include="../../packaging/windows/DirectoryGuard.cs" Link="Updates/DirectoryGuard.cs" />
     <Compile Include="../Shared/SettingsHotkey.cs" Link="Input/SettingsHotkey.cs" />
     <Compile Include="../Shared/DisplayLanguage.cs" Link="Settings/DisplayLanguage.cs" />
     <!-- 更新器文件损坏时，已通过校验的主程序副本也可以完成同版重装。 -->
