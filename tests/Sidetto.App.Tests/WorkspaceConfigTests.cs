@@ -84,7 +84,8 @@ public sealed class WorkspaceConfigTests
             Assert.IsTrue(second.UsingFallback);
             Assert.AreEqual(second.DefaultWorkspacePath, second.CurrentPath);
             Assert.IsNotNull(second.LoadWarning);
-            Assert.IsTrue(logs.Any(line => line.Contains("损坏", StringComparison.Ordinal)));
+            Assert.Contains(second.LoadWarning, logs);
+            StringAssert.Contains(second.LoadWarning, first.ConfigPath);
             Assert.IsTrue(Directory.EnumerateFiles(second.MetadataDirectory, "workspace.json.corrupt-*").Any());
             Assert.IsTrue(Directory.Exists(second.PublicRoot));
         }
@@ -156,6 +157,24 @@ public sealed class WorkspaceConfigTests
         int current;
         while (value > (current = Volatile.Read(ref target)))
             Interlocked.CompareExchange(ref target, value, current);
+    }
+
+    /// <summary>再次打开已有工作区及新建账户后的刷新都只能查询，不为新账户写入目录权限。</summary>
+    [TestMethod]
+    public async Task LoadingAndRefreshingAnExistingWorkspaceNeverGrantsAccess()
+    {
+        string root = NewRoot();
+        try
+        {
+            var fixture = new ServiceFixture(root);
+            Directory.CreateDirectory(fixture.Store.PublicRoot);
+            fixture.Security.DefaultAllowed = false;
+            await fixture.Service.LoadAsync();
+            var report = await fixture.Service.RefreshAfterAccountChangedAsync();
+            Assert.AreEqual(2, report.Missing.Count);
+            Assert.IsEmpty(fixture.Security.Grants);
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     [TestMethod]

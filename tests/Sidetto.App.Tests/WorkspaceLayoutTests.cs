@@ -130,13 +130,13 @@ public sealed class WorkspaceLayoutTests
         panel.CreateControl();
         panel.Height = grid.GetPreferredSize(new(panel.Width, 0)).Height;
         Render(panel, $"workspace-permission-{language}-{canGrant}");
-        string labels = string.Join("\n", All(panel).OfType<Label>().Select(label => label.Text));
+        string labels = string.Join("\n", All(panel).Where(c => c is Label or PaperTextView).Select(c => c.Text));
         StringAssert.Contains(labels, @"E:\Shared");
         StringAssert.Contains(labels, "Sidetto-Admin");
         StringAssert.Contains(labels, "Sidetto-Standard");
         bool hasGrant = All(panel).OfType<Button>().Any(button => button.Text == UiText.WorkspaceGrantAccess);
         Assert.AreEqual(canGrant, hasGrant);
-        if (!canGrant) StringAssert.Contains(labels, UiText.WorkspaceGrantAdminRequired);
+        StringAssert.Contains(labels, canGrant ? UiText.WorkspaceGrantScope : UiText.WorkspaceGrantAdminRequired);
         Assert.IsFalse(dialog.IsHandleCreated);
     }
 
@@ -232,6 +232,60 @@ public sealed class WorkspaceLayoutTests
         Assert.IsTrue(dropBox.Width > 200 && dropBox.Height > 0, dropBox.Bounds.ToString());
         Assert.IsFalse(dropBox.Highlighted || dropBox.Busy);
         Render(host, $"workspace-page-{language}");
+        Assert.IsFalse(form.IsHandleCreated);
+    }
+
+    /// <summary>权限按钮先说明账户和目录。取消不授权，再次确认只提交刚展示的工作区。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN")]
+    [DataRow("en-US")]
+    public void GrantButtonRequiresExplicitConsent(string language)
+    {
+        using var culture = new Language(language);
+        var workspace = new FakeSharedWorkspaceService();
+        workspace.SetLocation(Path.Combine(Path.GetTempPath(), "SidettoFakePublic", "Workspace"));
+        var local = new FakeAccounts();
+        var account = new LoginAccount("Standard", "S-standard", "PC");
+        local.Accounts.Add(account);
+        workspace.AccessReport = new(workspace.CurrentPath,
+            [new(new(account, false), false, UiText.WorkspaceAccessDenied)], null);
+        int prompts = 0;
+        using var form = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
+            Path.Combine(AppContext.BaseDirectory, "workspace-check"), pollSessions: false, sessionInspector: local,
+            settingsKey: @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N"), requestPreviewConnection: _ => Assert.Fail(),
+            readRemoteApps: () => default, localAccounts: local,
+            vault: new AccountVault(sid => new(() => sid == null, () => throw new AssertFailedException(),
+                _ => Assert.Fail(), () => Assert.Fail())), registerDesktopKeys: false,
+            showAccountDialog: dialog =>
+            {
+                Assert.IsInstanceOfType<WorkspacePermissionDialog>(dialog);
+                Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+                return ++prompts == 1 ? DialogResult.Cancel : DialogResult.OK;
+            }, workspace: workspace);
+        form.DisplayPrivilegeCheck(true);
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        using var home = new Panel { Size = new(776, 545) };
+        using var host = new Panel { Size = new(352, 900) };
+        var paper = All(form).OfType<PaperSurface>().Single();
+        home.Controls.Add(paper.Parent!.Parent!);
+        home.CreateControl();
+        typeof(ParchmentPreviewForm).GetField("_nextRdpCheck", fields)!.SetValue(form, long.MaxValue);
+        var drawer = (Panel)typeof(ParchmentPreviewForm).GetField("_settingsDrawer", fields)!.GetValue(form)!;
+        host.Controls.Add(drawer);
+        drawer.Dock = DockStyle.Fill;
+        drawer.Visible = true;
+        typeof(ParchmentPreviewForm).GetField("_drawerOpen", fields)!.SetValue(form, true);
+        host.CreateControl();
+        All(host).OfType<Button>().Single(button => button.Text == UiText.Workspace).PerformClick();
+        Assert.AreEqual(0, prompts);
+        var grant = All(host).OfType<Button>().Single(button => button.Text == UiText.WorkspaceGrantAccess);
+        Assert.IsTrue(grant.Visible && grant.Enabled);
+        grant.PerformClick();
+        Assert.AreEqual(1, prompts);
+        Assert.IsEmpty(workspace.GrantedTargets);
+        grant.PerformClick();
+        Assert.AreEqual(2, prompts);
+        CollectionAssert.AreEqual(new[] { workspace.CurrentPath }, workspace.GrantedTargets);
         Assert.IsFalse(form.IsHandleCreated);
     }
 

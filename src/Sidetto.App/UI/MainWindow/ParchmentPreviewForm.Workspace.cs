@@ -300,9 +300,9 @@ internal sealed partial class ParchmentPreviewForm
                     return;
                 }
                 bool canGrant = _administrator == true;
-                using var permission = new WorkspacePermissionDialog(target, report.Missing, canGrant);
-                if (permission.ShowDialog(this) != DialogResult.OK || !canGrant) return;
-                var grant = await _sharedWorkspace.GrantAccessAsync(target);
+                using var permission = new WorkspacePermissionDialog(report.TargetPath, report.Missing, canGrant);
+                if (_showAccountDialog(permission) != DialogResult.OK || !canGrant) return;
+                var grant = await _sharedWorkspace.GrantAccessAsync(report);
                 if (!grant.Succeeded)
                 {
                     PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, grant.Error ?? UiText.WorkspaceGrantFailed, error: true);
@@ -462,7 +462,14 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             _workspaceBusy = true;
-            var grant = await _sharedWorkspace.GrantAccessAsync(location.CurrentPath);
+            UpdateWorkspaceActions();
+            var report = await _sharedWorkspace.CheckAccessAsync(location.CurrentPath);
+            if (IsDisposed || Disposing || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
+            PresentWorkspaceStatus(location, report);
+            if (report.AllAllowed || report.Error != null || _administrator != true) return;
+            using var permission = new WorkspacePermissionDialog(report.TargetPath, report.Missing, true);
+            if (_showAccountDialog(permission) != DialogResult.OK || location != _sharedWorkspace.Current) return;
+            var grant = await _sharedWorkspace.GrantAccessAsync(report);
             if (!grant.Succeeded)
             {
                 PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, grant.Error ?? UiText.WorkspaceGrantFailed, error: true);
@@ -557,27 +564,6 @@ internal sealed partial class ParchmentPreviewForm
             _workspaceBusy = false;
             UpdateWorkspaceActions();
         }
-    }
-
-    private async void SyncWorkspaceAfterAccountCreated(LoginAccount account)
-    {
-        try
-        {
-            var result = await _sharedWorkspace.SyncAfterAccountCreatedAsync(account);
-            if (!result.Succeeded && result.Error != null)
-            {
-                AppendLog(string.Format(UiText.WorkspaceAccessSyncWarning, result.Error), LogLevel.Warning);
-                if (!IsDisposed && !Disposing)
-                    PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, result.Error, error: true);
-            }
-            if (_sharedWorkspace.Current != null && IsWorkspacePageActive())
-            {
-                var report = await _sharedWorkspace.RefreshAfterAccountChangedAsync();
-                PresentWorkspaceStatus(_sharedWorkspace.Current, report);
-            }
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        { AppendLog(string.Format(UiText.WorkspaceAccessSyncWarning, ex.Message), LogLevel.Warning); }
     }
 
     private async void RefreshWorkspaceAfterAccountChanged()

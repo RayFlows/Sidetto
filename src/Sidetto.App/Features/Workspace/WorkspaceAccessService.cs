@@ -27,6 +27,7 @@ internal sealed record WorkspaceAccountSnapshot(IReadOnlyList<WorkspaceAccount> 
     internal static WorkspaceAccountSnapshot Capture(SessionAccounts accounts)
     {
         if (accounts.Problem != null) return new([], accounts.Problem);
+        if (accounts.Profiles.Any(profile => !profile.Administrator.HasValue)) return new([], UiText.LocalChanged);
         var list = new List<WorkspaceAccount> { new(accounts.Desktop, true, true) };
         list.AddRange(accounts.Profiles.Select(profile => new WorkspaceAccount(profile.Account, profile.Administrator)));
         return new(list, null);
@@ -55,8 +56,10 @@ internal sealed class WorkspaceAccessService
         return await Task.Run(() => CheckCore(target, snapshot, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<WorkspaceGrantResult> GrantAsync(string target, CancellationToken cancellationToken = default)
+    /// <summary>只为弹窗列出的目录和账户补齐缺少的权限；确认后身份或授权范围变化时重新询问。</summary>
+    internal async Task<WorkspaceGrantResult> GrantAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default)
     {
+        string target = consent.TargetPath;
         if (!_platform.IsAdministrator)
             return new(false, UiText.LocalAdminRequired);
         var snapshot = _snapshot();
@@ -64,12 +67,25 @@ internal sealed class WorkspaceAccessService
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (snapshot.Error != null) return new WorkspaceGrantResult(false, snapshot.Error);
-            string? targetError = ValidateTarget(target);
-            if (targetError != null) return new WorkspaceGrantResult(false, targetError);
+            if (consent.Error != null || !snapshot.Accounts.SequenceEqual(consent.Accounts.Select(check => check.Account)))
+                return new WorkspaceGrantResult(false, consent.Error ?? UiText.LocalChanged);
+            var live = CheckCore(target, snapshot, cancellationToken);
+            if (live.Error != null) return new WorkspaceGrantResult(false, live.Error, live);
+            if (live.AllAllowed) return new WorkspaceGrantResult(true, null, live);
+            var approved = consent.Missing.Select(item => item.Account).ToHashSet();
+            if (live.Missing.Any(item => !approved.Contains(item.Account)))
+                return new WorkspaceGrantResult(false, ReportMissing(live), live);
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                _security.GrantModify(target, snapshot.Accounts
-                    .Select(account => account.Account.Sid)
+                if (Path.GetPathRoot(WorkspacePaths.Normalize(target)) == WorkspacePaths.Normalize(target) ||
+                    WorkspacePaths.IsWithinMetadata(target, WorkspacePaths.DefaultRoot(_platform.GetPublicFolder())))
+                    return new WorkspaceGrantResult(false, UiText.WorkspacePathUnsupported);
+                for (var folder = new DirectoryInfo(target); folder != null; folder = folder.Parent)
+                    if (_platform.IsReparsePoint(folder.FullName))
+                        return new WorkspaceGrantResult(false, UiText.WorkspaceReparsePoint);
+                _security.GrantModify(target, live.Missing
+                    .Select(item => item.Account.Account.Sid)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
                 var report = CheckCore(target, snapshot, cancellationToken);
                 return report.AllAllowed
@@ -81,58 +97,6 @@ internal sealed class WorkspaceAccessService
                 _log(string.Format(UiText.WorkspaceGrantFailed, target, ex.Message), LogLevel.Error);
                 return new WorkspaceGrantResult(false, string.Format(UiText.WorkspaceGrantFailed, target, ex.Message));
             }
-        }, cancellationToken).ConfigureAwait(false);
-    }
-
-    internal Task<WorkspaceGrantResult> SyncAfterAccountCreatedAsync(string? currentWorkspace, string publicRoot,
-        LoginAccount account, CancellationToken cancellationToken = default) =>
-        SyncAccountsCoreAsync(currentWorkspace, publicRoot, account.Sid, cancellationToken);
-
-    internal Task<WorkspaceGrantResult> SyncAllAsync(string? currentWorkspace, string publicRoot,
-        CancellationToken cancellationToken = default) =>
-        SyncAccountsCoreAsync(currentWorkspace, publicRoot, null, cancellationToken);
-
-    private async Task<WorkspaceGrantResult> SyncAccountsCoreAsync(string? currentWorkspace, string publicRoot,
-        string? extraSid, CancellationToken cancellationToken)
-    {
-        if (!_platform.IsAdministrator)
-            return new(false, UiText.LocalAdminRequired);
-        var snapshot = _snapshot();
-        return await Task.Run(() =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (snapshot.Error != null) return new WorkspaceGrantResult(false, snapshot.Error);
-            string[] sids = snapshot.Accounts
-                .Select(item => item.Account.Sid)
-                .Concat(extraSid == null ? [] : new[] { extraSid })
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var targets = new[] { currentWorkspace, publicRoot }
-                .Where(path => !string.IsNullOrWhiteSpace(path) && _platform.DirectoryExists(path!) && !_platform.IsReparsePoint(path!))
-                .Select(path => WorkspacePaths.Normalize(path!))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            List<string> errors = [];
-            foreach (string target in targets)
-            {
-                try
-                {
-                    if (WorkspacePaths.IsSameOrInside(WorkspacePaths.MetadataDirectory(publicRoot), target)) continue;
-                    _security.GrantModify(target, sids);
-                }
-                catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
-                {
-                    string message = string.Format(UiText.WorkspaceGrantFailed, target, ex.Message);
-                    errors.Add(message);
-                    _log(message, LogLevel.Warning);
-                }
-            }
-            var currentTarget = string.IsNullOrWhiteSpace(currentWorkspace) ? publicRoot : currentWorkspace!;
-            var report = ValidateTarget(currentTarget) == null
-                ? CheckCore(currentTarget, snapshot, cancellationToken)
-                : new WorkspaceAccessReport(currentTarget, [], ValidateTarget(currentTarget));
-            if (errors.Count == 0 && report.AllAllowed) return new WorkspaceGrantResult(true, null, report);
-            string error = errors.Count > 0 ? string.Join("\n", errors) : ReportMissing(report);
-            return new WorkspaceGrantResult(false, error, report);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -155,7 +119,11 @@ internal sealed class WorkspaceAccessService
                          .Select(path => WorkspacePaths.Normalize(path!))
                          .Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                try { _security.RemoveExplicitSid(directory, sid); }
+                try
+                {
+                    if (!_platform.IsReparsePoint(directory) && !WorkspacePaths.IsWithinMetadata(directory, publicRoot))
+                        _security.RemoveExplicitSid(directory, sid);
+                }
                 catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
                 { _log(string.Format(UiText.WorkspaceAclCleanupFailed, directory, ex.Message), LogLevel.Warning); }
             }

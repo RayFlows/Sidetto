@@ -3755,4 +3755,34 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="WorkspaceOpenFailed" xml:space="preserve">
     <value>无法打开工作区文件夹：{0}</value>
   </data>
+  <data name="WorkspaceGrantScope" xml:space="preserve">
+    <value>授权后，以上账户可以在这个文件夹及继承权限的子文件夹里读取、新建、修改和删除文件。单独登录 Windows 时也有这些权限。</value>
+  </data>
+  <data name="WorkspaceAbandoned" xml:space="preserve">
+    <value>检测到上次异常退出遗留的工作区互斥锁，已接管。</value>
+  </data>
+  <data name="WorkspaceBusy" xml:space="preserve">
+    <value>另一个 Sidetto 实例正在切换或修改工作区，请稍后重试。</value>
+  </data>
+  <data name="WorkspaceConfigLarge" xml:space="preserve">
+    <value>配置超过大小限制</value>
+  </data>
+  <data name="WorkspaceConfigEmpty" xml:space="preserve">
+    <value>配置为空</value>
+  </data>
+  <data name="WorkspaceConfigUnknown" xml:space="preserve">
+    <value>未知的配置版本</value>
+  </data>
+  <data name="WorkspaceConfigLocation" xml:space="preserve">
+    <value>工作区路径不能位于配置元数据目录内或包含固定公共目录</value>
+  </data>
+  <data name="WorkspaceSourceMissing" xml:space="preserve">
+    <value>源文件不存在</value>
+  </data>
+  <data name="WorkspaceStageMissing" xml:space="preserve">
+    <value>暂存副本不存在</value>
+  </data>
+  <data name="WorkspaceFileGone" xml:space="preserve">
+    <value>源文件在迁移期间已不存在</value>
+  </data>
 </root>

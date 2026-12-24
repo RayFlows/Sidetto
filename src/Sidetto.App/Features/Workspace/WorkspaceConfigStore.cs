@@ -74,11 +74,11 @@ internal sealed class WorkspaceGate
                 catch (AbandonedMutexException)
                 {
                     acquired = true;
-                    _log?.Invoke("检测到上次异常退出遗留的工作区互斥锁，已接管。", LogLevel.Warning);
+                    _log?.Invoke(UiText.WorkspaceAbandoned, LogLevel.Warning);
                     break;
                 }
                 if (Environment.TickCount64 >= deadline)
-                    throw new TimeoutException("另一个 Sidetto 实例正在切换或修改工作区，请稍后重试。");
+                    throw new TimeoutException(UiText.WorkspaceBusy);
             }
             return action();
         }
@@ -148,18 +148,18 @@ internal sealed class WorkspaceConfigStore
         try
         {
             var info = new FileInfo(configPath);
-            if (info.Length > WorkspacePaths.MaxConfigBytes) throw new InvalidDataException("配置超过大小限制");
+            if (info.Length > WorkspacePaths.MaxConfigBytes) throw new InvalidDataException(UiText.WorkspaceConfigLarge);
             string json = File.ReadAllText(configPath);
             var config = JsonSerializer.Deserialize<WorkspaceConfig>(json, JsonOptions)
-                ?? throw new InvalidDataException("配置为空");
+                ?? throw new InvalidDataException(UiText.WorkspaceConfigEmpty);
             if (config.Version != WorkspacePaths.ConfigVersion)
-                throw new InvalidDataException("未知的配置版本");
+                throw new InvalidDataException(UiText.WorkspaceConfigUnknown);
             if (!WorkspacePaths.IsSupportedLocalPath(config.WorkspacePath))
-                throw new InvalidDataException("工作区路径不是受支持的本地路径");
+                throw new InvalidDataException(UiText.WorkspacePathUnsupported);
             string current = WorkspacePaths.Normalize(config.WorkspacePath);
             if (!WorkspacePaths.IsSupportedLocalPath(current) || WorkspacePaths.IsWithinMetadata(current, publicRoot) ||
                 (WorkspacePaths.ContainsFixedPublicRoot(current, publicRoot) && !WorkspacePaths.EqualsPath(current, publicRoot)))
-                throw new InvalidDataException("工作区路径不能位于配置元数据目录内或包含固定公共目录");
+                throw new InvalidDataException(UiText.WorkspaceConfigLocation);
             return new(publicRoot, metadata, configPath, defaultPath, current, false, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException

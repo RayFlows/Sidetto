@@ -72,7 +72,7 @@ internal sealed class WindowsWorkspacePlatform : IWorkspacePlatform
     public string GetCurrentUserSid()
     {
         using var identity = WindowsIdentity.GetCurrent();
-        return identity.User?.Value ?? throw new InvalidOperationException("无法确定当前 Windows 用户 SID。");
+        return identity.User?.Value ?? throw new InvalidOperationException(UiText.UserUnknown);
     }
 
     public string GetVolumeIdentity(string path)

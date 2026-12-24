@@ -58,7 +58,7 @@ internal interface ISharedWorkspaceService
 
     Task<WorkspaceLocation> LoadAsync(CancellationToken cancellationToken = default);
     Task<WorkspaceAccessReport> CheckAccessAsync(string? target = null, CancellationToken cancellationToken = default);
-    Task<WorkspaceGrantResult> GrantAccessAsync(string target, CancellationToken cancellationToken = default);
+    Task<WorkspaceGrantResult> GrantAccessAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default);
     Task<WorkspaceSwitchPlan> PlanSwitchAsync(string target, bool transferFiles, bool keepOriginal,
         CancellationToken cancellationToken = default);
     Task<WorkspaceSwitchResult> SwitchAsync(WorkspaceSwitchRequest request,
@@ -68,7 +68,6 @@ internal interface ISharedWorkspaceService
     Task<WorkspaceDropResult> ImportDroppedAsync(IReadOnlyList<string> paths, WorkspaceConflictChoice conflicts,
         IProgress<WorkspaceProgress>? progress = null, CancellationToken cancellationToken = default);
     void OpenCurrentFolder();
-    Task<WorkspaceGrantResult> SyncAfterAccountCreatedAsync(LoginAccount account, CancellationToken cancellationToken = default);
     Task<WorkspaceAccessReport> RefreshAfterAccountChangedAsync(CancellationToken cancellationToken = default);
     Task RemoveAccountAsync(string sid, CancellationToken cancellationToken = default);
 }
@@ -120,20 +119,6 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
                 _log(string.Format(UiText.WorkspaceRecoveryFailed, "", ex.Message), LogLevel.Warning);
             }
             _current = location;
-            if (_platform.IsAdministrator)
-            {
-                try
-                {
-                    var sync = await _access.SyncAllAsync(location.CurrentPath, location.PublicRoot, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (!sync.Succeeded && sync.Error != null)
-                        _log(string.Format(UiText.WorkspaceAccessSyncWarning, sync.Error), LogLevel.Warning);
-                }
-                catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
-                {
-                    _log(string.Format(UiText.WorkspaceAccessSyncWarning, ex.Message), LogLevel.Warning);
-                }
-            }
             return location;
         }
         finally { _loadGate.Release(); }
@@ -145,8 +130,8 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
         return await _access.CheckAsync(target ?? location.CurrentPath, cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<WorkspaceGrantResult> GrantAccessAsync(string target, CancellationToken cancellationToken = default) =>
-        _access.GrantAsync(target, cancellationToken);
+    public Task<WorkspaceGrantResult> GrantAccessAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default) =>
+        _access.GrantAsync(consent, cancellationToken);
 
     public async Task<WorkspaceSwitchPlan> PlanSwitchAsync(string target, bool transferFiles, bool keepOriginal,
         CancellationToken cancellationToken = default)
@@ -304,18 +289,6 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
         try { _opener.Open(path); }
         catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
         { throw new InvalidOperationException(string.Format(UiText.WorkspaceOpenFailed, path), ex); }
-    }
-
-    public async Task<WorkspaceGrantResult> SyncAfterAccountCreatedAsync(LoginAccount account,
-        CancellationToken cancellationToken = default)
-    {
-        string? current = _current?.CurrentPath;
-        if (_current == null && !_platform.DirectoryExists(PublicRoot))
-            return new WorkspaceGrantResult(true, null);
-        var result = await _access.SyncAfterAccountCreatedAsync(current, PublicRoot, account, cancellationToken).ConfigureAwait(false);
-        if (!result.Succeeded && result.Error != null)
-            _log(string.Format(UiText.WorkspaceAccessSyncWarning, result.Error), LogLevel.Warning);
-        return result;
     }
 
     public async Task<WorkspaceAccessReport> RefreshAfterAccountChangedAsync(CancellationToken cancellationToken = default)

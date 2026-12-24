@@ -21,6 +21,6 @@ internal sealed class WorkspacePermissionDialog : PaperDialog
         string accounts = string.Join("\n", missing.Select(item =>
             $"{item.Account.Account.Qualified} ({item.Account.Role}){(string.IsNullOrWhiteSpace(item.Reason) ? "" : " - " + item.Reason)}"));
         string message = string.Format(UiText.WorkspacePermissionMissing, target, accounts);
-        return canGrant ? message : message + "\n\n" + UiText.WorkspaceGrantAdminRequired;
+        return message + "\n\n" + (canGrant ? UiText.WorkspaceGrantScope : UiText.WorkspaceGrantAdminRequired);
     }
 }

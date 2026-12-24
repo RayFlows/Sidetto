@@ -3760,4 +3760,34 @@ To: {1}</value>
   <data name="WorkspaceOpenFailed" xml:space="preserve">
     <value>Could not open the workspace folder: {0}</value>
   </data>
+  <data name="WorkspaceGrantScope" xml:space="preserve">
+    <value>These accounts will be able to read, create, edit and delete files in this folder and subfolders that inherit its permissions, including when they sign in to Windows directly.</value>
+  </data>
+  <data name="WorkspaceAbandoned" xml:space="preserve">
+    <value>The previous workspace operation ended unexpectedly. Sidetto can use the workspace again.</value>
+  </data>
+  <data name="WorkspaceBusy" xml:space="preserve">
+    <value>Another Sidetto window is changing the workspace. Try again in a moment.</value>
+  </data>
+  <data name="WorkspaceConfigLarge" xml:space="preserve">
+    <value>The workspace settings file is too large.</value>
+  </data>
+  <data name="WorkspaceConfigEmpty" xml:space="preserve">
+    <value>The workspace settings file is empty.</value>
+  </data>
+  <data name="WorkspaceConfigUnknown" xml:space="preserve">
+    <value>This version of the workspace settings file is not supported.</value>
+  </data>
+  <data name="WorkspaceConfigLocation" xml:space="preserve">
+    <value>The workspace cannot be inside the settings folder or contain the default shared folder.</value>
+  </data>
+  <data name="WorkspaceSourceMissing" xml:space="preserve">
+    <value>The source file is missing.</value>
+  </data>
+  <data name="WorkspaceStageMissing" xml:space="preserve">
+    <value>The temporary copy is missing.</value>
+  </data>
+  <data name="WorkspaceFileGone" xml:space="preserve">
+    <value>The source file disappeared during the transfer.</value>
+  </data>
 </root>

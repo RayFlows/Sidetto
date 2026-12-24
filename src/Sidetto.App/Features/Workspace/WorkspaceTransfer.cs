@@ -274,7 +274,7 @@ internal sealed class WorkspaceTransferEngine
             PrepareOverwrite(op, targetPath, rollbackDirectory, journal, journalPath);
             ThrowFault("commit", op.SourceRelative);
             EnsureParent(targetPath);
-            if (!File.Exists(sourcePath)) throw new FileNotFoundException("源文件不存在", sourcePath);
+            if (!File.Exists(sourcePath)) throw new FileNotFoundException(UiText.WorkspaceSourceMissing, sourcePath);
             File.Move(sourcePath, targetPath);
             Record(journal, journalPath, new JournalOperation
             {
@@ -330,7 +330,7 @@ internal sealed class WorkspaceTransferEngine
             ThrowFault("commit", op.TargetRelative);
             EnsureParent(targetPath);
             string stagedPath = Path.Combine(stagingDirectory, op.SourceRelative);
-            if (!File.Exists(stagedPath)) throw new FileNotFoundException("暂存副本不存在", stagedPath);
+            if (!File.Exists(stagedPath)) throw new FileNotFoundException(UiText.WorkspaceStageMissing, stagedPath);
             File.Move(stagedPath, targetPath);
             Record(journal, journalPath, new JournalOperation
             {
@@ -347,7 +347,7 @@ internal sealed class WorkspaceTransferEngine
                 string sourcePath = Path.Combine(source, op.SourceRelative);
                 string undoPath = Path.Combine(undoDirectory, op.SourceRelative);
                 EnsureParent(undoPath);
-                if (!File.Exists(sourcePath)) throw new FileNotFoundException("源文件在迁移期间已不存在", sourcePath);
+                if (!File.Exists(sourcePath)) throw new FileNotFoundException(UiText.WorkspaceFileGone, sourcePath);
                 File.Move(sourcePath, undoPath);
                 Record(journal, journalPath, new JournalOperation
                 {

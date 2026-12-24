@@ -145,10 +145,10 @@ internal sealed class FakeSharedWorkspaceService : ISharedWorkspaceService
         return Task.FromResult(AccessReport with { TargetPath = target ?? AccessReport.TargetPath });
     }
 
-    public Task<WorkspaceGrantResult> GrantAccessAsync(string target, CancellationToken cancellationToken = default)
+    public Task<WorkspaceGrantResult> GrantAccessAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default)
     {
-        Calls.Add("Grant:" + target);
-        GrantedTargets.Add(target);
+        Calls.Add("Grant:" + consent.TargetPath);
+        GrantedTargets.Add(consent.TargetPath);
         return Task.FromResult(GrantResult);
     }
 
@@ -211,12 +211,6 @@ internal sealed class FakeSharedWorkspaceService : ISharedWorkspaceService
     {
         Calls.Add("Open");
         OpenedFolder = CurrentPath;
-    }
-
-    public Task<WorkspaceGrantResult> SyncAfterAccountCreatedAsync(LoginAccount account, CancellationToken cancellationToken = default)
-    {
-        Calls.Add("Sync:" + account.Sid);
-        return Task.FromResult(GrantResult);
     }
 
     public Task<WorkspaceAccessReport> RefreshAfterAccountChangedAsync(CancellationToken cancellationToken = default)

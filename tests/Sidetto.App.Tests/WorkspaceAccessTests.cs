@@ -60,16 +60,16 @@ public sealed class WorkspaceAccessTests
             var before = await service.CheckAsync(root);
             Assert.IsFalse(before.AllAllowed);
             platform.Administrator = false;
-            var denied = await service.GrantAsync(root);
+            var denied = await service.GrantAsync(before);
             Assert.IsFalse(denied.Succeeded);
             Assert.AreEqual(UiText.LocalAdminRequired, denied.Error);
 
             platform.Administrator = true;
-            var grant = await service.GrantAsync(root);
+            var grant = await service.GrantAsync(before);
             Assert.IsTrue(grant.Succeeded, grant.Error);
             Assert.IsTrue(grant.Report!.AllAllowed);
             Assert.IsTrue(security.Grants.Any(item => item.Directory == root &&
-                item.Sids.Contains("S-desktop") && item.Sids.Contains("S-admin") && item.Sids.Contains("S-standard")));
+                !item.Sids.Contains("S-desktop") && item.Sids.Contains("S-admin") && item.Sids.Contains("S-standard")));
             Assert.IsFalse(security.Grants.SelectMany(item => item.Sids).Any(sid => sid == "current"));
             Assert.IsTrue(logs.Count == 0, string.Join("\n", logs));
         }
@@ -84,8 +84,10 @@ public sealed class WorkspaceAccessTests
         try
         {
             var (service, _, security, logs) = Create(root);
+            security.DefaultAllowed = false;
+            var before = await service.CheckAsync(root);
             security.GrantError = new InvalidOperationException("deny ace");
-            var result = await service.GrantAsync(root);
+            var result = await service.GrantAsync(before);
             Assert.IsFalse(result.Succeeded);
             StringAssert.Contains(result.Error, root);
             Assert.IsTrue(logs.Any(line => line.Contains("deny ace")));
@@ -94,7 +96,7 @@ public sealed class WorkspaceAccessTests
     }
 
     [TestMethod]
-    public async Task SyncAfterCreateGrantsCurrentWorkspaceAndPublicRootAndRemoveCleansBoth()
+    public async Task RecheckDoesNotGrantAndAccountRemovalCleansBoth()
     {
         string root = Path.Combine(Path.GetTempPath(), "Sidetto.AccessTests", Guid.NewGuid().ToString("N"));
         string current = Path.Combine(root, "Current");
@@ -105,16 +107,9 @@ public sealed class WorkspaceAccessTests
         {
             var (service, _, security, _) = Create(root);
             security.DefaultAllowed = true;
-            var created = new LoginAccount("Sidetto-Standard", "S-new", "PC");
-            var sync = await service.SyncAfterAccountCreatedAsync(current, publicRoot, created);
-            Assert.IsTrue(sync.Succeeded, sync.Error);
-            var granted = security.Grants.SelectMany(item => item.Sids).Distinct().ToArray();
-            CollectionAssert.Contains(granted, "S-new");
-            CollectionAssert.Contains(granted, "S-admin");
-            CollectionAssert.Contains(granted, "S-standard");
-            Assert.IsTrue(security.Grants.Any(item => item.Directory == WorkspacePaths.Normalize(current)));
-            Assert.IsTrue(security.Grants.Any(item => item.Directory == WorkspacePaths.Normalize(publicRoot)));
-
+            var check = await service.RecheckAsync(current);
+            Assert.IsTrue(check.Succeeded);
+            Assert.IsEmpty(security.Grants);
             await service.RemoveAccountAsync(current, publicRoot, "S-new");
             Assert.IsTrue(security.Removals.Any(item => item.Directory == WorkspacePaths.Normalize(current) && item.Sid == "S-new"));
             Assert.IsTrue(security.Removals.Any(item => item.Directory == WorkspacePaths.Normalize(publicRoot) && item.Sid == "S-new"));
@@ -132,9 +127,26 @@ public sealed class WorkspaceAccessTests
         string dir = Path.GetTempPath();
         var report = await service.CheckAsync(dir);
         Assert.AreEqual(UiText.OwnerMismatch, report.Error);
-        var grant = await service.GrantAsync(dir);
+        var grant = await service.GrantAsync(report);
         Assert.IsFalse(grant.Succeeded);
         Assert.AreEqual(UiText.OwnerMismatch, grant.Error);
+    }
+
+    /// <summary>用户确认时只列出一个标准账户，不能据此给新账户或后来失去权限的管理员授权。</summary>
+    [TestMethod]
+    public async Task ChangedAccountOrExpandedScopeRequiresNewConsent()
+    {
+        var (service, _, security, _) = Create();
+        security.DeniedSids.Add("S-standard");
+        var report = await service.CheckAsync(Path.GetTempPath());
+        Assert.AreEqual(1, report.Missing.Count);
+        var changed = report with { Accounts = report.Accounts.Skip(1).ToArray() };
+        Assert.IsFalse((await service.GrantAsync(changed)).Succeeded);
+        security.DeniedSids.Add("S-admin");
+        Assert.IsFalse((await service.GrantAsync(report)).Succeeded);
+        security.DeniedSids.Clear();
+        Assert.IsTrue((await service.GrantAsync(report)).Succeeded);
+        Assert.IsEmpty(security.Grants);
     }
 
     [TestMethod]
