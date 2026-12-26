@@ -108,7 +108,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_recording is not { } item)
         {
-            if (OnHome && keyData == Keys.Escape && _homePage != HomePage.Desktop &&
+            if (_accountHome && keyData == Keys.Escape && _homePage != HomePage.Desktop &&
                 ActiveControl is not ComboBox { DroppedDown: true }) { BackHome(); return true; }
             if (keyData != Keys.Escape || !_drawerOpen || _resolutionSelector?.DroppedDown == true ||
                 _scalingModeSelector?.DroppedDown == true) return false;
@@ -160,10 +160,10 @@ internal sealed partial class ParchmentPreviewForm
     private void OpenSettingsFromHotkey()
     {
         if (!Enabled || Disposing || IsDisposed || _confirmingClose) return;
-        if (_backgroundWindow is { IsDisposed: false }) _backgroundWindow.ReturnToPreview();
-        if (WindowState == FormWindowState.Minimized) WindowState = _lastExpandedState;
+        if (_accountHome && !_showingPreview) { RestoreFrame(); Activate(); GoHome(HomePage.General); return; }
+        PreviewOwner.RestoreFrame();
         if (!_drawerOpen) SetDrawerOpen(true);
         else if (_wing?.Visible == true) _wing.Activate();
-        else Activate();
+        else PreviewOwner.Activate();
     }
 }

@@ -91,7 +91,7 @@
     <value>无法确认管理员权限，本次已停用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。</value>
   </data>
   <data name="AdminHint" xml:space="preserve">
-    <value>建议开启，否则某些功能无法使用。</value>
+    <value>建议以管理员权限启动，方便管理子会话启动项和使用远控恢复。</value>
   </data>
   <data name="AdminNoAccess" xml:space="preserve">
     <value>任务权限不允许当前管理员写入</value>
@@ -295,7 +295,7 @@
     <value>{0}子会话启动项？</value>
   </data>
   <data name="BetaUpdates" xml:space="preserve">
-    <value>接受测试版更新推送</value>
+    <value>接收测试版更新</value>
   </data>
   <data name="BlockBatch" xml:space="preserve">
     <value>下次登录子会话时将跳过 {0} 项，其余 {1} 项保持原样。主桌面的启动设置不变。</value>
@@ -343,7 +343,7 @@
     <value>Windows 要求更改密码。请先在 Windows 中修改密码，再保存新密码。</value>
   </data>
   <data name="ChangeShortcut" xml:space="preserve">
-    <value>「{0}」的快捷键不可用，请在「全局快捷键设置」中更换组合。</value>
+    <value>「{0}」的快捷键不可用，请在「全局快捷键」中更换组合。</value>
   </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。</value>
@@ -364,7 +364,7 @@
     <value>上一次验证还在进行，请稍后再保存。</value>
   </data>
   <data name="CheckNow" xml:space="preserve">
-    <value>立即检查更新</value>
+    <value>检查更新</value>
   </data>
   <data name="CheckOnStartup" xml:space="preserve">
     <value>启动时检查更新</value>
@@ -932,7 +932,7 @@
     <value>分辨率在连接时生效；自适应可保持比例留边，或铺满并拉伸。</value>
   </data>
   <data name="FitWindow" xml:space="preserve">
-    <value>自适应</value>
+    <value>适应窗口</value>
   </data>
   <data name="FixTaskPrompt" xml:space="preserve">
     <value>「{0}」的登录任务引用了 Windows 无法识别的账户「{1}」。
@@ -965,7 +965,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>常规</value>
   </data>
   <data name="GlobalShortcuts" xml:space="preserve">
-    <value>全局快捷键设置</value>
+    <value>全局快捷键</value>
   </data>
   <data name="GotIt" xml:space="preserve">
     <value>知道了</value>
@@ -1402,7 +1402,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Windows 要求更改密码后再登录</value>
   </data>
   <data name="Mute" xml:space="preserve">
-    <value>静音子会话</value>
+    <value>静音播放</value>
   </data>
   <data name="MuteTip" xml:space="preserve">
     <value>开启后，Sidetto 会在主桌面静音。子会话里的应用仍然可以播放声音。您可以随时切换，无需重新连接。</value>
@@ -1528,7 +1528,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>此版本未配置在线修复，请使用同版本安装包重新安装。</value>
   </data>
   <data name="OpenAdvanced" xml:space="preserve">
-    <value>打开高级设置</value>
+    <value>打开设置</value>
   </data>
   <data name="OpenIssueError" xml:space="preserve">
     <value>无法打开 Issue #5：{0}</value>
@@ -1843,7 +1843,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>{0} · 远控位于子会话</value>
   </data>
   <data name="RemoteResolution" xml:space="preserve">
-    <value>远端分辨率</value>
+    <value>分辨率</value>
   </data>
   <data name="RemoveCredentials" xml:space="preserve">
     <value>删除凭据</value>
@@ -2075,10 +2075,10 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>准备使用本机保存的凭据连接子会话。</value>
   </data>
   <data name="Scaling" xml:space="preserve">
-    <value>画面缩放</value>
+    <value>缩放方式</value>
   </data>
   <data name="ScalingHint" xml:space="preserve">
-    <value>分辨率在连接时生效；自适应可按比例留边或铺满。</value>
+    <value>分辨率在连接时生效。选择「适应窗口」后，可保持宽高比或铺满窗口。</value>
   </data>
   <data name="ScalingInvalid" xml:space="preserve">
     <value>不支持指定的预览缩放模式。</value>
@@ -2943,10 +2943,10 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>切换观看模式失败。{0}</value>
   </data>
   <data name="WatchExit" xml:space="preserve">
-    <value>在高级设置中关闭观看模式</value>
+    <value>在设置中关闭观看模式</value>
   </data>
   <data name="WatchExitShortcut" xml:space="preserve">
-    <value>在高级设置中关闭观看模式，或按 {0} 恢复控制</value>
+    <value>在设置中关闭观看模式，或按 {0} 恢复控制</value>
   </data>
   <data name="WatchExplanation" xml:space="preserve">
     <value>您的键盘和鼠标操作不会传递至子会话。
@@ -3297,8 +3297,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>管理员和标准账户各有一个</value>
   </data>
   <data name="LocalDomainNote" xml:space="preserve">
-    <value>本机账户 · {0}
-登录时使用这台电脑的名称作为域。</value>
+    <value>本机账户使用电脑名「{0}」作为登录域。</value>
   </data>
   <data name="NoStoreNote" xml:space="preserve">
     <value>只创建账户。连接时需要重新输入密码。</value>
@@ -3307,8 +3306,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>已记住密码</value>
   </data>
   <data name="LoginActionsNote" xml:space="preserve">
-    <value>保存后，下次连接自动使用此密码。
-「仅本次连接」立即登录，不保存新密码。</value>
+    <value>保存后，下次连接会自动使用此密码。选择「仅本次连接」可直接登录，不保存新密码。</value>
   </data>
   <data name="RdpAccountDisabled" xml:space="preserve">
     <value>所选 Windows 账户已被禁用，RDP 连接已断开（原因码 {0}）。请启用账户或换用其他账户。</value>
@@ -3800,6 +3798,9 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="AccountPreferencesCleanup" xml:space="preserve">
     <value>账户已删除，其连接设置暂未清理。同名新账户会使用新的设置。</value>
   </data>
+  <data name="HomeTools" xml:space="preserve">
+    <value>工具</value>
+  </data>
   <data name="HomeChecks" xml:space="preserve">
     <value>环境检查</value>
   </data>
@@ -3826,6 +3827,39 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="HomeSettings" xml:space="preserve">
     <value>账户设置</value>
+  </data>
+  <data name="HomeConnection" xml:space="preserve">
+    <value>连接设置</value>
+  </data>
+  <data name="HomeLogin" xml:space="preserve">
+    <value>登录与账户</value>
+  </data>
+  <data name="HomeMore" xml:space="preserve">
+    <value>更多</value>
+  </data>
+  <data name="HomePermissions" xml:space="preserve">
+    <value>启动与权限</value>
+  </data>
+  <data name="HomePreferences" xml:space="preserve">
+    <value>使用偏好</value>
+  </data>
+  <data name="HomeUpdates" xml:space="preserve">
+    <value>更新与修复</value>
+  </data>
+  <data name="HomeInputUnavailable" xml:space="preserve">
+    <value>这两项暂时只支持主桌面账户。</value>
+  </data>
+  <data name="HomeRoleFull" xml:space="preserve">
+    <value>已有一个管理员账户和一个标准账户，暂时无法更改账户类型。</value>
+  </data>
+  <data name="HomeStartupUnavailable" xml:space="preserve">
+    <value>启动项管理暂时只支持主桌面账户。</value>
+  </data>
+  <data name="HomeAssistantUnavailable" xml:space="preserve">
+    <value>助手和远控恢复暂时只支持主桌面账户。</value>
+  </data>
+  <data name="HomeClipboardHint" xml:space="preserve">
+    <value>共享剪贴板的更改将在下次连接时生效。</value>
   </data>
   <data name="HomeInput" xml:space="preserve">
     <value>输入与共享</value>
@@ -3864,16 +3898,16 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>连接经过、账户操作和环境检查。</value>
   </data>
   <data name="HomeGeneralHint" xml:space="preserve">
-    <value>Sidetto 的使用偏好，以及新账户的默认选项。</value>
+    <value>管理 Sidetto 的使用偏好和新账户的默认设置。</value>
   </data>
   <data name="HomeDefaults" xml:space="preserve">
-    <value>新账户的默认选项</value>
+    <value>账户默认设置</value>
   </data>
   <data name="HomeDefaultsHint" xml:space="preserve">
-    <value>添加账户时会复制这些选项。已有账户保留各自的设置。</value>
+    <value>新添加的账户将使用这些设置。已有账户的设置不会改变。</value>
   </data>
   <data name="HomeRestore" xml:space="preserve">
-    <value>恢复通用默认</value>
+    <value>恢复默认连接设置</value>
   </data>
   <data name="HomeRestoreText" xml:space="preserve">
     <value>将「{0}」的画面、声音、剪贴板和游戏鼠标设置恢复为当前通用默认值。</value>

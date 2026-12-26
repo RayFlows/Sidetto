@@ -19,21 +19,22 @@ internal sealed class ActivityLogHeading : TableLayoutPanel
         ColumnCount = 2;
         RowCount = 1;
         DrawerMetrics.Bind(this, () => MinimumSize = new Size(0, LogicalToDeviceUnits(35)));
-        DrawerMetrics.Margin(title, PaperFieldSurface.TextInset, 6, 0, 6);
+        DrawerMetrics.Margin(title, 0, 6, 0, 6);
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         Controls.Add(title, 0, 0);
         Controls.Add(info, 1, 0);
     }
 
-    /// <summary>分隔线与正文左右对齐，保留一个设备像素的线宽，缩到没有可用空间时不反向绘制。</summary>
+    /// <summary>标题下的分隔线与正文左右对齐，保留一个设备像素的线宽。</summary>
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         base.OnPaintBackground(e);
         int inset = LogicalToDeviceUnits(PaperFieldSurface.TextInset);
         int width = ClientSize.Width - 2 * inset;
         if (width <= 0) return;
+        int thickness = LogicalToDeviceUnits(1);
         using SolidBrush rule = new(Color.FromArgb(203, 187, 162));
-        e.Graphics.FillRectangle(rule, inset, 1, width, 1);
+        e.Graphics.FillRectangle(rule, inset, Math.Max(0, ClientSize.Height - thickness), width, thickness);
     }
 }

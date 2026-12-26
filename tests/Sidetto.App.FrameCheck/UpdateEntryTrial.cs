@@ -59,7 +59,7 @@ internal static class UpdateEntryTrial
                 using var window = new ParchmentPreviewForm(vault, Path.Combine(Path.GetTempPath(), "Sidetto.UpdateEntryTrial", id),
                     pollSessions: false, sessionInspector: new Program.FirstUseSessions(),
                     updateFeed: new ReleaseUpdateFeed(client, version, "fixture/Sidetto"), settingsKey: key);
-                var toggle = UpdateWindowCheck.Enumerate(window).OfType<SettingsSwitch>().Single(s => s.Text == "接受测试版更新推送");
+                var toggle = UpdateWindowCheck.Enumerate(window).OfType<SettingsSwitch>().Single(s => s.Text == UiText.BetaUpdates);
                 if (toggle.Checked != expected) throw new InvalidOperationException($"{version} 未正确沿用测试版订阅。");
                 if (version == "离线" && (toggle.Enabled || !UpdateWindowCheck.Enumerate(window).OfType<SettingsSwitch>()
                     .Any(s => s.Text == "启动时检查更新" && !s.Enabled && s.Checked)))
@@ -138,7 +138,7 @@ internal static class UpdateEntryTrial
     {
         var controls = UpdateWindowCheck.Enumerate(home).ToArray();
         var toggle = controls.OfType<SettingsSwitch>().Single(c => c.Text == "启动时检查更新");
-        var row = controls.OfType<SettingsActionRow>().Single(c => c.Text == "立即检查更新" || c.Text == "查看可用更新");
+        var row = controls.OfType<SettingsActionRow>().Single(c => c.Text == UiText.CheckNow || c.Text == "查看可用更新");
         var settings = controls.OfType<Button>().Single(c => c.Text == "高级设置" || c.Text == "设置 · 有更新");
         if (toggle.Checked != startup) throw new InvalidOperationException("测试场景的启动检查开关不正确。");
         if (startup && !feed.DelayMirror)
@@ -171,7 +171,7 @@ internal static class UpdateEntryTrial
         {
             await WaitForAsync(() => row.Enabled && controls.OfType<Label>().Any(l => l.Text.Contains("未发现可用的新版本")),
                 "镜像仍是草稿时没有按暂无更新处理。");
-            if (feed.Requests != 1 || VisibleOffer(home) != null || row.Text != "立即检查更新" || settings.Text != "高级设置")
+            if (feed.Requests != 1 || VisibleOffer(home) != null || row.Text != UiText.CheckNow || settings.Text != "高级设置")
                 throw new InvalidOperationException("两个来源同步前出现了更新提示。");
             if (!row.Visible) settings.PerformClick();
             row.PerformClick();
@@ -202,8 +202,8 @@ internal static class UpdateEntryTrial
         if (VisibleOffer(home) != offer || feed.Requests != expectedRequests)
             throw new InvalidOperationException("两个来源均可用时应复用本次结果和窗口。");
         UpdateWindowCheck.Enumerate(offer).OfType<Button>().Single(b => b.Text == "跳过此版本").PerformClick();
-        var subscription = controls.OfType<SettingsSwitch>().Single(c => c.Text == "接受测试版更新推送");
-        if (!subscription.Checked || row.Text != "立即检查更新" || settings.Text != "高级设置" || VisibleOffer(home) != null)
+        var subscription = controls.OfType<SettingsSwitch>().Single(c => c.Text == UiText.BetaUpdates);
+        if (!subscription.Checked || row.Text != UiText.CheckNow || settings.Text != "高级设置" || VisibleOffer(home) != null)
             throw new InvalidOperationException("跳过本版后应保留订阅并撤下本版提示。");
         row.PerformClick();
         await WaitForAsync(() => VisibleOffer(home) != null && row.Enabled, "手动检查未能重新打开已跳过的版本。");

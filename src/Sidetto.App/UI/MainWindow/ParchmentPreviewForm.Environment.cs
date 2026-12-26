@@ -17,6 +17,8 @@ internal sealed partial class ParchmentPreviewForm
 {
     private long _nextRdpCheck;
     private bool _rdpPrepared;
+    private bool? _childSessionsEnabled;
+    private bool ConnectionEnvironmentReady => _rdpPrepared && _childSessionsEnabled == true;
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
@@ -25,7 +27,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>
     /// 将下次启动的 UAC 请求开关显示在高级设置中。写入失败时读回实际偏好，避免开关显示为已保存。
     /// </summary>
-    private void AddStartupPermissionSetting(TableLayoutPanel options)
+    private void AddStartupPermissionSetting(TableLayoutPanel options, SettingsSwitch? reminder = null)
     {
         var list = new SettingsList();
         var request = new SettingsSwitch(UiText.RunAsAdmin, _bodyFont)
@@ -46,6 +48,7 @@ internal sealed partial class ParchmentPreviewForm
             }
         };
         list.AddRow(request);
+        if (reminder != null) list.AddRow(reminder);
         options.Controls.Add(list);
         options.Controls.Add(SettingsCaption.Footnote(
             UiText.AdminHint, _labelFont));
@@ -125,6 +128,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>区分开关关闭、已启用和无法查询三种状态。只有明确关闭时才提供启用操作。</summary>
     private void UpdateCapabilityCheck(bool? enabled)
     {
+        _childSessionsEnabled = enabled;
         if (_enableChildButton is null) return;
         _enableChildButton.Visible = enabled == false;
         _enableChildButton.Enabled = !_enablingChildSessions;
@@ -210,7 +214,7 @@ internal sealed partial class ParchmentPreviewForm
     /// </summary>
     private void RefreshLocalRdpCheck()
     {
-        if (_checkRdpText is null || _centerCard?.Visible != true || _inDetails) return;
+        if (_checkRdpText is null || _centerCard?.Visible != true || _keepPreviewRunning) return;
         long now = Environment.TickCount64;
         if (now < _nextRdpCheck) return;
         _nextRdpCheck = now + 5000;
@@ -218,6 +222,8 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             // PreparePreview 在同一个原生控件上缓存成功配置；句柄重建后由控件重新准备。
+            // 预览宿主在首次登录前不可见，CreateControl 会跳过隐藏的父窗体。
+            if (_previewHost != null) _ = _previewPanel.PreviewControl.Handle;
             _previewPanel.PreviewControl.PreparePreview();
             _rdpPrepared = true;
         }

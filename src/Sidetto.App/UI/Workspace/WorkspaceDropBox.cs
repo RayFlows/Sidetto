@@ -16,6 +16,7 @@ internal sealed class WorkspaceDropBox : Control
     private bool _hover;
     private bool _busy;
 
+    /// <summary>初始化拖放框样式，默认根据进程权限决定是否启用 OLE 拖放。</summary>
     internal WorkspaceDropBox(Font titleFont, Font hintFont, bool? useOleDrop = null)
     {
         _titleFont = titleFont;
@@ -42,6 +43,7 @@ internal sealed class WorkspaceDropBox : Control
     internal bool Busy => _busy;
     internal bool AcceptsDrop => !_busy && Enabled;
 
+    /// <summary>切换导入状态，忙碌时暂停接收文件并更新提示。</summary>
     internal void SetBusy(bool busy)
     {
         if (_busy == busy) return;
@@ -60,6 +62,7 @@ internal sealed class WorkspaceDropBox : Control
         Invalidate();
     }
 
+    /// <summary>模拟文件悬停并返回当前可用的拖放效果，不触发导入。</summary>
     internal DragDropEffects PreviewDragEffect(IDataObject? data, DragDropEffects allowed)
     {
         var args = new DragEventArgs(data, 0, 0, 0, allowed, DragDropEffects.None);
@@ -67,6 +70,7 @@ internal sealed class WorkspaceDropBox : Control
         return args.Effect;
     }
 
+    /// <summary>从 OLE 拖放数据中提取非空路径，数据不可读时返回空列表。</summary>
     internal static IReadOnlyList<string> ExtractPaths(IDataObject? data)
     {
         try
@@ -82,6 +86,7 @@ internal sealed class WorkspaceDropBox : Control
         }
     }
 
+    /// <summary>检查拖放源能否提供文件列表，查询失败时视为不支持。</summary>
     private static bool HasFileDrop(IDataObject? data)
     {
         try { return data?.GetDataPresent(DataFormats.FileDrop) == true; }
@@ -89,6 +94,7 @@ internal sealed class WorkspaceDropBox : Control
         { return false; }
     }
 
+    /// <summary>在进程和指定窗口放行来自较低权限进程的文件拖放消息。</summary>
     private static void AllowCrossIntegrityDrop(nint handle)
     {
         foreach (uint message in new[] { (uint)WmDropFiles, (uint)WmCopyData, (uint)WmCopyGlobalData })
@@ -98,6 +104,7 @@ internal sealed class WorkspaceDropBox : Control
         }
     }
 
+    /// <summary>读取 HDROP 中的文件路径，拖放句柄由调用方释放。</summary>
     internal static IReadOnlyList<string> ExtractHDrop(nint hDrop)
     {
         if (hDrop == 0) return [];
@@ -115,21 +122,27 @@ internal sealed class WorkspaceDropBox : Control
         return paths;
     }
 
+    /// <summary>调整当前进程的窗口消息过滤规则。</summary>
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ChangeWindowMessageFilter(uint message, uint flag);
 
+    /// <summary>调整指定窗口的消息过滤规则。</summary>
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ChangeWindowMessageFilterEx(nint hwnd, uint message, uint action, nint changeFilterStruct);
 
+    /// <summary>启用或停止指定窗口对文件拖放消息的接收。</summary>
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern void DragAcceptFiles(nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool accept);
 
+    /// <summary>查询拖入的文件数量、单个路径长度或完整路径。</summary>
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern uint DragQueryFileW(nint hDrop, uint fileIndex, System.Text.StringBuilder? buffer, uint length);
 
+    /// <summary>释放系统为此次文件拖放分配的句柄。</summary>
     [DllImport("shell32.dll")]
     private static extern void DragFinish(nint hDrop);
 
+    /// <summary>为新窗口句柄注册文件拖放，并按需启用 OLE 拖放目标。</summary>
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
@@ -142,12 +155,14 @@ internal sealed class WorkspaceDropBox : Control
         if (_useOleDrop) AllowDrop = true;
     }
 
+    /// <summary>窗口句柄销毁前停止接收文件拖放消息。</summary>
     protected override void OnHandleDestroyed(EventArgs e)
     {
         if (IsHandleCreated) DragAcceptFiles(Handle, false);
         base.OnHandleDestroyed(e);
     }
 
+    /// <summary>处理 WM_DROPFILES，即使忽略此次拖放也释放句柄。</summary>
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WmDropFiles)
@@ -167,18 +182,21 @@ internal sealed class WorkspaceDropBox : Control
         base.WndProc(ref m);
     }
 
+    /// <summary>拖放进入时根据数据类型和控件状态显示反馈。</summary>
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
         UpdateDropEffect(e);
     }
 
+    /// <summary>悬停期间重新检查能否接收文件。</summary>
     protected override void OnDragOver(DragEventArgs e)
     {
         base.OnDragOver(e);
         UpdateDropEffect(e);
     }
 
+    /// <summary>拖放离开时清除悬停高亮。</summary>
     protected override void OnDragLeave(EventArgs e)
     {
         if (_hover)
@@ -189,6 +207,7 @@ internal sealed class WorkspaceDropBox : Control
         base.OnDragLeave(e);
     }
 
+    /// <summary>结束悬停并将可接收的 OLE 文件路径交给导入流程。</summary>
     protected override void OnDragDrop(DragEventArgs e)
     {
         base.OnDragDrop(e);
@@ -209,6 +228,7 @@ internal sealed class WorkspaceDropBox : Control
         FilesDropped?.Invoke(paths);
     }
 
+    /// <summary>同步拖放框高亮和拖放源的光标反馈。</summary>
     private void UpdateDropEffect(DragEventArgs e)
     {
         bool accepted = AcceptsDrop && HasFileDrop(e.Data);
@@ -227,11 +247,13 @@ internal sealed class WorkspaceDropBox : Control
         : (e.AllowedEffect & DragDropEffects.Link) != 0 ? DragDropEffects.Link
         : DragDropEffects.None;
 
+    /// <summary>根据悬停、忙碌和禁用状态绘制拖放框及提示。</summary>
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         var graphics = e.Graphics;
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
         float scale = DeviceDpi / 96f;
         var bounds = new RectangleF(1.5f * scale, 1.5f * scale, Width - 3f * scale, Height - 3f * scale);
         if (bounds.Width <= 2 || bounds.Height <= 2) return;
@@ -271,6 +293,7 @@ internal sealed class WorkspaceDropBox : Control
             TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
     }
 
+    /// <summary>按当前缩放比例绘制指向托盘的向下箭头。</summary>
     private static void DrawArrow(Graphics graphics, int centerX, int top, float scale, Color color)
     {
         int size = (int)Math.Round(24 * scale);

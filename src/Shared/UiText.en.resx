@@ -91,7 +91,7 @@
     <value>Couldn't verify administrator access. Startup controls and desktop recovery for Windows, UU Remote and ToDesk are unavailable.</value>
   </data>
   <data name="AdminHint" xml:space="preserve">
-    <value>Recommended. Some features require administrator access.</value>
+    <value>Administrator access is recommended for managing startup apps and restoring remote access.</value>
   </data>
   <data name="AdminNoAccess" xml:space="preserve">
     <value>This administrator can't edit the task</value>
@@ -1405,7 +1405,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Change your password before signing in</value>
   </data>
   <data name="Mute" xml:space="preserve">
-    <value>Mute session audio</value>
+    <value>Mute playback</value>
   </data>
   <data name="MuteTip" xml:space="preserve">
     <value>Mute Sidetto on your main desktop. Apps in the child session can still play audio. You can mute or unmute at any time without reconnecting.</value>
@@ -2949,10 +2949,10 @@ If you use UU Remote and you're unsure, leave this on.</value>
     <value>Couldn't change view-only mode. {0}</value>
   </data>
   <data name="WatchExit" xml:space="preserve">
-    <value>turn off View-only mode in Advanced settings</value>
+    <value>turn off View-only mode in Settings</value>
   </data>
   <data name="WatchExitShortcut" xml:space="preserve">
-    <value>turn off View-only mode in Advanced settings or press {0}</value>
+    <value>turn off View-only mode in Settings or press {0}</value>
   </data>
   <data name="WatchExplanation" xml:space="preserve">
     <value>Your mouse and keyboard input won't reach the child session.
@@ -3303,8 +3303,7 @@ If this PC restricts remote sign-in for standard users, reconnecting may fail.</
     <value>Both account types are in use</value>
   </data>
   <data name="LocalDomainNote" xml:space="preserve">
-    <value>Local account · {0}
-The PC name is the sign-in domain.</value>
+    <value>This local account uses the PC name “{0}” as its sign-in domain.</value>
   </data>
   <data name="NoStoreNote" xml:space="preserve">
     <value>Create the account without saving its password. Enter it again when you connect.</value>
@@ -3805,6 +3804,9 @@ To: {1}</value>
   <data name="AccountPreferencesCleanup" xml:space="preserve">
     <value>The account was deleted, but its connection settings could not be removed. A new account with the same name will use new settings.</value>
   </data>
+  <data name="HomeTools" xml:space="preserve">
+    <value>Tools</value>
+  </data>
   <data name="HomeChecks" xml:space="preserve">
     <value>System check</value>
   </data>
@@ -3831,6 +3833,39 @@ To: {1}</value>
   </data>
   <data name="HomeSettings" xml:space="preserve">
     <value>Account settings</value>
+  </data>
+  <data name="HomeConnection" xml:space="preserve">
+    <value>Connection settings</value>
+  </data>
+  <data name="HomeLogin" xml:space="preserve">
+    <value>Sign-in &amp; account</value>
+  </data>
+  <data name="HomeMore" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="HomePermissions" xml:space="preserve">
+    <value>Startup &amp; permissions</value>
+  </data>
+  <data name="HomePreferences" xml:space="preserve">
+    <value>Preferences</value>
+  </data>
+  <data name="HomeUpdates" xml:space="preserve">
+    <value>Updates &amp; repair</value>
+  </data>
+  <data name="HomeInputUnavailable" xml:space="preserve">
+    <value>Both options currently require the main desktop account.</value>
+  </data>
+  <data name="HomeRoleFull" xml:space="preserve">
+    <value>You already have one administrator and one standard account, so you can’t change the account type.</value>
+  </data>
+  <data name="HomeStartupUnavailable" xml:space="preserve">
+    <value>Startup app management is currently available only for the main desktop account.</value>
+  </data>
+  <data name="HomeAssistantUnavailable" xml:space="preserve">
+    <value>The assistant and remote access recovery are currently available only for the main desktop account.</value>
+  </data>
+  <data name="HomeClipboardHint" xml:space="preserve">
+    <value>Clipboard changes take effect the next time you connect.</value>
   </data>
   <data name="HomeInput" xml:space="preserve">
     <value>Input &amp; sharing</value>
@@ -3869,16 +3904,16 @@ To: {1}</value>
     <value>Connections, account actions and system checks.</value>
   </data>
   <data name="HomeGeneralHint" xml:space="preserve">
-    <value>Sidetto preferences and defaults for new accounts.</value>
+    <value>Manage Sidetto preferences and defaults for new accounts.</value>
   </data>
   <data name="HomeDefaults" xml:space="preserve">
-    <value>Defaults for new accounts</value>
+    <value>Account defaults</value>
   </data>
   <data name="HomeDefaultsHint" xml:space="preserve">
     <value>New accounts start with these settings. Existing accounts keep their own choices.</value>
   </data>
   <data name="HomeRestore" xml:space="preserve">
-    <value>Restore defaults</value>
+    <value>Restore default connection settings</value>
   </data>
   <data name="HomeRestoreText" xml:space="preserve">
     <value>Reset display, sound, clipboard and game mouse settings for {0} to the current defaults.</value>

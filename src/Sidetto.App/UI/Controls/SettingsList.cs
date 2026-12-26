@@ -7,8 +7,25 @@ using System.Drawing.Drawing2D;
 
 namespace Sidetto.App;
 
-internal sealed class SettingsList : TableLayoutPanel
+/// <summary>为整个页面指定布局密度，滚动条、窗口宽度和显示缩放不影响密度选择。</summary>
+internal sealed class SettingsPageHost(SettingsDensity density) : Panel
 {
+    internal SettingsDensity Density { get; } = density;
+}
+
+internal sealed class SettingsList : TableLayoutPanel, ISettingsRowHost
+{
+    /// <summary>同一组控件可在首页和预览窗口之间移动，按当前宿主决定行高。</summary>
+    SettingsDensity ISettingsRowHost.Density
+    {
+        get
+        {
+            for (Control? parent = Parent; parent != null; parent = parent.Parent)
+                if (parent is SettingsPageHost host) return host.Density;
+            return SettingsDensity.Compact;
+        }
+    }
+
     /// <summary>创建按内容增高的单列分组，由外层滚动区域决定行宽。</summary>
     internal SettingsList(int topGap = 2, int bottomGap = 4)
     {
@@ -100,7 +117,7 @@ internal sealed class SettingsActionRow : Button
         _selected = selected;
         if (selected.HasValue) AccessibleRole = AccessibleRole.RadioButton;
         if (selected == true) AccessibleDescription = UiText.SelectedAccount;
-        DrawerMetrics.Bind(this, () => Height = DrawerMetrics.RowHeight(this, 36));
+        DrawerMetrics.BindRow(this, () => Height = DrawerMetrics.RowHeight(this, 36));
         BackColor = PaperFieldSurface.Paper;
         ForeColor = PaperFieldSurface.Ink;
         FlatStyle = FlatStyle.Flat;
@@ -184,7 +201,7 @@ internal sealed class SettingsSwitch : CheckBox
             Controls.Add(info);
             info.SizeChanged += (_, _) => ArrangeCaption();
         }
-        DrawerMetrics.Bind(this, ArrangeCaption);
+        DrawerMetrics.BindRow(this, ArrangeCaption);
         SizeChanged += (_, _) => ArrangeCaption();
         TextChanged += (_, _) => ArrangeCaption();
     }
@@ -242,6 +259,7 @@ internal sealed class SettingsSwitch : CheckBox
         using SolidBrush brush = new(!row.Enabled ? Color.FromArgb(207, 202, 192) :
             active ? Color.FromArgb(71, 113, 95) : Color.FromArgb(158, 150, 134));
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
         graphics.FillPath(brush, path);
         graphics.FillEllipse(Brushes.White, (active ? track.Right - h : track.Left) + inset,
             track.Top + inset, h - 2 * inset, h - 2 * inset);
@@ -298,7 +316,7 @@ internal sealed class SettingsInputRow : Panel
             trailingAction.GotFocus += RefreshField;
             trailingAction.LostFocus += RefreshField;
         }
-        DrawerMetrics.Bind(this, () => Height = stacked
+        DrawerMetrics.BindRow(this, () => Height = stacked
             ? Font.Height + LogicalToDeviceUnits(23) + Math.Max(LogicalToDeviceUnits(34), input.PreferredSize.Height + LogicalToDeviceUnits(10))
             : Math.Max(DrawerMetrics.RowHeight(this, 39), input.PreferredSize.Height + LogicalToDeviceUnits(8)));
         MouseEnter += RefreshField;

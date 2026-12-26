@@ -67,7 +67,7 @@ internal sealed partial class ParchmentPreviewForm
         _mouseFeedback = null;
         _gameMouse.Stop();
         // 先让 ActiveX 收到失焦通知以结束原有的按键和指针操作，再禁用内部输入窗口。
-        if (enabled && (preview.ContainsFocus || HasPreviewFocus())) ActiveControl = null;
+        if (enabled && (preview.ContainsFocus || HasPreviewFocus())) PreviewOwner.ActiveControl = null;
         bool success = preview.SetInputBlocked(enabled);
         // 切换焦点和调用 ActiveX 都可能触发断开回调。旧连接的结果不能更新下一次登录的状态。
         if (generation != _watchGeneration || preview.DisconnectPending || !preview.LoginCompleted) return;
@@ -76,7 +76,7 @@ internal sealed partial class ParchmentPreviewForm
         {
             string reason = preview.LastInputBlockFailure ?? UiText.InputUnknown;
             AppendLog(string.Format(UiText.WatchError, reason), LogLevel.Error);
-            PostModeDialog(() => PaperDialog.Tell(this, UiText.WatchFailed,
+            PostModeDialog(() => PaperDialog.Tell(PreviewOwner.Visible ? PreviewOwner : this, UiText.WatchFailed,
                 string.Format(UiText.TryControl, reason), error: true));
             return;
         }
@@ -115,21 +115,21 @@ internal sealed partial class ParchmentPreviewForm
         }
         if (guard) FocusWatchSurface();
         else _watchSurface.Visible = false;
-        Invalidate(new Rectangle(0, 0, ClientSize.Width, Padding.Top));
+        PreviewOwner.Invalidate(new Rectangle(0, 0, PreviewOwner.ClientSize.Width, PreviewOwner.Padding.Top));
     }
 
     /// <summary>把接收层放在远程画面正上方，保留内侧设置页和收起按钮的层级。</summary>
     private void FocusWatchSurface()
     {
-        if (_workspace == null || _watchSurface.Visible || _centerCard?.Visible == true) return;
+        if (_workspace == null || _watchSurface.Visible || !PreviewOwner.Visible || (!_accountHome && _centerCard?.Visible == true)) return;
         PositionWatchSurface();
         _watchSurface.PlaceAbove(_previewPanel);
         _watchSurface.Visible = true;
-        if (!_drawerOpen && ContainsFocus) _watchSurface.Focus();
+        if (!_drawerOpen && PreviewOwner.ContainsFocus) _watchSurface.Focus();
     }
 
     /// <summary>按实际可见的 RDP 区域裁切，在一比一模式滚动画面时跟随视口。</summary>
-    private void PositionWatchSurface()
+    internal void PositionWatchSurface()
     {
         if (!_watchGuard || _workspace == null || !_workspace.IsHandleCreated || Disposing || IsDisposed) return;
         Rectangle visible = PreviewMouseCapture.VisibleBounds(_previewPanel.PreviewControl);
@@ -178,7 +178,7 @@ internal sealed partial class ParchmentPreviewForm
         var dismiss = dialog.AddAction(UiText.GotIt, DialogResult.Cancel, accent: mousePause);
         dialog.AcceptButton = dialog.CancelButton = dismiss;
         dialog.ActiveControl = dismiss;
-        bool resume = dialog.ShowDialog(this) == DialogResult.Yes;
+        bool resume = dialog.ShowDialog(PreviewOwner.Visible ? PreviewOwner : this) == DialogResult.Yes;
         if (remember.Checked && !_previewPreferences.SuppressReminder(mousePause))
             AppendLog(UiText.ReminderSaveError, LogLevel.Warning);
         if (resume && IsHandleCreated) BeginInvoke(() =>
@@ -208,11 +208,14 @@ internal sealed partial class ParchmentPreviewForm
         if (!enable) ShowShortcutResult(UiText.MouseOff, ShortcutIcon.MouseOff);
     }
 
+    /// <summary>预览隐藏后不保留浮在其他窗口上方的反馈。</summary>
+    internal void DismissShortcut() => _shortcutBanner?.Dismiss();
+
     /// <summary>两种切换共用同一条提示。后台保留连接时保持原窗口位置与前台输入焦点。</summary>
     private void ShowShortcutResult(string text, ShortcutIcon icon)
     {
-        if (_workspace == null || !_workspace.Visible || _backgroundWindow is { IsDisposed: false } ||
-            WindowState == FormWindowState.Minimized || Disposing || IsDisposed) return;
+        if (_workspace == null || !_workspace.Visible || PreviewOwner.Parked ||
+            PreviewOwner.WindowState == FormWindowState.Minimized || Disposing || IsDisposed) return;
         try
         {
             _shortcutBanner ??= new ShortcutBanner(_workspace);

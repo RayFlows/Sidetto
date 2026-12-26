@@ -11,7 +11,6 @@ internal sealed partial class ParchmentPreviewForm
 {
     private readonly SettingsArtwork _settingsArt = new();
     private readonly System.Windows.Forms.Timer _drawerMotion = new() { Interval = 10 };
-    private Button? _settingsButton;
     private Button? _drawerEntry;
     private PaperScrollPage? _drawerChild;
     private PaperScrollPage.Position _overviewPosition;
@@ -109,7 +108,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>在原侧栏中打开可滚动的偏好页。保留总览的滚动位置和返回时接收焦点的入口。</summary>
     private void OpenPreferencePage(Button entry, Action<TableLayoutPanel> populate)
     {
-        if (!OnHome) LeaveDrawerPage();
+        if (!_accountHome) LeaveDrawerPage();
         var page = new PaperScrollPage();
         var content = new TableLayoutPanel
         {
@@ -135,7 +134,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>编辑器返回凭据时直接替换页面；从首页直达的页面关闭侧栏。</summary>
     private void NavigateBack()
     {
-        if (OnHome) { BackHome(); return; }
+        if (_accountHome) { BackHome(); return; }
         if (_drawerChild is AccountEditor && _editorFromCredentials)
             ManageCredentials(_credentialsFromHome ? _loginRow : _credentialsRow, EventArgs.Empty);
         else if (_drawerChild is (AccountEditor or InlineCredentialEditor) && _credentialsFromHome)
@@ -146,7 +145,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>先记下总览的可见区域，再切换页面。列表页在填入全部行后恢复自己的位置。</summary>
     private void ShowDrawerPage(Button entry, PaperScrollPage page, Action? populate = null)
     {
-        if (OnHome) { MountHomeChild(entry, page, populate); return; }
+        if (_accountHome) { MountHomeChild(entry, page, populate); return; }
         if (_drawerChild == null)
         {
             _overviewPosition = _overview!.CapturePosition();
@@ -177,7 +176,7 @@ internal sealed partial class ParchmentPreviewForm
     private void LeaveDrawerPage()
     {
         if (_drawerChild == null || _drawerEntry == null) return;
-        if (OnHome) { GoHome(HomePage.Desktop); return; }
+        if (_accountHome) { GoHome(HomePage.Desktop); return; }
         var entry = _drawerEntry;
         _accountHelp!.Visible = false;
         if (_drawerChild is not (InlineCredentialEditor or AccountEditor)) _pagePositions[entry] = _drawerChild.CapturePosition();
@@ -213,9 +212,10 @@ internal sealed partial class ParchmentPreviewForm
     {
         const int wmActivate = 0x0006;
         if (message.Msg != wmActivate || (message.WParam & 0xffff) == 0 || host.ActiveControl is not { } focus) return;
-        var main = host as ParchmentPreviewForm ?? host.Owner as ParchmentPreviewForm;
+        var main = host as ParchmentPreviewForm ?? host.Owner as ParchmentPreviewForm ??
+            (host as PreviewHostWindow ?? host.Owner as PreviewHostWindow)?.Home;
         if (main is not { _drawerOpen: true }) return;
-        var page = main._drawerChild ?? main._overview;
+        var page = main._accountHome ? main._overview : main._drawerChild ?? main._overview;
         if (page is { Visible: true } && page.Contains(focus) && !page.IsRowVisible(focus))
             page.FocusVisibleRow();
     }
@@ -273,8 +273,24 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>以用户最后一次点击为准，快速反向点击时从当前进度折返。</summary>
     private void ToggleSettings(object? sender, EventArgs e)
     {
-        if (OnHome) GoHome(_homePage == HomePage.General ? HomePage.Desktop : HomePage.General);
+        SetDrawerOpen(!_drawerOpen);
+    }
+
+    /// <summary>首页齿轮打开通用设置，预览齿轮只控制会话抽屉。</summary>
+    internal void ToggleFrameSettings(BronzeFramedForm host)
+    {
+        if (host.IsHomeFrame) GoHome(_homePage == HomePage.General ? HomePage.Desktop : HomePage.General);
         else SetDrawerOpen(!_drawerOpen);
+    }
+
+    /// <summary>预览窗口和外展设置页共用关闭快捷键，不回退首页的编辑历史。</summary>
+    internal bool HandlePreviewKey(Keys key)
+    {
+        if (!_accountHome) return HandleSettingsKey(key);
+        if (key != Keys.Escape || !_drawerOpen || _resolutionSelector?.DroppedDown == true ||
+            _scalingModeSelector?.DroppedDown == true) return false;
+        SetDrawerOpen(false);
+        return true;
     }
 
     /// <summary>开始开合前交还游戏指针。发起连接、切换主视图时可立即结束全部动画。</summary>
@@ -282,13 +298,17 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (_settingsDrawer == null || open && !Enabled || Disposing || IsDisposed) return;
         if (!open && !_drawerOpen && !_drawerMotion.Enabled) return;
-        if (OnHome && open) { GoHome(HomePage.General); return; }
-        if (_accountHome && open) HostConnectionOptions(true);
-        RestorePaintedRim();
-        bool restoreFocus = !open && (animate || ContainsFocus || _wing?.ContainsFocus == true);
+        if (_accountHome && !_showingPreview && open) { GoHome(HomePage.General); return; }
+        if (_accountHome && open)
+        {
+            if (_homePage == HomePage.Display) GoHome(HomePage.Desktop);
+            HostConnectionOptions(true);
+        }
+        PreviewOwner.RestorePaintedRim();
+        bool restoreFocus = !open && (animate || !_accountHome && (ContainsFocus || _wing?.ContainsFocus == true));
         _drawerOpen = open;
         if (open) ReleasePreviewInput();
-        else if (_drawerChild != null) LeaveDrawerPage();
+        else if (!_accountHome && _drawerChild != null) LeaveDrawerPage();
         else if (_overview!.Visible) _overviewPosition = _overview.CapturePosition();
         if (animate && SystemInformation.IsMenuAnimationEnabled)
         {
@@ -301,16 +321,16 @@ internal sealed partial class ParchmentPreviewForm
         if (restoreFocus)
         {
             // 切换设置子页和隐藏控件都可能改变焦点，等布局完成后再交回当前画面。
-            Activate();
-            if (_centerCard?.Visible == true) _connectButton?.Focus();
-            else if (_reconnectSurface?.Visible == true) ActiveControl = null;
+            PreviewOwner.Activate();
+            if (!_accountHome && _centerCard?.Visible == true) _connectButton?.Focus();
+            else if (_reconnectSurface?.Visible == true) PreviewOwner.ActiveControl = null;
             else if (_watchGuard) _watchSurface.Focus();
             else if (animate && _desktopReady) ReturnFocusAfterDrawer();
             else _previewPanel.PreviewControl.Focus();
         }
         if (!open) return;
         if (_wing?.Visible == true) _wing.Activate();
-        else Activate();
+        else PreviewOwner.Activate();
         FocusOverview();
     }
 
@@ -325,22 +345,24 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>跟随窗口移动和 DPI 调整入口。临时隐藏主窗时保留打开状态和当前子页。</summary>
-    private void PositionSettingsDrawer()
+    internal void PositionSettingsDrawer()
     {
+        var host = PreviewOwner;
+        var settingsButton = host.FrameSettings;
         if (_placingDrawer || !IsHandleCreated || Disposing || IsDisposed || _settingsDrawer == null ||
-            _settingsButton == null || _workspace == null || _centerCard == null || _drawerTab == null) return;
+            settingsButton == null || _workspace == null || _centerCard == null || _drawerTab == null) return;
         _placingDrawer = true;
         try
         {
-            if (!Visible || WindowState == FormWindowState.Minimized || _backgroundWindow is { IsDisposed: false })
+            if (!host.Visible || host.WindowState == FormWindowState.Minimized || host.Parked)
             {
                 _drawerMotion.Stop();
                 _gear?.Hide();
                 _wing?.Hide();
                 return;
             }
-            var placement = SettingsPlacement.Measure(Bounds, SettingsWorkArea(Bounds), DeviceDpi,
-                WindowState == FormWindowState.Maximized, _previewPreferences.EntryStyle);
+            var placement = SettingsPlacement.Measure(host.Bounds, SettingsWorkArea(host.Bounds), host.DeviceDpi,
+                host.WindowState == FormWindowState.Maximized, _previewPreferences.EntryStyle);
             if (_placement.Outside != placement.Outside || _placement.Style != placement.Style) _drawerMotion.Stop();
             _placement = placement;
             if (!_drawerMotion.Enabled) _motionTime = _drawerOpen ? placement.Duration : 0;
@@ -349,13 +371,13 @@ internal sealed partial class ParchmentPreviewForm
             bool inside = !placement.Outside && _drawerOpen;
             if (outside)
             {
-                _wing ??= new SettingsWing(_settingsDrawer.BackColor, HandleSettingsKey, () => SetDrawerOpen(false));
-                _wing.UseResizeFrame(_previewResize != null);
-                _wing.Place(this, placement.Wing, frame.Reveal);
+                _wing ??= new SettingsWing(_settingsDrawer.BackColor, HandlePreviewKey, () => SetDrawerOpen(false));
+                _wing.UseResizeFrame(host.ResizingFrame);
+                _wing.Place(host, placement.Wing, frame.Reveal);
             }
             PlacePage(outside, inside);
-            _settingsButton.Visible = placement.Style == SettingsEntryStyle.Standard;
-            if (_settingsButton.Visible) _gear?.Hide();
+            settingsButton.Visible = placement.Style == SettingsEntryStyle.Standard;
+            if (settingsButton.Visible) _gear?.Hide();
             else
             {
                 if (_gear == null)
@@ -363,7 +385,7 @@ internal sealed partial class ParchmentPreviewForm
                     _gear = new SettingsGear(_settingsArt, ToggleSettings);
                     _commandHints.SetToolTip(_gear, UiText.Advanced);
                 }
-                _gear.Place(outside && placement.Travel > 0 ? _wing! : this, frame.Bounds, placement.Style, frame.Angle);
+                _gear.Place(outside && placement.Travel > 0 ? _wing! : host, frame.Bounds, placement.Style, frame.Angle);
             }
         }
         finally { _placingDrawer = false; }
@@ -375,12 +397,12 @@ internal sealed partial class ParchmentPreviewForm
         Panel drawer = _settingsDrawer!;
         Panel workspace = _workspace!;
         Control parent = outside ? _wing! : workspace;
-        var page = _drawerChild ?? _overview!;
+        var page = _accountHome ? _overview! : _drawerChild ?? _overview!;
         var position = drawer.Parent != parent && page.Visible ? page.CapturePosition() : default;
         if (!inside && !outside) drawer.Visible = false;
         if (drawer.Parent != parent)
         {
-            var focus = _borderDrag == null && !_inSizeMove && drawer.ContainsFocus ? drawer.FindForm()?.ActiveControl : null;
+            var focus = !PreviewOwner.MovingFrame && drawer.ContainsFocus ? drawer.FindForm()?.ActiveControl : null;
             drawer.Parent = parent;
             drawer.BringToFront();
             drawer.Padding = DrawerMetrics.Space(drawer, 18, outside ? 18 : 8, 18, 12);
@@ -391,7 +413,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_accountHome && !outside && !inside) HostConnectionOptions(false);
         if (inside || outside)
         {
-            int width = Math.Min(workspace.Width, LogicalToDeviceUnits(348));
+            int width = Math.Min(workspace.Width, workspace.LogicalToDeviceUnits(348));
             drawer.Bounds = outside ? _wing!.DisplayRectangle : new(workspace.Width - width, 0, width, workspace.Height);
             if (!drawer.Visible)
             {
@@ -404,10 +426,13 @@ internal sealed partial class ParchmentPreviewForm
         {
             _drawerTab.PlaceAt(drawer);
             _drawerTab.BringToFront();
-            _centerCard!.Dock = DockStyle.Left;
-            _centerCard.Width = drawer.Left;
+            if (!_accountHome)
+            {
+                _centerCard!.Dock = DockStyle.Left;
+                _centerCard.Width = drawer.Left;
+            }
         }
-        else _centerCard!.Dock = DockStyle.Fill;
+        else if (!_accountHome) _centerCard!.Dock = DockStyle.Fill;
         // 预览和重连底色都铺满工作区，进度文字和取消按钮居中排在侧栏左边。
         if (_reconnectSurface != null)
             _reconnectSurface.Padding = new Padding(0, 0, inside ? drawer.Width : 0, 0);

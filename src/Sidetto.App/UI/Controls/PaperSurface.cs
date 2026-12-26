@@ -190,6 +190,19 @@ internal sealed class PaperSurface : Panel
     /// <summary>用首页同一份纸纹填充无控件的区域，供页面重绘和拖动期间的临时纸缘共用。</summary>
     internal void PaintBlankMargin(Graphics graphics, Rectangle area) => graphics.FillRectangle(_paper, area);
 
+    /// <summary>正文和窗体内沿在不同坐标系下使用同一张纸纹；平移副本，不改变共用画刷。</summary>
+    internal void PaintPath(Graphics graphics, GraphicsPath path, Point origin)
+    {
+        if (origin.IsEmpty)
+        {
+            graphics.FillPath(_paper, path);
+            return;
+        }
+        using var translated = (TextureBrush)_paper.Clone();
+        translated.TranslateTransform(origin.X, origin.Y);
+        graphics.FillPath(translated, path);
+    }
+
     /// <summary>随纸面控件释放平铺位图使用的 GDI 资源。</summary>
     protected override void Dispose(bool disposing)
     {

@@ -47,9 +47,33 @@ internal static class BronzeWindowFrame
         return path;
     }
 
-    /// <summary>绘制铜条与内侧暗底。主窗只给标题栏填色，外展设置页向内收一圈，露出等宽的暗边。</summary>
+    /// <summary>
+    /// 原生子窗口只能整像素裁切。只保留完全落在纸面内的像素，
+    /// 穿过内圆弧的像素由同一条内沿路径在铜面上直接抗锯齿绘制。
+    /// </summary>
+    internal static Region CreateInnerContentRegion(Size frameSize, float scale, int contentTop)
+    {
+        int side = (int)Math.Ceiling(RimWidth * scale);
+        int height = frameSize.Height - contentTop;
+        var region = new Region(Rectangle.FromLTRB(side, 0, frameSize.Width - side, height - side));
+        double center = CornerRadius * scale;
+        double radius = (CornerRadius - RimWidth) * scale;
+        for (int inset = side; inset < center; inset++)
+        {
+            // 以这一行像素的下沿求交点，左右对称地向内取整。
+            double dy = center - inset;
+            int cut = (int)Math.Ceiling(center - Math.Sqrt(Math.Max(0, radius * radius - dy * dy)));
+            int y = height - 1 - inset;
+            region.Exclude(new Rectangle(0, y, cut, 1));
+            region.Exclude(new Rectangle(frameSize.Width - cut, y, cut, 1));
+        }
+        return region;
+    }
+
+    /// <summary>绘制铜条与内侧暗底。主页由页面容器自己铺到内沿；其他特殊窗体可显式提供纸面底色。</summary>
     internal static void Paint(Graphics graphics, Size size, float scale, bool maximized,
-        Rectangle workspace, int fillBottom, Color fillColor, int inset = RimWidth, Color? paperBelow = null)
+        Rectangle workspace, int fillBottom, Color fillColor, int inset = RimWidth, Color? paperBelow = null,
+        Action<Graphics, GraphicsPath>? homePaper = null)
     {
         if (Math.Min(size.Width, size.Height) <= 2 * RimWidth * scale) return;
         GraphicsState state = graphics.Save();
@@ -58,14 +82,24 @@ internal static class BronzeWindowFrame
             // 中央矩形另有原生子窗口，拖边重绘时只需给实际露出的边框着色。
             if (!workspace.IsEmpty) graphics.ExcludeClip(workspace);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
             float radius = maximized ? 0 : CornerRadius;
             FillBand(BevelShade, 2, 2, 2);
             FillBand(Highlight, 2, 2, 3.5f);
             FillBand(Bronze, 2, 3.5f, 4);
             FillBand(BevelShade, 7, 6, 6);
             FillBand(Highlight, 7.5f, 8, 6);
+            if (homePaper != null)
+            {
+                // 主页的内沿直接使用容器原来的两种纸面。先画暗底再叠纸会在弧线上混出黑边。
+                var split = graphics.Save();
+                graphics.SetClip(new Rectangle(0, fillBottom, size.Width, size.Height - fillBottom), CombineMode.Intersect);
+                using GraphicsPath inner = Band(RimWidth, RimWidth, RimWidth);
+                homePaper(graphics, inner);
+                graphics.Restore(split);
+                graphics.SetClip(new Rectangle(0, 0, size.Width, fillBottom), CombineMode.Intersect);
+            }
             FillBand(Recess, RimWidth, RimWidth, RimWidth);
-            // 纸面从标题栏下方开始，避免两个上圆角的抗锯齿边缘透出浅色。
             if (paperBelow is Color paper && fillBottom < size.Height)
             {
                 var split = graphics.Save();
@@ -79,11 +113,16 @@ internal static class BronzeWindowFrame
             FillBand(fillColor, inset, inset, inset);
 
             // 横向内缩固定铜条厚度；上、下内缩的差值决定铜面哪一侧露出窄高光。
-            void FillBand(Color color, float side, float top, float bottom)
+            GraphicsPath Band(float side, float top, float bottom)
             {
                 RectangleF bounds = RectangleF.FromLTRB(side * scale, top * scale,
                     size.Width - side * scale, size.Height - bottom * scale);
-                using GraphicsPath path = Outline(bounds, Math.Max(0, radius - side) * scale);
+                return Outline(bounds, Math.Max(0, radius - side) * scale);
+            }
+
+            void FillBand(Color color, float side, float top, float bottom)
+            {
+                using GraphicsPath path = Band(side, top, bottom);
                 using SolidBrush brush = new(color);
                 graphics.FillPath(brush, path);
             }

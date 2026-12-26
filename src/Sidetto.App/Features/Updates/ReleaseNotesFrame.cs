@@ -46,6 +46,7 @@ internal sealed class ReleaseNotesFrame : Panel
         using var paper = new SolidBrush(BackColor);
         using var edge = new Pen(SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(216, 201, 174), unit);
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
         g.FillPath(paper, path);
         g.DrawPath(edge, path);
     }

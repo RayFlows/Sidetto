@@ -63,9 +63,8 @@ internal sealed class ReleaseSourceOption : RadioButton
             hover ? PaperFieldSurface.Hover : Color.FromArgb(244, 238, 225);
         g.Clear(Parent?.BackColor ?? BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float radius = Math.Min(7 * DeviceDpi / 96f, Math.Min(Width, Height) / 2f);
-        using var path = new GraphicsPath();
-        path.AddRoundedRectangle(ClientRectangle, new SizeF(radius, radius));
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        using var path = PaperCommandButton.RoundedOutline(ClientRectangle, 7 * DeviceDpi / 96f);
         using var brush = new SolidBrush(fill);
         g.FillPath(brush, path);
         int left = LogicalToDeviceUnits(12), size = LogicalToDeviceUnits(21);

@@ -15,7 +15,7 @@ internal static class DrawerLayoutCheck
         controls.OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
         Application.DoEvents();
         var toggle = controls.OfType<SettingsSwitch>().Single(b => b.Text == "保持宽高比");
-        var title = controls.OfType<Label>().Single(b => b.Text == "活动日志");
+        var title = controls.OfType<Label>().Single(b => b.Visible && b.Text == "活动日志");
         var info = controls.OfType<ActivityLogInfoButton>().Single();
         var close = controls.OfType<Button>().Single(b => b.AccessibleName == "收起侧栏");
         CheckLogHeading(controls.OfType<ActivityLogHeading>().Single());
@@ -30,11 +30,13 @@ internal static class DrawerLayoutCheck
         if (title.Height < title.PreferredHeight || title.Bottom + title.Margin.Bottom > title.Parent!.Height)
             throw new InvalidOperationException($"日志标题被裁切：{title.Bounds}，所需高度 {title.PreferredHeight}，标题栏 {title.Parent!.Height}。");
 
-        var selector = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == "远端分辨率");
+        var selector = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == UiText.RemoteResolution);
         selector.SelectedIndex = selector.Items.Count - 1;
         CheckInputs(window);
-        controls.OfType<Button>().Single(b => b.Text == "登录凭据").PerformClick();
-        Children(window).OfType<SettingsSwitch>().Single(b => b.Text == "高级选项（域账户）").Checked = true;
+        var credentials = controls.OfType<SettingsActionRow>().Single(b => b.Text == UiText.Credentials && b.Parent is SettingsList);
+        if (!credentials.Enabled) throw new InvalidOperationException("模拟主桌面身份未通过核验，无法打开登录凭据。");
+        credentials.PerformClick();
+        Children(window).OfType<SettingsSwitch>().Single(b => b.Text == UiText.DomainOptions).Checked = true;
         CheckInputs(window);
         CheckTab(close);
         if (screenshot != null) SettingsInteractionCheck.Capture(window, Path.ChangeExtension(screenshot, "credentials.png"));
@@ -58,20 +60,27 @@ internal static class DrawerLayoutCheck
         if (close.Visible || info.Visible) throw new InvalidOperationException("点击把手后，侧栏及把手应一起收起。");
     }
 
-    /// <summary>核对两档尺寸下日志标题和分隔线的左边距，并检查分隔线是否完整。</summary>
+    /// <summary>核对两档尺寸下日志标题下方的分隔线留白，并检查分隔线是否完整。</summary>
     private static void CheckLogHeading(ActivityLogHeading heading)
     {
         using Bitmap image = new(heading.Width, heading.Height);
         heading.DrawToBitmap(image, heading.ClientRectangle);
         int inset = heading.LogicalToDeviceUnits(PaperFieldSurface.TextInset);
-        if (heading.GetControlFromPosition(0, 0)?.Left != inset)
-            throw new InvalidOperationException("活动日志标题与分隔线左端未对齐。");
+        // 分组标题在控件内部缩进。直接核对文字的第一笔，允许字体自身留出少量边距。
+        var title = heading.GetControlFromPosition(0, 0) ?? throw new InvalidOperationException("未找到活动日志标题。");
+        int firstInk = title.Right;
+        for (int row = title.Top; row < title.Bottom; ++row)
+        for (int x = title.Left; x < firstInk; ++x)
+            if (image.GetPixel(x, row).R < 155) firstInk = x;
+        if (firstInk == title.Right || Math.Abs(firstInk - inset) > heading.LogicalToDeviceUnits(3))
+            throw new InvalidOperationException($"活动日志标题起笔 {firstInk}，分隔线左端 {inset}，两者未对齐。");
         int rule = Color.FromArgb(203, 187, 162).ToArgb();
+        int y = image.Height - heading.LogicalToDeviceUnits(1);
         for (int x = 0; x < image.Width; x++)
         {
             bool expected = x >= inset && x < image.Width - inset;
-            if ((image.GetPixel(x, 1).ToArgb() == rule) != expected)
-                throw new InvalidOperationException($"日志分隔线在横坐标 {x} 处异常，标题宽 {image.Width}，留白 {inset}。");
+            if ((image.GetPixel(x, y).ToArgb() == rule) != expected)
+                throw new InvalidOperationException($"日志标题下的分隔线在横坐标 {x} 处异常，宽 {image.Width}，留白 {inset}。");
         }
     }
 

@@ -16,7 +16,7 @@ internal sealed partial class ParchmentPreviewForm
     private PaperInfoButton? _accountHelp;
     private PaperCommandButton _checkSummary = null!;
     private TableLayoutPanel _checkRows = null!;
-    private bool _checksExpanded, _checksFailed, _updatingChecks;
+    private bool _checksExpanded, _checksFailed, _checkError, _updatingChecks;
     private Action? _arrangeLogin;
     private LoginAccount? _connectingAccount;
     private SessionId? _expectedSession;
@@ -105,8 +105,9 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>新问题出现时自动展开，轮询不会反复覆盖手动折叠。</summary>
     private void UpdateChecks()
     {
-        bool failed = new[] { _privilegeIcon, _checkCapabilityIcon, _checkRdpIcon, _checkParentIcon, _checkCredentialIcon }
-            .Any(x => x?.Text is "✗" or "◐") || _accounts.Problem != null;
+        var checks = new[] { _privilegeIcon, _checkCapabilityIcon, _checkRdpIcon, _checkParentIcon, _checkCredentialIcon };
+        _checkError = _accounts.Problem != null || checks.Any(x => x?.Tag is CheckResult.Error);
+        bool failed = _checkError || checks.Any(x => x?.Tag is CheckResult.Warn);
         if (failed != _checksFailed)
         {
             _checksFailed = failed;
@@ -282,9 +283,8 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>确认期间可能发生登录或账户变化，必须回到原凭据页并再次核实。</summary>
     private void DeleteAccount(LoginAccount target, bool administrator)
     {
-        var editor = _drawerChild as InlineCredentialEditor;
-        if (_accountHome ? _homePage != HomePage.Manage : editor == null) return;
-        editor?.MaskPassword();
+        if (_drawerChild is not InlineCredentialEditor editor) return;
+        editor.MaskPassword();
         try
         {
             RequireIdle();
@@ -293,10 +293,10 @@ internal sealed partial class ParchmentPreviewForm
                 throw new InvalidOperationException(UiText.LocalChanged);
             if (_administrator != true) throw new InvalidOperationException(UiText.LocalAdminRequired);
             using var dialog = DeleteAccountDialog(target, administrator);
-            if (_showAccountDialog(dialog) != DialogResult.OK || editor?.IsDisposed == true || editor != _drawerChild ||
-                (_accountHome && _homePage != HomePage.Manage)) return;
+            if (_showAccountDialog(dialog) != DialogResult.OK || editor.IsDisposed || editor != _drawerChild) return;
             RequireIdle();
             _accounts.Delete(target, administrator, _vault);
+            if (_accountHome) ForgetWallpaper(target.Sid);
             if (!_accountPreferences.RemoveAccount(target.Sid))
                 AppendLog(UiText.AccountPreferencesCleanup, LogLevel.Warning);
             AppendLog(UiText.LocalDeleted);
@@ -336,8 +336,11 @@ internal sealed partial class ParchmentPreviewForm
                 (admin, credentials, save) => ApplyAccount(target, admin, credentials, save),
                 creating ? _accounts.Profiles.SingleOrDefault() : null);
             ShowDrawerPage(_credentialsRow!, editor);
-            _drawerTitle!.Text = title;
-            _accountHelp!.Visible = creating;
+            if (!_accountHome)
+            {
+                _drawerTitle!.Text = title;
+                _accountHelp!.Visible = creating;
+            }
             BindBackgroundClicks(editor);
         }
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.ChildAccounts, ex); }

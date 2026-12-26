@@ -49,6 +49,7 @@ internal sealed class SettingsStyleOption : RadioButton
             using SolidBrush fill = new(Checked ? Color.FromArgb(239, 219, 183) : PaperFieldSurface.Hover);
             using var path = BronzeWindowFrame.Outline(ClientRectangle, LogicalToDeviceUnits(6));
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.FillPath(fill, path);
         }
         int side = LogicalToDeviceUnits(34);

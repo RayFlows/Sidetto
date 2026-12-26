@@ -107,7 +107,9 @@ internal sealed class DrawerCollapseTab : Button
         base.OnSizeChanged(e);
         if (Width <= 0 || Height <= 0) return;
         using GraphicsPath path = new();
-        path.AddEllipse(ClientRectangle);
+        RectangleF bounds = ClientRectangle;
+        bounds.Inflate(-.5f, -.5f);
+        path.AddEllipse(bounds);
         Region = new Region(path);
     }
 

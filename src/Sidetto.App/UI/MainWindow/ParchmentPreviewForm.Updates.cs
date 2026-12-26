@@ -33,7 +33,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>复用现有设置行。离线试装版仍可查看当前版本，但不提供不能完成的联网操作。</summary>
     private void AddUpdateSettings(TableLayoutPanel options)
     {
-        SettingsList list = new(topGap: SectionGap);
+        SettingsList list = new(topGap: _accountHome ? 2 : SectionGap);
         _startupUpdates = new SettingsSwitch(UiText.CheckOnStartup, _bodyFont)
         {
             Enabled = _updates.IsConfigured, Checked = _updatePreferences.CheckOnStartup(),

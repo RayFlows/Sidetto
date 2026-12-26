@@ -5,11 +5,11 @@
  */
 namespace Sidetto.App;
 
-internal sealed partial class ParchmentPreviewForm
+internal abstract partial class BronzeFramedForm
 {
     private sealed class PreviewBorderDrag : IMessageFilter, IDisposable
     {
-        private readonly ParchmentPreviewForm _host;
+        private readonly BronzeFramedForm _host;
         private readonly Rectangle _initial;
         private readonly Point _start;
         private readonly int _edge;
@@ -17,7 +17,7 @@ internal sealed partial class ParchmentPreviewForm
         private bool _ended;
 
         /// <summary>固定按下时的矩形和鼠标坐标。捕获期间，来自设置或远程控件的 Esc 同样能取消。</summary>
-        internal PreviewBorderDrag(ParchmentPreviewForm host, int edge, Point start)
+        internal PreviewBorderDrag(BronzeFramedForm host, int edge, Point start)
         {
             _host = host;
             _edge = edge;

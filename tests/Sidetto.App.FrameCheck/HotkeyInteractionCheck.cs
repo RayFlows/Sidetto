@@ -34,11 +34,11 @@ internal static class HotkeyInteractionCheck
             Program.Settle();
             var all = ControlsOf(window).ToArray();
             var gear = all.OfType<Button>().Single(button => button.Text == "高级设置");
-            var entry = all.OfType<SettingsActionRow>().Single(button => button.Text == "全局快捷键设置");
+            var entry = all.OfType<SettingsActionRow>().Single(button => button.Text == UiText.GlobalShortcuts);
             gear.PerformClick();
             CheckNavigation(entry, image);
             entry.PerformClick();
-            var row = ControlsOf(window).OfType<Button>().Single(button => button.AccessibleName == "打开高级设置的快捷键");
+            var row = ControlsOf(window).OfType<Button>().Single(button => button.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix);
             if (image != null)
             {
                 // 使用已保存的四键组合，模拟录入中收起侧栏，再给外展页留出空间。
@@ -76,7 +76,7 @@ internal static class HotkeyInteractionCheck
                     throw new InvalidOperationException($"全局快捷键未从{(connected ? "后台预览" : "普通最小化")}打开设置。");
                 // 已经打开时再次触发仍应保留当前子页。
                 entry.PerformClick();
-                var activeRow = ControlsOf(window).OfType<Button>().Single(button => button.AccessibleName == "打开高级设置的快捷键");
+                var activeRow = ControlsOf(window).OfType<Button>().Single(button => button.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix);
                 other.Activate();
                 SendToTestWindow(other, "^%+{F9}");
                 if (!activeRow.Visible) throw new InvalidOperationException("重复触发意外关闭了快捷键子页。");
@@ -102,7 +102,7 @@ internal static class HotkeyInteractionCheck
             entry.Bottom != remote.Top || remote.Bottom != assistant.Top || assistant.Bottom != decoration.Top ||
             note.PointToScreen(new(0, note.Height)).Y > entry.PointToScreen(Point.Empty).Y ||
             decoration.PointToScreen(new(0, decoration.Height)).Y > updates.PointToScreen(Point.Empty).Y ||
-            controls.Any(c => c.AccessibleName == "打开高级设置的快捷键"))
+            controls.Any(c => c.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix))
             throw new InvalidOperationException("管理员权限说明与更新设置之间应依次显示快捷键、远程连接与主桌面、子会话助手、装饰四个入口。");
 
         var viewport = controls.OfType<Panel>().Single(c => c.AutoScroll && c.Contains(entry));
@@ -114,7 +114,7 @@ internal static class HotkeyInteractionCheck
         var rows = ControlsOf(host).OfType<SettingsActionRow>()
             .Where(c => c.Visible && c.AccessibleName?.EndsWith("的快捷键") == true).OrderBy(c => c.Top).ToArray();
         if (!back.Visible || !controls.OfType<Label>().Any(c => c.Visible && c.Text == entry.Text) ||
-            !rows.Select(c => c.Text).SequenceEqual(["打开高级设置", "切换观看模式", "切换游戏鼠标"]))
+            !rows.Select(c => c.Text).SequenceEqual([UiText.OpenAdvanced, "切换观看模式", "切换游戏鼠标"]))
             throw new InvalidOperationException("快捷键子页未显示返回按钮、标题或三项改键操作。");
         if (image != null) SaveControl(rows[0].Parent!, Path.ChangeExtension(image, "group.png"));
         rows[0].PerformClick();

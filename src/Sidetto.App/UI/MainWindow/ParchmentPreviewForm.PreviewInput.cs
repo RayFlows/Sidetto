@@ -63,8 +63,8 @@ internal sealed partial class ParchmentPreviewForm
 
     /// <summary>收起外展侧栏时，焦点先回到画面，侧栏随后才隐藏。此时子会话收到的快捷键已经属于当前预览。</summary>
     internal bool HasPreviewFocus() => !IsDisposed && !Disposing && !_confirmingClose && Enabled &&
-        !_drawerOpen && _centerCard?.Visible == false && _reconnectSurface?.Visible != true &&
-        PreviewInputFocus.Inside(this, _previewPanel.PreviewControl);
+        !_drawerOpen && (!_accountHome || _showingPreview) && !_watchGuard && _reconnectSurface?.Visible != true &&
+        PreviewInputFocus.Inside(PreviewOwner, _previewPanel.PreviewControl);
 
     /// <summary>侧栏完全收回后再锁定鼠标，避免收起动画中途把指针拉回画面。</summary>
     internal bool CanCaptureGameMouse() => _settingsDrawer?.Visible == false && HasPreviewFocus();
@@ -72,7 +72,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>收起设置时先由主窗接收快捷键，避免一次组合键的修饰键与主键分属两个桌面。</summary>
     private void ReturnFocusAfterDrawer()
     {
-        ActiveControl = null;
+        PreviewOwner.ActiveControl = null;
         _returnFocusPending = true;
     }
 
@@ -80,7 +80,7 @@ internal sealed partial class ParchmentPreviewForm
     private void CompleteFocusReturn()
     {
         if (!_returnFocusPending) return;
-        if (OnHome || !Focused || !_desktopReady || _drawerOpen || _watchGuard || _confirmingClose || !Enabled)
+        if (_accountHome && !_showingPreview || !PreviewOwner.Focused || !_desktopReady || _drawerOpen || _watchGuard || _confirmingClose || !Enabled)
         {
             _returnFocusPending = false;
             return;
@@ -95,22 +95,22 @@ internal sealed partial class ParchmentPreviewForm
     {
         CompleteFocusReturn();
         var preview = _previewPanel.PreviewControl;
-        _childShortcut.Sync(!OnHome && !_restricted && _desktopReady && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null,
+        _childShortcut.Sync((!_accountHome || _showingPreview) && !_restricted && _desktopReady && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null,
             _shortcuts[0].Active, _shortcuts[1].Active, _shortcuts[2].Active);
-        if (_gameMouse.Channel != null) _gameMouse.SyncCapture(this, preview, CanCaptureGameMouse());
+        if (_gameMouse.Channel != null) _gameMouse.SyncCapture(PreviewOwner, preview, CanCaptureGameMouse());
     }
 
     /// <summary>仅将已登录、已核验且允许输入的目标交给游戏鼠标模块。</summary>
     private void SyncGameMouse()
     {
         var preview = _previewPanel.PreviewControl;
-        bool requested = !OnHome && !_restricted && !_watchGuard && _desktopReady && _relativeMouseToggle?.Checked == true && preview.LoginCompleted && preview.Enabled &&
+        bool requested = (!_accountHome || _showingPreview) && !_restricted && !_watchGuard && _desktopReady && _relativeMouseToggle?.Checked == true && preview.LoginCompleted && preview.Enabled &&
             preview.GetConnectionState() == RdpPreviewConnectionState.Connected;
         _gameMouse.Sync(requested ? preview.VerifiedConnectionTarget : null);
     }
 
     /// <summary>切出窗口或打开侧栏时立即归还光标，不等待下一次焦点轮询。</summary>
-    private void ReleasePreviewInput()
+    internal void ReleasePreviewInput()
     {
         _returnFocusPending = false;
         _gameMouse.Channel?.Release();

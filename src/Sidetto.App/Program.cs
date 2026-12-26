@@ -134,7 +134,7 @@ internal static class Program
             if (window is ParchmentPreviewForm home) home.AppendLog(startupNotice, LogLevel.Warning);
             else if (window is ClassicPreviewForm classicHome) classicHome.AppendLog(startupNotice, LogLevel.Warning);
         }
-        WindowSizeMemory.Attach(window, StartupElevation.SettingsKey, classic ? "ClassicWindowSize" : "WindowSize");
+        if (classic) WindowSizeMemory.Attach(window, StartupElevation.SettingsKey, "ClassicWindowSize");
         window.Shown += (_, _) => instance.Listen(() => RestoreWindow(window));
         Application.Run(window);
         restart = window is ParchmentPreviewForm { LanguageRestartRequested: true };

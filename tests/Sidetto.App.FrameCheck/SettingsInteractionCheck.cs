@@ -26,7 +26,8 @@ internal static class SettingsInteractionCheck
             var installed = new RemoteAppInstallations(true, true, true);
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
-                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed)
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed,
+                localAccounts: new FrameAccounts())
             {
                 ShowInTaskbar = false, StartPosition = FormStartPosition.CenterScreen,
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, 900, 100) : Program.RightEdge(bounds)
@@ -34,7 +35,8 @@ internal static class SettingsInteractionCheck
             window.Show();
             var controls = Descendants(window).ToArray();
             window.DisplayPrivilegeCheck(true);
-            Require(window.ParentRecoveryEnabled && !window.UuEnabled && !window.ToDeskEnabled && !controls.OfType<RemoteAppIcon>().Any(),
+            Require(window.ParentRecoveryEnabled && !window.UuEnabled && !window.ToDeskEnabled &&
+                !controls.OfType<RemoteAppIcon>().Any(icon => icon.Visible),
                 "首次打开子页前，Windows 恢复默认开启，UU 和 ToDesk 恢复默认关闭");
             controls.OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
             Wait(300);
@@ -62,6 +64,10 @@ internal static class SettingsInteractionCheck
             Require(window.AssistantAllowed && !window.UuEnabled && !window.ToDeskEnabled &&
                 AssistantPreferences.Read(key) == new AssistantPreferences(true, true), "助手的选择独立保存，不开启远控自动恢复");
             SaveUuView(back.Parent!.Parent!.Parent!, Path.ChangeExtension(image, "assistant.png"));
+            var assistantHeading = assistantPage.OfType<SettingsCaption>()
+                .Single(caption => caption.Text == UiText.RemoteConnections);
+            Require(!HasExactPixel((Control)assistantHeading.Parent!, Color.FromArgb(203, 187, 162)),
+                "助手远程连接标题没有额外横线");
             foreach (bool? privilege in new bool?[] { false, null })
             {
                 window.DisplayPrivilegeCheck(privilege);
@@ -210,13 +216,15 @@ internal static class SettingsInteractionCheck
             window.Dispose();
             using var reopened = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
-                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed);
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed,
+                localAccounts: new FrameAccounts());
             reopened.DisplayPrivilegeCheck(true);
             Require(reopened.AssistantEnabled && reopened.AssistantAllowed, "重启后自动读取助手偏好");
             Require(reopened.UuEnabled && reopened.ToDeskEnabled && !reopened.ParentRecoveryEnabled, "重启后无需打开设置即可沿用三项偏好");
             using var missing = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
-                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => default);
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => default,
+                localAccounts: new FrameAccounts());
             missing.DisplayPrivilegeCheck(true);
             Require(!missing.UuEnabled && !missing.ToDeskEnabled, "卸载后重启，旧偏好不触发自动恢复");
             return 0;
@@ -234,7 +242,8 @@ internal static class SettingsInteractionCheck
         var controls = Descendants(window).ToArray();
         CheckRemoteHeadings(controls, window.DeviceDpi);
         var statuses = controls.OfType<RemoteAppIcon>().OrderBy(c => c.Parent!.Top).Skip(1)
-            .Select(c => c.Parent!.Controls.OfType<SettingsCaption>().Single(label => label.AutoSize).Text);
+            .Select(c => ((TableLayoutPanel)c.Parent!).GetControlFromPosition(3, 0) is SettingsCaption label
+                ? label.Text : "");
         Require(statuses.SequenceEqual(new[] { apps.Uu, apps.ToDesk, apps.Sunlogin }.Select(s => s ? "已安装" : "未安装")),
             "各应用的安装状态独立更新");
         window.DisplayPrivilegeCheck(true);
@@ -283,6 +292,8 @@ internal static class SettingsInteractionCheck
         {
             var heading = (TableLayoutPanel)icon.Parent!;
             var caption = (SettingsCaption)heading.GetControlFromPosition(1, 0)!;
+            Require(!HasExactPixel(heading, Color.FromArgb(203, 187, 162)),
+                $"「{caption.Text}」远控应用标题没有额外横线");
             var status = heading.GetControlFromPosition(3, 0) as SettingsCaption;
             var hints = heading.Controls.OfType<PaperInfoButton>().Where(b => b.Visible).OrderBy(b => b.Left).ToArray();
             bool guide = caption.Text == "向日葵";
@@ -337,6 +348,18 @@ internal static class SettingsInteractionCheck
         using var image = new Bitmap(viewport.Width, viewport.Height);
         viewport.DrawToBitmap(image, viewport.ClientRectangle);
         image.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
+    /// <summary>检查单个标题控件的实际合成像素中没有多余的横线颜色。</summary>
+    private static bool HasExactPixel(Control control, Color color)
+    {
+        if (control.Width <= 0 || control.Height <= 0) return false;
+        using var image = new Bitmap(control.Width, control.Height);
+        control.DrawToBitmap(image, control.ClientRectangle);
+        for (int y = 0; y < image.Height; y++)
+        for (int x = 0; x < image.Width; x++)
+            if (image.GetPixel(x, y).ToArgb() == color.ToArgb()) return true;
+        return false;
     }
 
     /// <summary>在真实窗口中核对侧栏首次展开时的诊断、RDP 回调顺序和磁盘记录。仅模拟回调，不登录系统。</summary>
@@ -560,7 +583,7 @@ internal static class SettingsInteractionCheck
             CheckFirstRemoteClick(window, controls, back);
             var decoration = controls.OfType<Button>().Single(b => b.Text == "装饰");
             var scroll = controls.OfType<Panel>().Single(p => p.AutoScroll && p.Contains(decoration));
-            foreach (string title in new[] { "装饰", "子会话助手", "远程连接与主桌面", "全局快捷键设置", "登录凭据", "子会话启动项" })
+            foreach (string title in new[] { "装饰", "子会话助手", "远程连接与主桌面", UiText.GlobalShortcuts, "登录凭据", "子会话启动项" })
             {
                 var entry = controls.OfType<Button>().Single(b => b.Text == title);
                 entry.Focus();
@@ -615,7 +638,7 @@ internal static class SettingsInteractionCheck
                 if (scroll.FindForm() is SettingsWing wing)
                 {
                     wing.Activate();
-                    controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == "远端分辨率").Focus();
+                    controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == UiText.RemoteResolution).Focus();
                     CheckFirstRemoteClick(window, controls, back);
                     decoration.Focus();
                     scroll.AutoScrollPosition = new(0, scroll.DisplayRectangle.Height);
@@ -701,8 +724,8 @@ internal static class SettingsInteractionCheck
             var controls = Descendants(original).ToArray();
             controls.OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
             Wait(350);
-            var resolution = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == "远端分辨率");
-            var scaling = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == "画面缩放");
+            var resolution = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == UiText.RemoteResolution);
+            var scaling = controls.OfType<PaperComboBox>().Single(c => c.AccessibleName == UiText.Scaling);
             var width = controls.OfType<TextBox>().Single(c => c.AccessibleName == "宽度");
             var aspect = controls.OfType<CheckBox>().Single(c => c.Text == "保持宽高比");
             var preview = controls.OfType<ChildSessionPreviewPanel>().Single();
@@ -715,7 +738,7 @@ internal static class SettingsInteractionCheck
                     SavedConnection().Display.ScalingMode == expected;
             });
             aspect.Checked = false;
-            controls.OfType<CheckBox>().Single(c => c.Text == "静音子会话").Checked = false;
+            controls.OfType<CheckBox>().Single(c => c.Text == UiText.Mute).Checked = false;
             var sharing = controls.OfType<CheckBox>().Single(c => c.Text == "共享剪贴板");
             Require(sharing.Checked && preview.PreviewControl.ShareClipboard, "首次使用默认共享剪贴板");
             sharing.Checked = false;
@@ -741,13 +764,13 @@ internal static class SettingsInteractionCheck
                 }
                 var panel = Descendants(window).OfType<ChildSessionPreviewPanel>().Single();
                 Require(panel.PreviewControl.AudioMode == ChildSessionAudioMode.RedirectToThisComputer, "重开后仍向本机播放声音");
-                Require(!Descendants(window).OfType<CheckBox>().Single(c => c.Text == "静音子会话").Checked, "保留静音设置");
+                Require(!Descendants(window).OfType<CheckBox>().Single(c => c.Text == UiText.Mute).Checked, "保留静音设置");
                 Require(!panel.PreviewControl.ShareClipboard &&
                     !Descendants(window).OfType<CheckBox>().Single(c => c.Text == "共享剪贴板").Checked, "保留剪贴板设置");
                 Require(panel.Settings.ScalingMode == PreviewScalingMode.OneToOne && !panel.Settings.PreserveAspectRatio, "重开后保留缩放和比例选择");
                 Require(panel.Settings.Resolution == new RemoteDesktopResolution(1920, 1080), "恢复自定义的远端分辨率");
             }
-            var restored = Descendants(reopened).OfType<ComboBox>().Single(c => c.AccessibleName == "远端分辨率");
+            var restored = Descendants(reopened).OfType<ComboBox>().Single(c => c.AccessibleName == UiText.RemoteResolution);
             Require(restored.SelectedIndex == restored.Items.Count - 1, "尺寸与预设相同时仍恢复自定义输入");
             width.Focus();
             width.Text = "1728";
@@ -984,6 +1007,12 @@ internal static class SettingsInteractionCheck
         foreach (Button action in Descendants(paper).OfType<Button>())
         {
             string face = SelectedTypeface(action);
+            if (action.Text.Any(ch => ch is >= '\ue000' and <= '\uf8ff'))
+            {
+                Require(face.Equals("Segoe MDL2 Assets", StringComparison.OrdinalIgnoreCase),
+                    $"{action.Text} 的图标使用 Segoe MDL2 Assets");
+                continue;
+            }
             Require(face.Contains("HarmonyOS Sans", StringComparison.OrdinalIgnoreCase), $"{action.Text} 的 GDI 字体为 {face}");
         }
         CheckCredentialPage(window, screenshot);
@@ -992,8 +1021,8 @@ internal static class SettingsInteractionCheck
         Require(log.Visible && Descendants(window).OfType<Button>().Single(b => b.Text == "登录凭据").Visible, "侧栏设置");
         var drawer = Descendants(window).OfType<Panel>().Single(panel => panel.Parent?.Contains(paper) == true && panel.Contains(log) && !panel.Contains(paper));
         CheckCollapseHover(window, drawer, screenshot);
-        var scaling = Descendants(drawer).OfType<ComboBox>().Single(combo => combo.AccessibleName == "画面缩放");
-        var resolution = Descendants(drawer).OfType<ComboBox>().Single(combo => combo.AccessibleName == "远端分辨率");
+        var scaling = Descendants(drawer).OfType<ComboBox>().Single(combo => combo.AccessibleName == UiText.Scaling);
+        var resolution = Descendants(drawer).OfType<ComboBox>().Single(combo => combo.AccessibleName == UiText.RemoteResolution);
         CheckLogInfo(window, drawer, screenshot);
         int originalResolution = resolution.SelectedIndex;
         resolution.SelectedIndex = resolution.Items.Count - 1;
@@ -1210,7 +1239,8 @@ internal static class SettingsInteractionCheck
             string key = $@"Software\Sidetto.FrameCheck\{id}";
             sessions.ReadChild = () => child;
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(id), Path.GetDirectoryName(image),
-                sessionInspector: sessions, settingsKey: key, updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null))
+                sessionInspector: sessions, settingsKey: key, updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null),
+                localAccounts: new FrameAccounts(), registerDesktopKeys: false)
             {
                 ShowInTaskbar = false, Size = new Size(960, 640)
             };
@@ -1964,7 +1994,7 @@ internal static class SettingsInteractionCheck
         var log = controls.OfType<ActivityLogView>().Single();
         var tab = controls.OfType<DrawerCollapseTab>().Single();
         var standard = controls.OfType<Button>().Single(b => b.Parent == window && b.AccessibleName == "高级设置");
-        var hotkeys = controls.OfType<SettingsActionRow>().Single(b => b.Text == "全局快捷键设置");
+        var hotkeys = controls.OfType<SettingsActionRow>().Single(b => b.Text == UiText.GlobalShortcuts);
         var decoration = controls.OfType<SettingsActionRow>().Single(b => b.Text == "装饰");
         var back = controls.OfType<Button>().Single(b => b.AccessibleName == "返回高级设置");
         var gear = window.OwnedForms.OfType<SettingsGear>().Single();
@@ -2039,7 +2069,8 @@ internal static class SettingsInteractionCheck
         window.Bounds = original;
         back.PerformClick();
         Require(decoration.Visible && styles.All(s => s.IsDisposed), "返回总览时释放装饰页");
-        controls.OfType<Button>().Single(b => b.Text == "登录凭据").PerformClick();
+        controls.OfType<SettingsActionRow>()
+            .Single(b => b.Visible && b.Text == UiText.Credentials && b.Parent is SettingsList).PerformClick();
         var editor = Descendants(log.FindForm()!).OfType<InlineCredentialEditor>().Single();
         var name = Descendants(editor).OfType<TextBox>().Single(b => b.AccessibleName == "账户名");
         name.Text = "SidettoTest";

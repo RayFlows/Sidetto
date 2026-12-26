@@ -83,14 +83,27 @@ public sealed class AccountHomeTests
         Click(UiText.HomeAdd);
         Assert.IsTrue(All(root).OfType<AccountEditor>().Any(c => c.Visible));
         Capture(root, "create");
-        All(root).OfType<Button>().Single(x => x.Visible && x.AccessibleName == UiText.HomeBack).PerformClick();
-        Assert.IsTrue(muted.IsDisposed || muted.Visible);
+        // 模拟另一个窗口在用户离开通用设置后改了默认值。
+        var other = preferences.EditDefaults();
+        Assert.IsTrue(other.SaveMuted(before));
+        Back(root);
+        Assert.AreSame(muted, All(root).OfType<SettingsSwitch>().Single(x => x.Visible && x.Text == UiText.Mute));
+        Assert.AreEqual(before, muted.Checked);
+        bool share = !other.ShareClipboard;
+        Assert.IsTrue(other.SaveClipboard(share));
+        muted.Checked = !before;
+        Assert.AreEqual(share, preferences.ReadDefaults().ShareClipboard);
+        Assert.AreEqual(!before, preferences.ReadDefaults().Muted);
+        Assert.AreEqual(before, preferences.ForAccount(_local.Desktop.Sid).Muted);
         Click(UiText.DesktopAccount);
         Click(UiText.HomeSettings);
         Assert.IsTrue(All(root).Any(c => c.Visible && c.AccessibleName == UiText.RemoteResolution));
         Capture(root, "options");
-        Click(UiText.HomeInput);
         Assert.IsTrue(All(root).Any(c => c.Visible && c.Text == UiText.ShareClipboard));
+        Assert.IsFalse(All(root).Any(c => c.Visible && c.Text == UiText.DisplayHint));
+        Click(UiText.HomeLogin);
+        Assert.IsFalse(All(root).Any(c => c.Visible && (c.Text == UiText.ChangeRole || c.Text == UiText.DeleteOwn)));
+        Capture(root, "login-desktop");
         Click(UiText.HomeAssistant);
         Assert.IsTrue(All(root).Any(c => c.Visible && c.Text == UiText.EnableAssistant));
         Click(UiText.ActivityLog);
@@ -132,6 +145,126 @@ public sealed class AccountHomeTests
         Assert.IsFalse(form.IsHandleCreated);
     }
 
+    /// <summary>从添加页返回时重建工作区；通用设置始终是同一页，旧的快捷键录入必须结束。</summary>
+    [STATestMethod]
+    public void BackFromAddReopensWorkspaceAndGeneralSettings()
+    {
+        using var root = new Panel { Size = new(926, 646) };
+        using var form = Create(root);
+        void Click(string title) => Button(root, title).PerformClick();
+        var workspace = Button(root, UiText.Workspace);
+        workspace.PerformClick();
+        var path = Path.Combine(AppContext.BaseDirectory, "account-home", "Workspace");
+        Assert.AreEqual(path, workspace.AccessibleDescription);
+        var dropBox = All(root).OfType<WorkspaceDropBox>().Single(x => x.Visible);
+        Click(UiText.HomeAdd);
+        Assert.IsTrue(dropBox.IsDisposed);
+        Assert.AreEqual(path, workspace.AccessibleDescription);
+        Back(root);
+        Assert.IsTrue(All(root).OfType<WorkspaceDropBox>().Single().Visible);
+        Click(UiText.HomeGeneral);
+        var shortcut = Button(root, UiText.ToggleWatch);
+        var style = All(root).OfType<SettingsStyleOption>().Single(x => x.Visible && x.Checked);
+        Assert.IsTrue(All(root).Any(x => x.Visible && x.Text == UiText.CheckRepair));
+        var original = shortcut.AccessibleDescription;
+        shortcut.PerformClick();
+        Assert.AreNotEqual(original, shortcut.AccessibleDescription);
+        Click(UiText.HomeAdd);
+        Assert.IsFalse(style.Visible);
+        Back(root);
+        Assert.IsTrue(style.Visible);
+        Assert.AreSame(shortcut, Button(root, UiText.ToggleWatch));
+        Assert.AreEqual(original, shortcut.AccessibleDescription);
+    }
+
+    /// <summary>返回类型页时重读当前账户；编辑期间若身份改变，直接回到新账户桌面并清掉创建草稿。</summary>
+    [STATestMethod]
+    public void BackFromAddRestoresRoleOnlyForTheOriginalAccount()
+    {
+        using var root = new Panel { Size = new(926, 646) };
+        using var form = Create(root);
+        void Click(string title) => Button(root, title).PerformClick();
+        TextBox Password() => All(root).OfType<TextBox>().Single(x => x.Visible && x.AccessibleName == UiText.AccountPassword);
+        Click("Sidetto-Admin");
+        Click(UiText.HomeSettings);
+        Click(UiText.HomeLogin);
+        Click(UiText.ChangeRole);
+        var role = All(root).OfType<AccountEditor>().Single();
+        Click(UiText.HomeAdd);
+        Assert.IsTrue(role.IsDisposed);
+        var draft = Password();
+        draft.Text = Guid.NewGuid().ToString("N");
+        Click(UiText.HomeAdd);
+        Assert.AreSame(draft, Password());
+        Back(root);
+        Assert.IsTrue(draft.IsDisposed);
+        Assert.AreEqual(0, draft.TextLength);
+        var name = All(root).OfType<TextBox>().Single(x => x.Visible && x.AccessibleName == UiText.LocalAccountName);
+        Assert.IsTrue(name.ReadOnly);
+        Assert.AreEqual("Sidetto-Admin", name.Text);
+        Back(root);
+        Click(UiText.ChangeRole);
+        Click(UiText.HomeAdd);
+        draft = Password();
+        draft.Text = Guid.NewGuid().ToString("N");
+        _local.SelectedSid = null;
+        Back(root);
+        Assert.IsTrue(draft.IsDisposed);
+        Assert.AreEqual(0, draft.TextLength);
+        Assert.IsTrue(All(root).OfType<SessionTile>().Single().Visible);
+        Assert.IsFalse(All(root).OfType<AccountEditor>().Any());
+        Assert.AreEqual(0, _local.Created + _local.Changes + _local.DeleteAttempts);
+        Assert.IsEmpty(_requests);
+    }
+
+    /// <summary>取消删除后仍可编辑；已有子会话时，两项账户操作都不能执行，分辨率只能在注销后修改。</summary>
+    [STATestMethod]
+    public void LoginPageGuardsAccountOperationsAndRetainedResolution()
+    {
+        using var root = new Panel { Size = new(1100, 740) };
+        using var form = Create(root);
+        void Click(string title) => Button(root, title).PerformClick();
+        Click("Sidetto-Admin");
+        Click(UiText.HomeSettings);
+        Click(UiText.HomeLogin);
+        _answers.Add(DialogResult.Cancel);
+        Click(UiText.DeleteOwn);
+        Assert.AreEqual(1, _dialogs);
+        Assert.IsTrue(Button(root, UiText.ChangeRole).Enabled);
+        _local.ChildSid = "admin";
+        Refresh(form);
+        Click(UiText.HomeSettings);
+        Assert.IsTrue(All(root).Any(c => c.Visible && c.Text == UiText.HomeSizeLock));
+        Assert.IsFalse(All(root).Single(c => c.Visible && c.AccessibleName == UiText.RemoteResolution).Enabled);
+        Assert.IsFalse(Button(root, UiText.HomeRestore).Enabled);
+        Click(UiText.HomeLogin);
+        Assert.IsFalse(Button(root, UiText.DeleteOwn).Enabled);
+        Assert.IsFalse(Button(root, UiText.ChangeRole).Enabled);
+        Click(UiText.DeleteOwn);
+        Assert.AreEqual(1, _dialogs);
+        Assert.AreEqual(0, _local.DeleteAttempts + _local.Changes);
+    }
+
+    /// <summary>图标换成其他字形不能改变是否允许连接；系统明确未启用时应打开环境检查。</summary>
+    [STATestMethod]
+    public void ConnectionUsesCapabilityInsteadOfIndicatorText()
+    {
+        using var root = new Panel { Size = new(926, 646) };
+        using var form = Create(root);
+        var tile = All(root).OfType<SessionTile>().Single();
+        var icon = (Label)Field(form, "_checkCapabilityIcon");
+        typeof(ParchmentPreviewForm).GetMethod("UpdateCapabilityCheck", Private)!.Invoke(form, [false]);
+        icon.Text = "✓";
+        tile.PerformClick();
+        Assert.IsEmpty(_requests);
+        Assert.IsTrue(All(root).OfType<PaperSurface.CheckTable>().Single().Visible);
+        Refresh(form);
+        Button(root, UiText.DesktopAccount).PerformClick();
+        icon.Text = "OK";
+        tile.PerformClick();
+        Assert.AreEqual(_local.Desktop.Name, _requests.Single());
+    }
+
     /// <summary>用户取消后不发请求，只有继续且勾选时后续连接才不再提醒。</summary>
     [STATestMethod]
     public void AccessReminderPrecedesConnectionAndRemembersOnlyAcceptance()
@@ -156,24 +289,21 @@ public sealed class AccountHomeTests
     {
         using var root = new Panel { Size = new(926, 646) };
         using var form = Create(root);
-        var displayOptions = (Control)Field(form, "_displayOptions");
-        var inputOptions = (Control)Field(form, "_inputOptions");
+        Button(root, UiText.HomeSettings).PerformClick();
+        var display = All(root).Single(c => c.Visible && c.AccessibleName == UiText.RemoteResolution);
+        var input = All(root).Single(c => c.Visible && c.Text == UiText.ShareClipboard);
         var liveStack = (Control)Field(form, "_liveStack");
-        var displayStack = (Control)Field(form, "_displayStack");
-        var inputStack = (Control)Field(form, "_inputStack");
-
-        Assert.AreSame(displayStack, displayOptions.Parent);
-        Assert.AreSame(inputStack, inputOptions.Parent);
+        var restore = Button(root, UiText.HomeRestore);
 
         typeof(ParchmentPreviewForm).GetMethod("HostConnectionOptions", Private)!
             .Invoke(form, [true]);
-        Assert.AreSame(liveStack, displayOptions.Parent);
-        Assert.AreSame(liveStack, inputOptions.Parent);
+        Assert.IsTrue(liveStack.Contains(display) && liveStack.Contains(input));
+        Assert.IsFalse(liveStack.Contains(restore));
 
         typeof(ParchmentPreviewForm).GetMethod("HostConnectionOptions", Private)!
             .Invoke(form, [false]);
-        Assert.AreSame(displayStack, displayOptions.Parent);
-        Assert.AreSame(inputStack, inputOptions.Parent);
+        Assert.IsTrue(root.Contains(display) && root.Contains(input));
+        Assert.IsTrue(display.Visible && input.Visible && restore.Visible);
     }
 
     /// <summary>只在明确指定位置时保存测试数据的离屏图，不读取桌面。</summary>
@@ -192,6 +322,9 @@ public sealed class AccountHomeTests
     private static void Set(Form form, string name, object value) => typeof(ParchmentPreviewForm).GetField(name, Private)!.SetValue(form, value);
     /// <summary>使用可见按钮执行真实点击路径。</summary>
     private static Button Button(Control root, string text) => All(root).OfType<Button>().Single(c => c.Visible && c.Text == text);
+    /// <summary>点击当前页标题旁的返回按钮。</summary>
+    private static void Back(Control root) =>
+        All(root).OfType<Button>().Single(x => x.Visible && x.AccessibleName == UiText.HomeBack).PerformClick();
     /// <summary>遍历已挂载的离屏控件树。</summary>
     private static IEnumerable<Control> All(Control root) => root.Controls.Cast<Control>().SelectMany(child => new[] { child }.Concat(All(child)));
     /// <summary>读取页面内部的单例控件，验证连接前后没有重复创建设置实例。</summary>

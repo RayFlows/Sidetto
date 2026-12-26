@@ -1,6 +1,6 @@
 /*
  * 文件名称：InlineCredentialEditor.cs
- * 文件职责：在设置侧栏内编辑、保存和删除当前 Windows 用户的子会话登录凭据。
+ * 文件职责：在账户设置及旧版侧栏中编辑登录凭据，管理当前独立账户。
  * 生命周期：打开时预填当前 Windows 账户名，密码留空。已保存标志只决定能否删除凭据，删除独立账户由当前身份和会话状态决定。
  * 输入边界：提交时清空密码，等待 Windows 验证。失败时在输入行下方提示，保留账户名和所属域。
  */
@@ -30,6 +30,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private readonly Action<WindowsChildSessionCredentials>? _validateOwner;
     private readonly SettingsActionRow _remove;
     private readonly SettingsActionRow? _removeAccount;
+    private readonly Control? _management;
     private readonly FlowLayoutPanel _confirm = new();
 
     /// <summary>建立登录凭据设置页。所有入口都提供相同的保存操作，存在保存项时开放删除。</summary>
@@ -37,7 +38,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         CredentialSaveCheck check, Action<WindowsChildSessionCredentials> save, Action delete, LoginAccount? owner = null, bool separate = false,
         Action<WindowsChildSessionCredentials>? once = null,
         Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false,
-        Action? deleteAccount = null)
+        Action? deleteAccount = null, Label? loginHeading = null, Control? management = null)
     {
         Font = font;
         Dock = DockStyle.Fill;
@@ -55,6 +56,8 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         stack.SuspendLayout();
         _accountOptions = accountOptions;
+        _management = management;
+        if (loginHeading != null) stack.Controls.Add(loginHeading);
         if (retained) stack.Controls.Add(SettingsCaption.Footnote(separate ? UiText.SessionRetainedOwn : UiText.SessionRetained, smallFont));
         if (accountOptions != null) stack.Controls.Add(accountOptions);
         if (separate && owner != null)
@@ -118,6 +121,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         _confirm.Controls.Add(ConfirmationButton(UiText.ConfirmRemove, DeleteSaved));
         stack.Controls.Add(_confirm);
         stack.Controls.Add(SettingsCaption.Footnote(once == null ? UiText.SaveCredentialsPrivacy : UiText.LoginActionsNote, smallFont));
+        if (_management != null) stack.Controls.Add(_management);
         stack.ResumeLayout(false);
         SetPageContent(stack);
         _password.KeyDown += (_, e) =>
@@ -155,6 +159,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     {
         if (_accountOptions != null) _accountOptions.Enabled = enabled;
         if (_removeAccount != null) _removeAccount.Enabled = enabled;
+        if (_management != null) _management.Enabled = enabled;
     }
 
     /// <summary>切换侧栏内的删除确认，默认焦点落在取消上。</summary>

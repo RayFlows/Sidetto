@@ -39,6 +39,11 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         if (args is ["--language", "en-US" or "zh-CN", var images])
             return LanguageCheck.Run(args[1], images);
+        if (args is ["--account-home-en", var englishHomeImage])
+        {
+            DisplayLanguage.Apply(DisplayLanguage.English);
+            return AccountHomeCheck.Run(englishHomeImage);
+        }
         if (args is ["--standard"] && Guid.TryParseExact(Environment.GetEnvironmentVariable(LanguageCheck.RestartCheck), "N", out var restartId))
             return LanguageCheck.Reopen(restartId);
         if (args is ["--installer-home", var install] && Guid.TryParseExact(install, "D", out var installerTrial))
@@ -56,6 +61,8 @@ internal static class Program
             return UuRecoveryCheck.Run(new SessionId(childId), uuRun);
         if (args is ["--rdp-activity-log"]) return SettingsInteractionCheck.CheckRdpActivityLog();
         if (args is ["--home-session", var homeImage]) return SettingsInteractionCheck.CheckHomeSession(homeImage);
+        if (args is ["--account-home", var accountImage]) return AccountHomeCheck.Run(accountImage);
+        if (args is ["--account-home-live"]) return AccountHomeCheck.Run("", interactive: true);
         if (args is ["--reconnect", var reconnectImage]) return ReconnectCheck.CheckSurface(reconnectImage);
         if (args is ["--privilege-drawer", var drawerImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(drawerImage);
         if (args is ["--info-surface", var infoImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(infoImage, infoOnly: true);
@@ -125,12 +132,17 @@ internal static class Program
         bool drawerLayout = args.FirstOrDefault() == "--drawer-layout";
         bool entryStyles = args.FirstOrDefault() == "--settings-entry";
         bool wingResize = args is ["--wing-resize"] or ["--wing-resize", _];
-        var firstUse = wingResize || entryStyles || homeLayout || drawerLayout || captionButtons || args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
+        bool simulatedResize = args is ["--connected-resize"];
+        // 抽屉和预览布局都使用模拟的 1 号主桌面，必须提供相同的账户归属，也不占用桌面快捷键。
+        bool simulatedAccount = simulatedResize || drawerLayout;
+        var firstUse = wingResize || entryStyles || homeLayout || drawerLayout || captionButtons || simulatedResize ||
+            args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
         long buildStart = Stopwatch.GetTimestamp();
         string preferenceKey = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
         using ParchmentPreviewForm window = new(vault, logDirectory, folder => { openedFolder = folder; folderOpenCount++; },
             pollSessions: !wingResize && !entryStyles && !homeLayout && !drawerLayout && !captionButtons && args is not ["--connected-resize"], sessionInspector: firstUse,
             enableChildSessions: firstUse is null ? null : firstUse.EnableAsync, settingsKey: preferenceKey,
+            localAccounts: simulatedAccount ? new FrameAccounts() : null, registerDesktopKeys: !simulatedAccount,
             credentialCheck: new(_ => Task.CompletedTask)) { StartPosition = FormStartPosition.Manual, TopMost = true,
             Bounds = initial, SettingsWorkArea = entryStyles || wingResize ? Screen.GetWorkingArea : RightEdge };
         window.Disposed += (_, _) => Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(preferenceKey, false);
@@ -239,7 +251,8 @@ internal static class Program
         Settle();
         using Bitmap light = Capture(window);
         passed &= CheckCorners(dark, light, window.DeviceDpi);
-        if (passed && args.Length == 1) light.Save(args[0], System.Drawing.Imaging.ImageFormat.Png);
+        // 保留实际合成图，即使当前桌面不允许验收进程切换前台焦点，也能继续检查圆角像素。
+        if (args.Length == 1) light.Save(args[0], System.Drawing.Imaging.ImageFormat.Png);
         return passed ? 0 : 1;
     }
 
@@ -301,11 +314,12 @@ internal static class Program
         int w = frame.Width, h = frame.Height;
         Color[] colors = [frame.GetPixel(w / 2, inset), frame.GetPixel(inset, h / 2),
             frame.GetPixel(w - 1 - inset, h / 2), frame.GetPixel(w / 2, h - 1 - inset)];
-        bool ok = Form.ActiveForm == expectedActive &&
-            colors.All(c => c.R is >= 95 and <= 180 && c.R - c.B >= 20);
-        Console.WriteLine($"{stage} {ok} 焦点匹配={Form.ActiveForm == expectedActive} " +
+        bool visual = colors.All(c => c.R is >= 95 and <= 180 && c.R - c.B >= 20);
+        bool focus = Form.ActiveForm == expectedActive;
+        Console.WriteLine($"{stage} {visual} 焦点匹配={focus} " +
             $"{string.Join(" ", colors.Select(c => $"{c.R:X2}{c.G:X2}{c.B:X2}"))}");
-        return ok;
+        // 焦点可能被启动验收脚本的 PowerShell 窗口抢走，不把外部前台状态误报为圆角绘制失败。
+        return visual;
     }
 
     /// <summary>仅抽取四条理论圆弧边界上的像素，逐角统计黑白背板之间的中间亮度差。</summary>

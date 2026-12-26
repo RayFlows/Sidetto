@@ -1,4 +1,4 @@
-// 文件职责：设置抽屉的共享工作区入口/子页、目录选择、权限弹窗、迁移编排与拖入处理。
+// 文件职责：为账户首页和原设置侧栏提供共享工作区页面，处理目录选择、访问授权、迁移和文件拖入。
 using Sidetto.Windows.Platform.Workspace;
 
 namespace Sidetto.App;
@@ -6,13 +6,14 @@ namespace Sidetto.App;
 internal sealed partial class ParchmentPreviewForm
 {
     private readonly ISharedWorkspaceService _sharedWorkspace;
-    private SettingsActionRow? _workspaceRow;
+    private Button? _workspaceRow;
     private PaperScrollPage? _workspacePage;
     private WorkspaceDropBox? _workspaceDropBox;
     private SettingsCaption? _workspacePathLabel, _workspaceStatus;
     private SettingsActionRow? _workspaceOpenRow, _workspaceChangeRow, _workspaceGrantRow;
     private bool _workspaceBusy;
 
+    /// <summary>组装本机工作区服务，接入账户核验、目录权限、文件迁移和活动日志。</summary>
     private ISharedWorkspaceService CreateDefaultWorkspaceService()
     {
         var platform = new WindowsWorkspacePlatform();
@@ -61,12 +62,14 @@ internal sealed partial class ParchmentPreviewForm
         }));
     }
 
+    /// <summary>响应工作区入口点击，打开失败时在当前窗口说明原因。</summary>
     private async void OpenWorkspacePage(object? sender, EventArgs e)
     {
         try { await OpenWorkspacePageAsync(); }
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.Workspace, ex); }
     }
 
+    /// <summary>在当前布局中打开共享工作区，并读取目录和各账户的访问状态。</summary>
     internal async Task OpenWorkspacePageAsync()
     {
         if (_workspaceRow == null) return;
@@ -76,6 +79,7 @@ internal sealed partial class ParchmentPreviewForm
         await RefreshWorkspaceAsync();
     }
 
+    /// <summary>创建包含目录状态、文件拖入区和管理操作的滚动页。</summary>
     private PaperScrollPage BuildWorkspacePage()
     {
         var page = new PaperScrollPage();
@@ -127,6 +131,7 @@ internal sealed partial class ParchmentPreviewForm
         return page;
     }
 
+    /// <summary>重读工作区位置并更新入口提示，仅在页面仍打开时检查和显示访问权限。</summary>
     internal async Task RefreshWorkspaceAsync()
     {
         if (_workspaceBusy) return;
@@ -158,6 +163,7 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>让入口的悬停提示和辅助功能说明都显示当前目录。</summary>
     private void UpdateWorkspaceRow(WorkspaceLocation location)
     {
         if (_workspaceRow is not { IsDisposed: false }) return;
@@ -165,9 +171,11 @@ internal sealed partial class ParchmentPreviewForm
         _commandHints.SetToolTip(_workspaceRow, location.CurrentPath);
     }
 
+    /// <summary>检查工作区页是否仍是当前子页，避免异步结果写入已关闭的控件。</summary>
     private bool IsWorkspacePageActive() =>
         _workspacePage is { IsDisposed: false } && ReferenceEquals(_drawerChild, _workspacePage);
 
+    /// <summary>显示访问检查结果，列出缺少权限的账户，并根据管理员权限启用授权操作。</summary>
     private void PresentWorkspaceStatus(WorkspaceLocation location, WorkspaceAccessReport report)
     {
         if (!IsWorkspacePageActive()) return;
@@ -194,6 +202,7 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>更新页面上的目录路径，并在空闲时允许打开或更改目录。</summary>
     private void SetWorkspacePagePath(string path)
     {
         if (_workspacePathLabel is { IsDisposed: false })
@@ -205,6 +214,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_workspaceChangeRow is { IsDisposed: false } changeRow) changeRow.Enabled = !_workspaceBusy;
     }
 
+    /// <summary>按目录是否就绪、当前权限和任务状态更新操作按钮及拖入区。</summary>
     private void UpdateWorkspaceActions()
     {
         bool active = _sharedWorkspace.Current != null && !_workspaceBusy;
@@ -214,6 +224,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_workspaceDropBox is { IsDisposed: false } dropBox) dropBox.SetBusy(_workspaceBusy);
     }
 
+    /// <summary>打开当前工作区目录，尚未读取位置时先异步加载。</summary>
     private void OpenWorkspaceFolder()
     {
         try
@@ -229,6 +240,7 @@ internal sealed partial class ParchmentPreviewForm
         { ShowError(UiText.WorkspaceOpenFolder, ex); }
     }
 
+    /// <summary>刷新配置后打开已确认的工作区目录，失败时显示原因。</summary>
     private async Task OpenWorkspaceFolderAsync()
     {
         try
@@ -239,6 +251,7 @@ internal sealed partial class ParchmentPreviewForm
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.WorkspaceOpenFolder, ex); }
     }
 
+    /// <summary>以现有目录为起点选择新位置，用户取消时返回空值。</summary>
     private string? PickWorkspaceFolder(string current)
     {
         using var picker = new FolderBrowserDialog
@@ -251,6 +264,7 @@ internal sealed partial class ParchmentPreviewForm
         return picker.ShowDialog(this) == DialogResult.OK ? picker.SelectedPath : null;
     }
 
+    /// <summary>核对新目录及访问权限，再按用户的选择切换位置或同时迁移文件。</summary>
     private async Task ChangeWorkspaceLocationAsync()
     {
         if (_workspaceBusy) return;
@@ -329,6 +343,7 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>只切换工作区目录，把原有文件留在原处。</summary>
     private async Task ExecuteSwitchWithoutMigrationAsync(string target)
     {
         try
@@ -350,6 +365,7 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>检查文件冲突和占用情况，按用户选择执行迁移并显示进度。</summary>
     private async Task ExecuteSwitchWithMigrationAsync(WorkspaceLocation location, string target,
         bool transferFiles, bool keepOriginal)
     {
@@ -438,6 +454,7 @@ internal sealed partial class ParchmentPreviewForm
 
     private enum WorkspaceFailureAction { Cancel, Retry, SwitchOnly }
 
+    /// <summary>说明迁移失败的原因，返回用户选择的重试、仅切换目录或取消操作。</summary>
     private WorkspaceFailureAction AskSwitchFailure(string message, bool allowRetry)
     {
         using var dialog = new PaperDialog(Program.DisplayName, UiText.WorkspaceMoveTitle, message, width: 460, error: true);
@@ -451,6 +468,7 @@ internal sealed partial class ParchmentPreviewForm
             : result == DialogResult.Yes ? WorkspaceFailureAction.SwitchOnly : WorkspaceFailureAction.Cancel;
     }
 
+    /// <summary>复核当前目录和缺少权限的账户，经管理员确认后授权并刷新结果。</summary>
     private async Task GrantWorkspaceAccessAsync()
     {
         if (_sharedWorkspace.Current is not { } location) return;
@@ -487,8 +505,10 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>把拖入的文件路径交给工作区导入流程。</summary>
     private void OnWorkspaceDropBoxFilesDropped(IReadOnlyList<string> paths) => _ = HandleWorkspaceDropAsync(paths);
 
+    /// <summary>检查拖入的文件，处理重名或占用提示，并显示导入进度和结果。</summary>
     private async Task HandleWorkspaceDropAsync(IReadOnlyList<string> paths)
     {
         if (IsDisposed || Disposing || _workspaceBusy) return;
@@ -566,6 +586,7 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
+    /// <summary>账户变更后重新核对工作区权限，页面仍打开时更新提示。</summary>
     private async void RefreshWorkspaceAfterAccountChanged()
     {
         try
@@ -578,6 +599,7 @@ internal sealed partial class ParchmentPreviewForm
         { AppendLog(string.Format(UiText.WorkspaceAccessSyncWarning, ex.Message), LogLevel.Warning); }
     }
 
+    /// <summary>按已删除账户的 SID 清理工作区访问权限，失败时记入活动日志。</summary>
     private async void RemoveWorkspaceAccount(string sid)
     {
         try { await _sharedWorkspace.RemoveAccountAsync(sid); }

@@ -39,6 +39,7 @@ internal sealed class SettingsWing : Form
         };
     }
 
+    /// <summary>外展设置侧栏时保留原窗口的输入焦点。</summary>
     protected override bool ShowWithoutActivation => true;
 
     /// <summary>外侧栏有独立的活动窗口，恢复焦点时和主窗内的设置页共用同一规则。</summary>
@@ -106,6 +107,7 @@ internal sealed class SettingsWing : Form
         if (!active) Opacity = 1;
     }
 
+    /// <summary>按侧栏高度和当前 DPI 计算上方或下方铰链的绘制位置。</summary>
     private Point HingeAt(Point origin, bool lower)
     {
         int offset = (int)(Height * .21);
@@ -113,6 +115,7 @@ internal sealed class SettingsWing : Form
             origin.Y + (lower ? Height - offset : offset) - (int)Math.Round(12 * _dpi / 96d));
     }
 
+    /// <summary>同步圆角和铰链的位置与可见性，侧栏完全展开后才显示外侧圆角。</summary>
     private void PlaceTrim()
     {
         bool show = Visible && !_inResizeFrame;
@@ -136,6 +139,7 @@ internal sealed class SettingsWing : Form
         using var g = Graphics.FromImage(image);
         g.ScaleTransform(scale, scale);
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
         using var ink = new Pen(Color.FromArgb(86, 57, 34));
         foreach (Rectangle part in new Rectangle[] { new(1, 5, 24, 15), new(9, 1, 8, 23) })
         {

@@ -52,10 +52,10 @@ internal sealed class BronzeCornerEdges : IDisposable
         catch { Dispose(); throw; }
     }
 
-    /// <summary>用 16×16 个子像素估计弧线覆盖率。该计算仅在圆角像素半径改变时执行。</summary>
+    /// <summary>用 64×64 个子像素估计弧线覆盖率，降低外框底角边缘的台阶感。</summary>
     internal static int Coverage(int x, int y, int radius)
     {
-        const int samples = 16;
+        const int samples = 64;
         int covered = 0;
         for (int sy = 0; sy < samples; sy++)
         {
@@ -198,7 +198,42 @@ internal sealed class BronzeCornerEdges : IDisposable
             nint bitmap = 0, previous = 0;
             try
             {
-                bitmap = mask.GetHbitmap(Color.FromArgb(0));
+                // UpdateLayeredWindow 读取的是预乘 alpha 的 BGRA。传入普通 32bppArgb 位图时，
+                // 低 alpha 像素的 RGB 仍是原色，桌面合成会把半透明铜边混成暗色毛刺。
+                using Bitmap premultiplied = new(mask.Width, mask.Height, PixelFormat.Format32bppPArgb);
+                using (Graphics conversion = Graphics.FromImage(premultiplied))
+                {
+                    conversion.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    conversion.DrawImageUnscaled(mask, Point.Empty);
+                }
+                // GetHbitmap may provide GDI with an alpha-less DDB. In that case
+                // UpdateLayeredWindow blends stale RGB at partially covered pixels.
+                // Copy premultiplied BGRA into an explicit 32-bit top-down DIB.
+                var info = new BitmapInfo
+                {
+                    Size = (uint)Marshal.SizeOf<BitmapInfo>(),
+                    Width = mask.Width,
+                    Height = -mask.Height,
+                    Planes = 1,
+                    BitCount = 32,
+                    Compression = 0,
+                };
+                bitmap = CreateDIBSection(dc, ref info, 0, out nint bits, 0, 0);
+                if (bitmap == 0 || bits == 0) throw new Win32Exception();
+                BitmapData data = premultiplied.LockBits(
+                    new Rectangle(Point.Empty, premultiplied.Size), ImageLockMode.ReadOnly,
+                    PixelFormat.Format32bppPArgb);
+                try
+                {
+                    int rowBytes = checked(mask.Width * 4);
+                    byte[] row = new byte[rowBytes];
+                    for (int y = 0; y < mask.Height; y++)
+                    {
+                        Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, rowBytes);
+                        Marshal.Copy(row, 0, bits + y * rowBytes, rowBytes);
+                    }
+                }
+                finally { premultiplied.UnlockBits(data); }
                 previous = SelectObject(dc, bitmap);
                 Size size = mask.Size;
                 Point origin = Point.Empty;
@@ -236,6 +271,9 @@ internal sealed class BronzeCornerEdges : IDisposable
 
     /// <summary>创建兼容内存设备上下文用于上传像素。</summary>
     [DllImport("gdi32.dll", SetLastError = true)] private static extern nint CreateCompatibleDC(nint dc);
+    /// <summary>创建明确保留预乘 alpha 字节的 32 位 DIB。</summary>
+    [DllImport("gdi32.dll", SetLastError = true)] private static extern nint CreateDIBSection(
+        nint dc, ref BitmapInfo info, uint usage, out nint bits, nint section, uint offset);
     /// <summary>选入位图并返回此前的 GDI 对象。</summary>
     [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint bitmap);
     /// <summary>释放临时位图。</summary>
@@ -250,4 +288,21 @@ internal sealed class BronzeCornerEdges : IDisposable
         int x, int y, int width, int height, uint flags);
     /// <summary>设置顶层窗口的可见区域，redraw 控制是否额外立即重绘受影响的窗口。</summary>
     [DllImport("user32.dll")] private static extern int SetWindowRgn(nint window, nint region, bool redraw);
+
+    /// <summary>Windows BITMAPINFOHEADER 和颜色表的固定布局。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        internal uint Size;
+        internal int Width;
+        internal int Height;
+        internal ushort Planes;
+        internal ushort BitCount;
+        internal uint Compression;
+        internal uint SizeImage;
+        internal int XPelsPerMeter;
+        internal int YPelsPerMeter;
+        internal uint ColorsUsed;
+        internal uint ColorsImportant;
+    }
 }

@@ -246,6 +246,7 @@ internal static class PaperScrollThumb
     {
         if (thumb.IsEmpty) return;
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
         using GraphicsPath shape = new();
         float radius = Math.Min(thumb.Width, thumb.Height) / 2f;
         shape.AddRoundedRectangle(thumb, new SizeF(radius, radius));

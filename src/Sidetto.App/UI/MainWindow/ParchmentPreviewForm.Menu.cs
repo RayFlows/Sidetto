@@ -23,9 +23,9 @@ internal sealed partial class ParchmentPreviewForm
     private const uint MenuDisabled = 0x0001;
 
     /// <summary>在本窗口独有的系统菜单中增加会话操作，每次创建新句柄时调用一次。</summary>
-    private void InstallSessionMenu()
+    internal void InstallSessionMenu(nint handle)
     {
-        IntPtr menu = GetSystemMenu(Handle, false);
+        IntPtr menu = GetSystemMenu(handle, false);
         if (menu == IntPtr.Zero) return;
         AppendMenu(menu, MenuSeparator, 0, null);
         AppendMenu(menu, 0, SettingsCommand, UiText.AdvancedMenu);
@@ -38,8 +38,6 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>在菜单弹出时同步状态，执行自定义命令后消费消息，避免送入 RDP。</summary>
     protected override void WndProc(ref Message message)
     {
-        if (message.Msg == 0x00ff && _gameMouse.Channel != null && CanCaptureGameMouse())
-            _gameMouse.Read(message.LParam); // WM_INPUT 仍需交给默认窗口过程清理。
         if (message.Msg == 0x0312) // WM_HOTKEY
         {
             var id = message.WParam;
@@ -49,14 +47,22 @@ internal sealed partial class ParchmentPreviewForm
         if (message.Msg == 0x02B1) OnSessionChange(message.WParam, message.LParam); // WM_WTSSESSION_CHANGE
         // 手机重新连回 UU 时，RDP 往往已经重连完毕。通知只触发复查，实际尺寸另向 Windows 读取。
         if (message.Msg == 0x007E && _remoteControl != null) _ = _remoteControl.DisplayChangedAsync(); // WM_DISPLAYCHANGE
-        if (HandleWindowFrameMessage(ref message)) return;
+        if (!HandleSessionMessage(this, ref message)) base.WndProc(ref message);
+    }
+
+    /// <summary>原生命令发回实际被点击的窗口，断开和注销共用现有的目标校验。</summary>
+    internal bool HandleSessionMessage(BronzeFramedForm host, ref Message message)
+    {
+        if (message.Msg == 0x00ff && _gameMouse.Channel != null && CanCaptureGameMouse())
+            _gameMouse.Read(message.LParam); // WM_INPUT 仍需交给默认窗口过程清理。
+        if (host.HandleWindowFrameMessage(ref message)) return true;
         if (message.Msg == NonClientRightUp && message.WParam == HitCaption)
         {
             long point = message.LParam.ToInt64();
-            ShowWindowMenu(new Point(unchecked((short)point), unchecked((short)(point >> 16))));
-            return;
+            ShowWindowMenu(host.Handle, new Point(unchecked((short)point), unchecked((short)(point >> 16))));
+            return true;
         }
-        if (message.Msg == InitMenuPopup && message.WParam == GetSystemMenu(Handle, false))
+        if (message.Msg == InitMenuPopup && message.WParam == GetSystemMenu(host.Handle, false))
         {
             EnableMenuItem(message.WParam, DisconnectCommand, _canDisconnect ? 0 : MenuDisabled);
             EnableMenuItem(message.WParam, LogoffCommand, _canLogoff ? 0 : MenuDisabled);
@@ -65,37 +71,37 @@ internal sealed partial class ParchmentPreviewForm
         {
             switch (message.WParam.ToInt64() & 0xfff0)
             {
-                case 0xf020 when _keepPreviewRunning: // SC_MINIMIZE，包括点击任务栏和系统菜单。
-                    MinimizePreview();
-                    return;
+                case 0xf020 when !host.IsHomeFrame && _keepPreviewRunning: // SC_MINIMIZE，包括点击任务栏和系统菜单。
+                    host.MinimizePreview();
+                    return true;
                 case SettingsCommand:
-                    ToggleSettings(this, EventArgs.Empty);
-                    return;
+                    ToggleFrameSettings(host);
+                    return true;
                 case DisconnectCommand:
                     if (_canDisconnect) DisconnectPreview(this, EventArgs.Empty);
-                    return;
+                    return true;
                 case LogoffCommand:
                     if (_canLogoff) LogoffChildSession(this, EventArgs.Empty);
-                    return;
+                    return true;
                 case AboutCommand:
-                    PaperDialog.Tell(this, string.Format(UiText.AboutTitle, Program.DisplayName), UiText.FontCredit);
-                    return;
+                    PaperDialog.Tell(host, string.Format(UiText.AboutTitle, Program.DisplayName), UiText.FontCredit);
+                    return true;
             }
         }
-        PrepareDrawerActivation(this, message);
-        base.WndProc(ref message);
+        PrepareDrawerActivation(host, message);
+        return false;
     }
 
     /// <summary>在指定屏幕位置展开 Windows 自带的菜单，将选中的操作交回统一的系统命令处理入口。</summary>
-    private void ShowWindowMenu(Point screenPoint)
+    private static void ShowWindowMenu(nint handle, Point screenPoint)
     {
-        IntPtr menu = GetSystemMenu(Handle, false);
+        IntPtr menu = GetSystemMenu(handle, false);
         if (menu == IntPtr.Zero) return;
         const uint returnCommand = 0x0100, allowRightButton = 0x0002;
         int command = TrackPopupMenuEx(menu, returnCommand | allowRightButton,
-            screenPoint.X, screenPoint.Y, Handle, IntPtr.Zero);
+            screenPoint.X, screenPoint.Y, handle, IntPtr.Zero);
         if (command != 0)
-            PostMessage(Handle, WindowSystemCommand, command, 0);
+            PostMessage(handle, WindowSystemCommand, command, 0);
     }
 
     /// <summary>显示已有系统菜单，返回用户选择的命令编号。取消时返回零。</summary>

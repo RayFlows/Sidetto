@@ -228,9 +228,9 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>在本窗口可以交互时询问。取消、Esc 和关窗均保留当前连接。</summary>
     bool? IRemoteControlHost.ConfirmRecovery(bool manual)
     {
-        if (!Enabled || _modeDialogOpen || _preparingUpdate || _backgroundWindow is { IsDisposed: false } ||
-            WindowState == FormWindowState.Minimized ||
-            ActiveForm is not { } active || (active != this && active != _wing)) return null;
+        if (!Enabled || _modeDialogOpen || _preparingUpdate || PreviewOwner.Parked ||
+            ActiveForm is not { } active || active.WindowState == FormWindowState.Minimized ||
+            (active != this && active != PreviewOwner && active != _wing)) return null;
         if (!manual)
         {
             ShowUuReminder();
@@ -240,7 +240,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         using var dialog = new PaperDialog(Program.DisplayName, UiText.RestoreUuTitle,
             string.Format(UiText.UuConfirm, Program.DisplayName));
         dialog.AddConfirmation(UiText.RestoreNow, UiText.RemindLater);
-        return dialog.ShowDialog(this) == DialogResult.OK;
+        return dialog.ShowDialog(active) == DialogResult.OK;
     }
 
     /// <summary>主桌面只显示一次。同一串流由助手处理后，旧提醒随即失效。</summary>

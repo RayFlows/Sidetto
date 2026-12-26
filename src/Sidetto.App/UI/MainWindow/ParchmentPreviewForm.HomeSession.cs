@@ -1,78 +1,95 @@
 // 文件职责：在原生预览与账户详情间切换，保留已经核实的连接；首页不接收远程输入。
-using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private bool _inDetails;
+    private bool _previewDismissed;
 
-    /// <summary>先交还键鼠和焦点，再把账户页放到原生预览上方。不中断连接。</summary>
-    private void ReturnToDetails(bool general = false)
+    /// <summary>在独立的首页定位设置，不改变已经连接的画面和输入模式。</summary>
+    private void OpenHomeSettings(HomePage page)
     {
-        if (!_homeLive || !_desktopReady) return;
         SetDrawerOpen(false, animate: false);
-        ReleasePreviewInput();
-        ActiveControl = null;
-        _inDetails = true;
-        _watchSurface.Visible = false;
-        ShowHomeSurface(true);
-        GoHome(general ? HomePage.General : HomePage.Desktop);
-        if (!general) _tile.Focus();
+        RestoreFrame();
+        Activate();
+        GoHome(page);
+        if (page == HomePage.Display) _tabs[page].Focus();
+        else _generalLink.Focus();
     }
 
-    /// <summary>观看和操作都要求同一已核验的会话。切换模式未成功时仍留在账户页。</summary>
+    /// <summary>进入观看需先确认隔离；从观看恢复操作则要先显示宿主，让原生输入窗口可以接收焦点。</summary>
     private void ResumeDesktop(bool watch)
     {
         try
         {
             RequireDisplayedAccount();
+            var preview = _previewPanel.PreviewControl;
             if (!_desktopReady || !_homeLive || _displayAccount != _connectingAccount || _displaySession == null ||
-                _previewPanel.PreviewControl.VerifiedConnectionTarget != _displaySession) throw new InvalidOperationException(UiText.TargetChanged);
-            if (_watching != watch || _watchGuard != watch) ChangeWatchMode(watch, shortcut: false);
-            if (_watching != watch || _watchGuard != watch) return;
-            _inDetails = false;
-            RefreshSessionStatus();
-            if (!_showingPreview) return;
-            if (_watchGuard) FocusWatchSurface();
-            else ReturnFocusAfterDrawer();
+                preview.VerifiedConnectionTarget != _displaySession || !preview.LoginCompleted || preview.DisconnectPending)
+                throw new InvalidOperationException(UiText.TargetChanged);
+            if (watch && (!_watching || !_watchGuard || !preview.InputBlocked))
+                ChangeWatchMode(true, shortcut: false);
+            if (!_desktopReady || !_homeLive || watch && (!_watching || !_watchGuard || !preview.InputBlocked)) return;
+            SetDrawerOpen(false, animate: false);
+            _previewDismissed = false;
+            ShowSessionWindow();
+            PreviewOwner.RestoreFrame();
+            PreviewOwner.Activate();
+            if (watch) { FocusWatchSurface(); _watchSurface.Focus(); }
+            else
+            {
+                if (_watchGuard || _watching || preview.InputBlocked) ChangeWatchMode(false, shortcut: false);
+                if (!_watchGuard && !_watching && !preview.InputBlocked && _desktopReady) ReturnFocusAfterDrawer();
+            }
         }
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.HomeDetails, ex); RefreshSessionStatus(); }
     }
 
-    /// <summary>连接期间保留 RDP 的父窗口和有效尺寸；只改变前后顺序及当前可访问的操作。</summary>
-    private void ShowHomeSurface(bool home)
+    /// <summary>整条连接只显示一个原生宿主。轮询时不激活或还原用户已最小化的窗口。</summary>
+    private void ShowSessionWindow()
     {
-        if (OnHome == home) return;
-        SetDrawerOpen(false, animate: false);
-        _showingPreview = !home;
-        if (home)
-        {
-            _centerCard!.BringToFront();
-            _centerCard.Visible = true;
-            if (!_inDetails) _previewPanel.Dock = DockStyle.None;
-        }
-        else
-        {
-            GoHome(HomePage.Desktop);
-            _previewPanel.Dock = DockStyle.Fill;
-            _centerCard!.Visible = false;
-            _previewPanel.BringToFront();
-        }
+        if (_previewHost == null || _showingPreview || _previewDismissed) return;
+        _showingPreview = true;
+        _previewHost.Text = _accountHome ? _rdpCaption : Text;
+        _previewHost.Show();
         PositionSettingsDrawer();
-        Invalidate(new Rectangle(0, 0, ClientSize.Width, Padding.Top));
+        SyncGameMouse();
+        if (_watchGuard) FocusWatchSurface();
     }
 
-    /// <summary>首次进入自动显示预览。返回详情后保持页面，直到用户重新进入或 Windows 要求登录。</summary>
+    /// <summary>登录或解锁时保留 Windows 界面供用户继续，避免失去进入入口或意外断开。</summary>
+    internal void CloseSessionView()
+    {
+        if (!_homeLive && _keepPreviewRunning) _previewHost?.MinimizePreview();
+        else HideSessionWindow();
+    }
+
+    /// <summary>关掉画面保留已核验的连接。下次轮询不弹回窗口，仍可从账户页进入。</summary>
+    private void HideSessionWindow()
+    {
+        if (_previewHost == null || !_showingPreview) return;
+        _previewDismissed = true;
+        _showingPreview = false;
+        ReleasePreviewInput();
+        _gameMouse.Stop();
+        _childShortcut.Stop();
+        DismissShortcut();
+        SetDrawerOpen(false, animate: false);
+        _watchSurface.Visible = false;
+        _previewHost.ActiveControl = null;
+        _previewHost.HideFrame();
+        HostConnectionOptions(false);
+    }
+
+    /// <summary>只在首次显示桌面或需要 Windows 登录时展示预览，首页保持自己的导航状态。</summary>
     private void SyncHomeSurface(bool showDesktop)
     {
-        bool live = showDesktop && _desktopReady && _displaySession != null && _accounts.Problem == null &&
+        _homeLive = showDesktop && _desktopReady && _displaySession != null && _accounts.Problem == null &&
             _previewPanel.PreviewControl.VerifiedConnectionTarget == _displaySession && _displayAccount == _connectingAccount;
-        if (!live) _inDetails = false;
-        _homeLive = live;
-        _detailsButton!.Visible = live && !_inDetails;
-        _assistantRow.Enabled = live && AssistantEnabled && !_restricted;
-        ShowHomeSurface(!showDesktop || _inDetails);
+        _assistantRow.Enabled = _homeLive && AssistantEnabled && !_restricted;
+        if (_previewPanel.IsPresentingChildSignIn) _previewDismissed = false;
+        if (showDesktop) ShowSessionWindow();
+        else { HideSessionWindow(); _previewDismissed = false; }
         if (_watchGuard && _showingPreview) FocusWatchSurface();
         if (_reconnectSurface?.Visible == true) _reconnectSurface.Visible = false;
     }
@@ -80,7 +97,7 @@ internal sealed partial class ParchmentPreviewForm
     private readonly Queue<(string Text, LogLevel Level, Color Color)> _homeLog = [];
     private LogLevel? _logChoice;
 
-    /// <summary>首页单独显示完整活动日志，可筛选、复制或打开原日志目录。</summary>
+    /// <summary>首页单独显示完整活动日志，可筛选或打开原日志目录。</summary>
     private void BuildHomeLog()
     {
         var log = new Panel();
@@ -89,7 +106,7 @@ internal sealed partial class ParchmentPreviewForm
         var buttons = new List<(HomeLink Link, LogLevel? Filter)>();
         foreach (var (title, filter) in new[] { (UiText.HomeLogAll, (LogLevel?)null), (UiText.HomeLogWarn, LogLevel.Warning), (UiText.HomeLogError, LogLevel.Error) })
         {
-            var button = new HomeLink(title, _bodyFont, _drawerArrowFont, _labelFont, "", (_, _) =>
+            var button = new HomeLink(title, _bodyFont, _drawerArrowFont, _labelFont, HomeIcon.None, (_, _) =>
             {
                 if (_logChoice == filter) return;
                 _logChoice = filter;
@@ -102,14 +119,6 @@ internal sealed partial class ParchmentPreviewForm
             DrawerMetrics.Bind(button, () => button.Size = new(TextRenderer.MeasureText(title, button.Font).Width + button.LogicalToDeviceUnits(22), button.LogicalToDeviceUnits(34)));
             bar.Controls.Add(button);
         }
-        var copy = MakePaperCommand(UiText.Copy, (_, _) =>
-        {
-            if (_eventLog is not { TextLength: > 0 } view) return;
-            try { Clipboard.SetText(view.SelectionLength > 0 ? view.SelectedText : view.Text); }
-            catch (System.Runtime.InteropServices.ExternalException ex) { ShowError(UiText.Copy, ex); }
-        });
-        copy.MinimumSize = new Size(78, 34);
-        bar.Controls.Add(copy);
         bar.Controls.Add(new ActivityLogInfoButton(_drawerArrowFont, _labelFont, _activityLog.OpenDirectory));
         _eventLog = new ActivityLogView { AccessibleName = UiText.ActivityLog, Font = _bodyFont };
         log.Controls.Add(new PaperTextFrame(_eventLog));

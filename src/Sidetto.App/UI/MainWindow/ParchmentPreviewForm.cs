@@ -2,12 +2,12 @@
  * 文件名称：ParchmentPreviewForm.cs
  * 文件职责：
  *   装配预览面板与桌面功能模块，协调窗口事件、状态轮询和界面刷新。
- *   未连接时显示环境检查；连接时由原生 RDP 面板占满铜框和标题栏以内的区域。
+ *   账户首页保留在主窗；连接时由独立铜框窗口承载原生 RDP 面板。
  *   功能完整性：与 ClassicPreviewForm 保持功能对等，不裁减任何会话操作。
  *
  * 安全边界：
  *   - 保存前交给 Windows 验证，保存项由当前用户的 Windows 凭据管理器保管，连接时交给本机 RDP 控件。
- *   - 关闭已连接的预览前确认注销目标，由 Windows 再核对父子关系。
+ *   - 关闭预览只收起画面；退出应用时确认注销目标，由 Windows 再核对父子关系。
  *   - 不在标题、日志或控件 Text 中暴露密码。
  */
 
@@ -25,7 +25,7 @@ using Sidetto.Windows.RemoteDesktop;
 namespace Sidetto.App;
 
 /// <summary>羊皮纸剪纸风格的子会话预览窗口。</summary>
-internal sealed partial class ParchmentPreviewForm : Form
+internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
 {
     private static readonly Color CardLight   = Color.FromArgb(244, 238, 224);
     private static readonly Color TextOnLight = Color.FromArgb(72,  48,  48);  // 浅底文字
@@ -50,15 +50,14 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly AccountPreviewPreferences _accountPreferences;
     private IPreviewPreferences _connectionPreferences;
     private readonly ChildSessionPreviewPanel _previewPanel;
+    private readonly PreviewHostWindow? _previewHost;
+    // 账户主页保持纯品牌标题；连接状态标题只给独立的 RDP 画面窗口。
+    private string _rdpCaption = Program.DisplayName;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
 
     // ── UI 控件引用 ───────────────────────────────────────────────────────
     private Panel?  _centerCard;
-    private PaperSurface? _homePaper;
     private ReconnectSurface? _reconnectSurface;
-    private Panel?  _settingsDrawer;       // 右侧滑出设置抽屉
-    private DrawerCollapseTab? _drawerTab;
-    private Panel?  _workspace;
     private Label?  _systemText;
     private EditionIndicator? _editionIndicator;
     private Label?  _checkCapabilityIcon;
@@ -105,6 +104,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private readonly Font _titleFont = TheatreTypography.Create(19, FontStyle.Bold);
     private readonly Font _drawerTitleFont = TheatreTypography.Create(13, FontStyle.Bold);
     private readonly Font _drawerArrowFont = new("Segoe MDL2 Assets", 12F);
+    private readonly Font _captionFont = TheatreTypography.Create(9.5f);
     private readonly Font _sectionFont = TheatreTypography.Create(11, FontStyle.Bold);
     private readonly Font _bodyFont = TheatreTypography.Create(11);
     private readonly Font _labelFont = TheatreTypography.Create(9);
@@ -155,7 +155,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             else _previewPanel.PreviewControl.ConnectPreview(credentials);
         });
         _vault = vault ?? AccountVault.Windows(credentialStore);
-        _showAccountDialog = showAccountDialog ?? (dialog => dialog.ShowDialog(this));
+        _showAccountDialog = showAccountDialog ?? (dialog => dialog.ShowDialog(DialogHost));
         _credentialCheck = credentialCheck ?? new();
         _credentialGuide = new(settingsKey);
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
@@ -171,6 +171,12 @@ internal sealed partial class ParchmentPreviewForm : Form
         ResizeRedraw = true;
 
         BuildWindowFrame();
+        if (_accountHome)
+        {
+            _previewHost = new PreviewHostWindow(this);
+            WindowSizeMemory.Attach(_previewHost, settingsKey, "SessionWindowSize");
+            FixHomeSize(work);
+        }
         BuildLayout();
         _previewPanel.PreviewControl.ConnectionNotice += OnRdpNotice;
         InitializePreviewInput();
@@ -201,8 +207,16 @@ internal sealed partial class ParchmentPreviewForm : Form
             _updateLifetime.Dispose();
             _refreshTimer.Dispose();
             _commandHints.Dispose();
+            // 预览窗在主窗 Dispose 之前关闭，先停止接收控件释放时的断开通知。
+            _previewPanel.PreviewControl.ConnectionNotice -= OnRdpNotice;
+            _previewHost?.CloseFromOwner();
         };
     }
+
+    /// <summary>连接画面所在的顶层窗口，供焦点和游戏鼠标保持正确的窗口归属。</summary>
+    private BronzeFramedForm PreviewOwner => (BronzeFramedForm?)_previewHost ?? this;
+
+    private Form DialogHost => _wing?.ContainsFocus == true ? _wing : PreviewOwner.ContainsFocus ? PreviewOwner : this;
 
     /// <summary>切回仍在使用的主窗时刷新凭据并处理延后的更新提示；关闭期间的焦点归还不触发刷新。</summary>
     private void RefreshOnActivation(object? sender, EventArgs e)
@@ -219,7 +233,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         base.OnHandleCreated(e);
         if (_registerDesktopKeys) RegisterSettingsHotkey();
         RegisterSessionChanges();
-        InstallSessionMenu();
+        InstallSessionMenu(Handle);
         ConfigureFrameCompositor();
         UpdateFrameGeometry();
     }
@@ -231,10 +245,8 @@ internal sealed partial class ParchmentPreviewForm : Form
         Panel mainContainer = new() { Dock = DockStyle.Fill, BackColor = CardLight };
         _workspace = mainContainer;
 
-        // 预览面板始终存在于控件树中，让 AxHost 能在首次连接前创建句柄。
-        // 未连接时由中央卡片浮盖遮住它；不用 Visible=false 阻断 CreateControl。
-        // 首页完全盖住预览。保留有效大小和原生句柄，展示连接画面时再跟随窗口拉伸。
-        _previewPanel.Dock = DockStyle.None;
+        // 从准备到断开始终使用同一宿主和原生句柄，不在两个窗口之间搬动 ActiveX。
+        _previewPanel.Dock = _accountHome ? DockStyle.Fill : DockStyle.None;
         _previewPanel.Size = mainContainer.ClientSize;
         _previewPanel.BorderStyle = BorderStyle.None;
         mainContainer.Controls.Add(_previewPanel);
@@ -251,18 +263,28 @@ internal sealed partial class ParchmentPreviewForm : Form
 
         // 中央卡片（未连接时）
         _centerCard = BuildCenterCard();
-        mainContainer.Controls.Add(_centerCard);
-        _centerCard.BringToFront();
+        if (_previewHost != null)
+        {
+            _previewHost.Mount(mainContainer);
+            FrameContent = _centerCard;
+            Controls.Add(_centerCard);
+        }
+        else
+        {
+            FrameContent = mainContainer;
+            Controls.Add(mainContainer);
+            mainContainer.Controls.Add(_centerCard);
+            _centerCard.BringToFront();
+        }
+        // 主页在窗口框架建立后才装入内容；立即应用与当前铜框几何一致的内沿 Region。
+        UpdateFrameGeometry();
         // 拖动途中也可能完成连接。显示状态一变就撤下纸缘，让原生画面或抽屉完整露出。
         _centerCard.VisibleChanged += (_, _) =>
         {
-            _borderDrag?.Finish(cancel: false);
-            RestorePaintedRim();
-            UpdateFrameGeometry();
+            FinishFrameChange();
         };
         _drawerMotion.Tick += AdvanceDrawer;
         mainContainer.Resize += (_, _) => PositionSettingsDrawer();
-        Controls.Add(mainContainer);
     }
 
     /// <summary>将会话检查和操作居中排在整张纸面上，保持中文字段和值便于扫读的行宽。</summary>
@@ -422,7 +444,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     }
 
     /// <summary>在纸面设置栏中建立实际的分辨率、缩放、比例与声音控件。</summary>
-    private Panel BuildCompactSettingsPanel()
+    private Panel BuildCompactSettingsPanel(SettingsList? input = null)
     {
         SettingsList p = new();
 
@@ -463,7 +485,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         p.AddRow(_muteAudioToggle);
         var clipboard = new SettingsSwitch(UiText.ShareClipboard, _bodyFont,
             new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.ShareClipboard, UiText.ClipboardTip));
-        var input = _accountHome ? _inputOptions = new SettingsList() : p;
+        input ??= p;
         input.AddRow(clipboard);
         _sharing = new(_previewPanel.PreviewControl, _previewPreferences, _muteAudioToggle, clipboard,
             (message, level) => AppendLog(message, level));
@@ -543,7 +565,7 @@ internal sealed partial class ParchmentPreviewForm : Form
         _accountHelp.Visible = false;
         heading.Controls.Add(_accountHelp, 2, 0);
         layout.Controls.Add(heading, 0, 0);
-        _drawerPages = new Panel { Dock = DockStyle.Fill };
+        _drawerPages = new SettingsPageHost(SettingsDensity.Compact) { Dock = DockStyle.Fill };
         DrawerMetrics.Margin(_drawerPages, 0, 7, 0, 8);
         PaperScrollPage overview = new();
         _overview = overview;
@@ -563,6 +585,14 @@ internal sealed partial class ParchmentPreviewForm : Form
         session.Controls.Add(SectionHeading(UiText.CurrentSession, compact: true));
         SettingsList commands = new();
         commands.AddRow(CreateWatchSwitch());
+        if (_accountHome)
+        {
+            _assistantRow = new SettingsActionRow(UiText.ShowAssistant, _bodyFont, (_, _) =>
+            {
+                if (!_restricted && AssistantEnabled && _desktopReady) _assistant?.RequestOpen();
+            }) { Enabled = false };
+            commands.AddRow(_assistantRow);
+        }
         _disconnectCommand = new SettingsActionRow(UiText.Disconnect, _bodyFont, DisconnectPreview);
         _logoffCommand = new SettingsActionRow(UiText.SignOutAction, _bodyFont, LogoffChildSession);
         _logoffCommand.ForeColor = Color.FromArgb(137, 65, 52);
@@ -570,10 +600,6 @@ internal sealed partial class ParchmentPreviewForm : Form
         commands.AddRow(_logoffCommand);
         session.Controls.Add(commands);
         options.Controls.Add(session);
-        _boundaryNotice = SettingsCaption.Footnote(UiText.CrossUnavailable, _labelFont);
-        _boundaryNotice.Visible = false;
-        options.Controls.Add(_boundaryNotice);
-        options.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true));
         if (_accountHome)
         {
             BuildLiveOptions(options);
@@ -581,6 +607,10 @@ internal sealed partial class ParchmentPreviewForm : Form
             layout.Controls.Add(_drawerPages, 0, 1);
             return drawer;
         }
+        _boundaryNotice = SettingsCaption.Footnote(UiText.CrossUnavailable, _labelFont);
+        _boundaryNotice.Visible = false;
+        options.Controls.Add(_boundaryNotice);
+        options.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true));
         options.Controls.Add(BuildCompactSettingsPanel());
         options.Controls.Add(SettingsCaption.Footnote(
             UiText.DisplayHint, _labelFont));
@@ -629,11 +659,10 @@ internal sealed partial class ParchmentPreviewForm : Form
     private const int SectionGap = 12;
 
     /// <summary>在相邻设置组之间增加留白。页首、固定日志及自带外间距的组合标题使用紧凑上边距。</summary>
-    private Label SectionHeading(string text, bool compact = false)
+    private Label SectionHeading(string text, bool compact = false, int bottomGap = 8)
     {
-        SettingsCaption caption = new() { Text = text, AutoSize = true, Font = _sectionFont,
-            Anchor = AnchorStyles.Left, ForeColor = TextOnLight };
-        DrawerMetrics.Margin(caption, PaperFieldSurface.TextInset, compact ? 4 : 4 + SectionGap, 0, 8);
+        SectionHeadingCaption caption = new(text, _sectionFont) { ForeColor = TextOnLight };
+        DrawerMetrics.Margin(caption, 0, compact ? 4 : 4 + SectionGap, 0, bottomGap);
         return caption;
     }
 
@@ -649,9 +678,9 @@ internal sealed partial class ParchmentPreviewForm : Form
     }
 
     /// <summary>只释放设置输入行的编辑焦点，文本框和数字框随后都可通过点击或 Tab 再次进入。</summary>
-    private void ReleaseFieldFocus()
+    internal void ReleaseFieldFocus()
     {
-        Form host = _wing?.ContainsFocus == true ? _wing : this;
+        Form host = DialogHost;
         for (Control? current = host.ActiveControl; current != null; current = current.Parent)
         {
             if (current is not SettingsInputRow) continue;
@@ -784,7 +813,9 @@ internal sealed partial class ParchmentPreviewForm : Form
                 _accounts.Check(credentials);
             }, _accountHome ? null : AccountOptions(), retained: _accounts.HasSession,
             deleteAccount: !_accountHome && _accounts.Separate && !_accounts.HasSession && _accounts.Administrator is bool admin
-                ? () => DeleteAccount(target, admin) : null);
+                ? () => DeleteAccount(target, admin) : null,
+            loginHeading: _accountHome ? SectionHeading(UiText.Credentials, compact: true) : null,
+            management: _accountHome ? BuildManagement(target) : null);
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
     }
@@ -1046,7 +1077,7 @@ internal sealed partial class ParchmentPreviewForm : Form
             ObserveRemoteControl(parent, verifiedTarget);
             SyncAssistant(child, verifiedTarget);
             if (!_accountHome && _connectButton != null)
-                _connectButton.Enabled = _accounts.Problem == null && enabled && _rdpPrepared && disconnected && !_remoteControl.Active;
+                _connectButton.Enabled = _accounts.Problem == null && ConnectionEnvironmentReady && disconnected && !_remoteControl.Active;
             UpdateSettingsAvailability(prev);
             if (_registeredForSessions && ParentRecoveryEnabled)
                 _recovery.Observe(parent, verifiedTarget);
@@ -1086,7 +1117,8 @@ internal sealed partial class ParchmentPreviewForm : Form
             _accountNotice.Visible = true;
             _displayAccount = null;
             if (_drawerChild is InlineCredentialEditor or AccountEditor) LeaveDrawerPage();
-            _loginRow.Enabled = _credentialsRow!.Enabled = false;
+            if (_loginRow != null) _loginRow.Enabled = false;
+            if (_credentialsRow != null) _credentialsRow.Enabled = false;
             if (_lastPollError != ex.Message) AppendLog(string.Format(UiText.SessionReadError, ex.Message), LogLevel.Error);
             _lastPollError = ex.Message;
             if (capability is null) UpdateCapabilityCheck(null);
@@ -1110,11 +1142,12 @@ internal sealed partial class ParchmentPreviewForm : Form
     private static void UpdateCheckItem(Label? icon, Label? text, CheckResult result, string label)
     {
         if (icon == null || text == null) return;
+        icon.Tag = result;
         (icon.Text, icon.ForeColor) = result switch
         {
             CheckResult.Ok      => ("✓", Color.FromArgb(100, 140, 108)),
             CheckResult.Error   => ("✗", Color.FromArgb(150, 80, 72)),
-            CheckResult.Warn    => ("◐", Color.FromArgb(192, 144, 72)),
+            CheckResult.Warn    => ("!", Color.FromArgb(185, 124, 26)),
             _                   => ("○", Color.FromArgb(168, 144, 108)),
         };
         text.Text = label;
@@ -1163,7 +1196,13 @@ internal sealed partial class ParchmentPreviewForm : Form
                 _ => CheckResult.Pending,
             }, status);
         string account = _accounts.HasSession && _accounts.Problem == null ? _accounts.Selected.Name + " · " : "";
-        Text = $"{Program.DisplayName} — {account}{status}";
+        _rdpCaption = $"{Program.DisplayName} — {account}{status}";
+        if (_accountHome)
+        {
+            Text = Program.DisplayName;
+            if (_previewHost != null) _previewHost.Text = _rdpCaption;
+        }
+        else Text = _rdpCaption;
     }
 
     /// <summary>在 ActiveX 开始拆除原画面前先绘制进度，避免第一轮状态轮询前露出空白。</summary>
@@ -1180,6 +1219,12 @@ internal sealed partial class ParchmentPreviewForm : Form
     private void ShowReconnect(string status, string detail)
     {
         _awaitingReconnect = true;
+        if (_accountHome)
+        {
+            _homeLive = false;
+            _previewDismissed = false;
+            ShowSessionWindow();
+        }
         if (_reconnectSurface == null)
         {
             _reconnectSurface = new(_titleFont, _bodyFont, (sender, e) =>
@@ -1191,9 +1236,15 @@ internal sealed partial class ParchmentPreviewForm : Form
         if (!_reconnectSurface.Visible)
         {
             SetDrawerOpen(false, animate: false);
-            if (_previewPanel.ContainsFocus) ActiveControl = null;
+            if (_previewPanel.ContainsFocus) PreviewOwner.ActiveControl = null;
         }
-        Text = $"{Program.DisplayName} — {status}";
+        _rdpCaption = $"{Program.DisplayName} — {status}";
+        if (_accountHome)
+        {
+            Text = Program.DisplayName;
+            if (_previewHost != null) _previewHost.Text = _rdpCaption;
+        }
+        else Text = _rdpCaption;
         _reconnectSurface.Present(status, detail);
     }
 
@@ -1336,7 +1387,7 @@ internal sealed partial class ParchmentPreviewForm : Form
     private void ShowError(string title, Exception ex)
     {
         AppendLog(string.Format(UiText.Detail, title, ex.Message), LogLevel.Error);
-        PaperDialog.Tell(this, title, ex.Message, error: true);
+        PaperDialog.Tell(DialogHost, title, ex.Message, error: true);
     }
 
     /// <summary>只将已知的会话、配置和系统调用失败转为界面提示。</summary>

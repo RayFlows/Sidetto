@@ -135,7 +135,7 @@ internal static partial class LiveInputSwitchCheck
         var mouse = controls.OfType<CheckBox>().Single(c => c.Text == "游戏鼠标模式（实验版）");
         var log = controls.OfType<ActivityLogView>().Single();
         var collapse = controls.OfType<DrawerCollapseTab>().Single();
-        var hotkeyEntry = controls.OfType<SettingsActionRow>().Single(c => c.Text == "全局快捷键设置");
+        var hotkeyEntry = controls.OfType<SettingsActionRow>().Single(c => c.Text == UiText.GlobalShortcuts);
         int result = 1;
         window.Shown += async (_, _) =>
         {
@@ -187,7 +187,7 @@ internal static partial class LiveInputSwitchCheck
                 Console.WriteLine("默认组合从真实 RDP 画面打开侧栏，切出窗口与按住 Alt 均归还光标。");
 
                 hotkeyEntry.PerformClick();
-                var hotkey = Descendants(window).OfType<Button>().Single(c => c.AccessibleName == "打开高级设置的快捷键");
+                var hotkey = Descendants(window).OfType<Button>().Single(c => c.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix);
                 hotkey.PerformClick();
                 await PressShortcutAsync(() => hotkey.ContainsFocus, Keys.LControlKey, Keys.LMenu, Keys.LShiftKey, Keys.F9);
                 await WaitAsync(() => window.RegisteredChildShortcuts.Contains(Keys.Control | Keys.Alt | Keys.Shift | Keys.F9));
