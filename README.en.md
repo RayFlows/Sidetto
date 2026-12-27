@@ -111,6 +111,6 @@ Install the .NET 10 SDK on Windows x64 and run these commands from the repositor
 
 ```powershell
 dotnet build Sidetto.slnx -c Release
-dotnet test  Sidetto.slnx -c Release --no-build
+dotnet test --solution Sidetto.slnx -c Release --no-build
 dotnet run --project src/Sidetto.App -c Release --no-build
 ```

@@ -1,6 +1,6 @@
 # 改完之后怎么测？
 
-先在仓库根目录运行下面两条命令。提交到 `main` 的 PR 也会在 Windows 上[跑一遍这两条命令](../.github/workflows/windows-pr-check.yml)。
+先在仓库根目录运行下面两条命令。提交到 `develop` 和 `main` 的 PR 也会在 Windows 上[跑一遍这两条命令](../.github/workflows/windows-pr-check.yml)。
 
 ```powershell
 dotnet build Sidetto.slnx -c Release
@@ -32,7 +32,7 @@ dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUA
 
 ```powershell
 $env:SIDETTO_TEST_TRANSPORT = '1'
-dotnet test Sidetto.slnx -c Release --no-build
+dotnet test --solution Sidetto.slnx -c Release --no-build
 ```
 
 关掉这个 PowerShell 窗口后，下次打开就不用专门去关这个选项了。

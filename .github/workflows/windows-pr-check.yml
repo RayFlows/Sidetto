@@ -1,8 +1,8 @@
-# 文件职责：在 Windows 上构建并测试提交到 main 的 PR，向分支保护规则提供稳定的检查名称。
+# 文件职责：在 Windows 上构建并测试提交到 develop 和 main 的 PR，向分支保护规则提供稳定的检查名称。
 name: Windows PR CI
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
         run: dotnet build Sidetto.slnx -c Release
 
       - name: 运行测试
-        run: dotnet test Sidetto.slnx -c Release --no-build
+        run: dotnet test --solution Sidetto.slnx -c Release --no-build
 
       - name: 离线验证发行附件、镜像首页和签名清单
         shell: pwsh
