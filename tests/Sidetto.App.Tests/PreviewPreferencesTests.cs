@@ -21,19 +21,20 @@ public sealed class PreviewPreferencesTests
     [TestCleanup]
     public void CleanUp() => Registry.CurrentUser.DeleteSubKey(Key, false);
 
-    /// <summary>旧版没有游戏鼠标记录。两种模式分别保存，观看期间暂停游戏鼠标仍保留原选择。</summary>
+    /// <summary>旧版没有游戏鼠标记录。观看选择按请求传递，保留游戏鼠标的原选择。</summary>
     [TestMethod]
     public void GameMouseSurvivesWatchModeAndUpgrade()
     {
         var first = new PreviewPreferences(Key);
         Assert.IsFalse(first.GameMouse);
         Assert.IsTrue(first.SaveGameMouse(true));
-        Assert.IsTrue(first.SaveWatchMode(true));
+        using var key = Registry.CurrentUser.CreateSubKey(Key);
+        key.SetValue("WatchMode", 1);
         var next = new PreviewPreferences(Key);
-        Assert.IsTrue(next.WatchMode && next.GameMouse);
+        Assert.IsTrue(next.GameMouse);
         Assert.IsTrue(next.SaveGameMouse(false));
         Assert.IsFalse(new PreviewPreferences(Key).GameMouse);
-        Assert.IsTrue(new PreviewPreferences(Key).WatchMode);
+        Assert.AreEqual(1, key.GetValue("WatchMode"));
     }
 
     /// <summary>读取旧版自定义尺寸，切换不同预设后保留最近一次输入的宽高，包括另一窗口刚刚提交的值。</summary>
@@ -97,20 +98,19 @@ public sealed class PreviewPreferencesTests
         Assert.AreEqual(Keys.None, restored.GameMouseKey);
     }
 
-    /// <summary>观看开关、两个提醒和两个快捷键分开保存，清除其中一项不影响另一项。</summary>
+    /// <summary>仅保存两个提醒和两个快捷键，清除其中一项不影响另一项。</summary>
     [TestMethod]
     public void WatchPreferencesRemainIndependent()
     {
         var initial = new PreviewPreferences(Key);
-        Assert.IsFalse(initial.WatchMode);
         Assert.AreEqual(Keys.Control | Keys.Alt | Keys.W, initial.WatchModeKey);
         Assert.AreEqual(Keys.Control | Keys.Alt | Keys.G, initial.GameMouseKey);
-        Assert.IsTrue(initial.SaveWatchMode(true));
         Assert.IsTrue(initial.SaveWatchModeKey(Keys.None));
         Assert.IsTrue(initial.SaveGameMouseKey(Keys.F8));
         Assert.IsTrue(initial.SuppressReminder(mousePause: true));
         var saved = new PreviewPreferences(Key);
-        Assert.IsTrue(saved.WatchMode);
+        using var stored = Registry.CurrentUser.OpenSubKey(Key);
+        Assert.IsNull(stored!.GetValue("WatchMode"));
         Assert.IsTrue(saved.HideMousePauseReminder);
         Assert.IsFalse(saved.HideWatchClickReminder);
         Assert.AreEqual(Keys.None, saved.WatchModeKey);

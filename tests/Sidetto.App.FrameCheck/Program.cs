@@ -16,6 +16,10 @@ namespace Sidetto.App.FrameCheck;
 
 internal static class Program
 {
+    /// <summary>只在使用临时目录的测试中等待日志句柄释放，包括断言中断后由 using 关闭窗口的情形。</summary>
+    internal static void DrainLogOnDispose(ParchmentPreviewForm window) =>
+        window.Disposed += (_, _) => window.CompleteLogging().GetAwaiter().GetResult();
+
     /// <summary>为专门测内侧抽屉的用例模拟靠右停放。三种入口和自动换边另用真实屏幕工作区验收。</summary>
     internal static Rectangle RightEdge(Rectangle bounds)
     {
@@ -39,6 +43,11 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         if (args is ["--language", "en-US" or "zh-CN", var images])
             return LanguageCheck.Run(args[1], images);
+        if (args is ["--account-home-en", var englishHomeImage])
+        {
+            DisplayLanguage.Apply(DisplayLanguage.English);
+            return AccountHomeCheck.Run(englishHomeImage);
+        }
         if (args is ["--standard"] && Guid.TryParseExact(Environment.GetEnvironmentVariable(LanguageCheck.RestartCheck), "N", out var restartId))
             return LanguageCheck.Reopen(restartId);
         if (args is ["--installer-home", var install] && Guid.TryParseExact(install, "D", out var installerTrial))
@@ -54,8 +63,14 @@ internal static class Program
         if (args is ["--live-uu", var child, var runKey] && uint.TryParse(child, out uint childId) &&
             childId is > 0 and < uint.MaxValue && Guid.TryParseExact(runKey, "N", out var uuRun))
             return UuRecoveryCheck.Run(new SessionId(childId), uuRun);
-        if (args is ["--rdp-activity-log"]) return SettingsInteractionCheck.CheckRdpActivityLog();
+        if (args is ["--rdp-activity-log"])
+        {
+            int classic = SettingsInteractionCheck.CheckRdpActivityLog();
+            return classic != 0 ? classic : AccountHomeCheck.CheckConnectionScenarios(activityLog: true);
+        }
         if (args is ["--home-session", var homeImage]) return SettingsInteractionCheck.CheckHomeSession(homeImage);
+        if (args is ["--account-home", var accountImage]) return AccountHomeCheck.Run(accountImage);
+        if (args is ["--account-home-live"]) return AccountHomeCheck.Run("", interactive: true);
         if (args is ["--reconnect", var reconnectImage]) return ReconnectCheck.CheckSurface(reconnectImage);
         if (args is ["--privilege-drawer", var drawerImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(drawerImage);
         if (args is ["--info-surface", var infoImage]) return SettingsInteractionCheck.CheckPrivilegeAndConnect(infoImage, infoOnly: true);
@@ -67,9 +82,9 @@ internal static class Program
         if (args is ["--settings-hotkey"]) return HotkeyInteractionCheck.Run();
         if (args is ["--shortcut-feedback", var feedbackImage]) return ShortcutFeedbackCheck.Run(feedbackImage);
         if (args is ["--live-watch"]) return LiveInputSwitchCheck.RunWatch(null);
-        if (args is ["--live-sharing"]) return LiveInputSwitchCheck.RunSharing(null);
-        if (args is ["--live-sharing", var childNumber] && uint.TryParse(childNumber, out uint existing) && existing > 0)
-            return LiveInputSwitchCheck.RunSharing(new SessionId(existing));
+        if (args is ["--live-sharing" or "--live-clipboard"]) return LiveInputSwitchCheck.RunSharing(null, args[0] == "--live-sharing");
+        if (args is ["--live-sharing" or "--live-clipboard", var childNumber] && uint.TryParse(childNumber, out uint existing) && existing > 0)
+            return LiveInputSwitchCheck.RunSharing(new SessionId(existing), args[0] == "--live-sharing");
         if (args is ["--sharing-target", var number, var operation, var marker] &&
             int.TryParse(number, out int actual) && Guid.TryParseExact(marker, "N", out var test))
             return LiveInputSwitchCheck.SharingTarget(actual, operation, test);
@@ -125,12 +140,24 @@ internal static class Program
         bool drawerLayout = args.FirstOrDefault() == "--drawer-layout";
         bool entryStyles = args.FirstOrDefault() == "--settings-entry";
         bool wingResize = args is ["--wing-resize"] or ["--wing-resize", _];
-        var firstUse = wingResize || entryStyles || homeLayout || drawerLayout || captionButtons || args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
+        bool simulatedResize = args is ["--connected-resize"];
+        // 抽屉和预览布局都使用模拟的 1 号主桌面，必须提供相同的账户归属，也不占用桌面快捷键。
+        bool simulatedAccount = simulatedResize || drawerLayout;
+        var firstUse = wingResize || entryStyles || homeLayout || drawerLayout || captionButtons || simulatedResize ||
+            args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
         long buildStart = Stopwatch.GetTimestamp();
         string preferenceKey = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
-        using ParchmentPreviewForm window = new(vault, logDirectory, folder => { openedFolder = folder; folderOpenCount++; },
+        // 让 1080p 的基本会话也能分别测到缩小和放大，只修改本轮临时设置。
+        if (liveAdaptive && work.Height < 1300)
+        {
+            var display = new PreviewPreferences(preferenceKey);
+            if (!display.SaveDisplay(new(new(1280, 720), display.Display.ScalingMode, true), custom: false))
+                throw new InvalidOperationException("无法设置缩放验收分辨率。");
+        }
+        using ParchmentPreviewForm window = new(vault, logDirectory, folder => { openedFolder = folder; Interlocked.Increment(ref folderOpenCount); },
             pollSessions: !wingResize && !entryStyles && !homeLayout && !drawerLayout && !captionButtons && args is not ["--connected-resize"], sessionInspector: firstUse,
             enableChildSessions: firstUse is null ? null : firstUse.EnableAsync, settingsKey: preferenceKey,
+            localAccounts: simulatedAccount ? new FrameAccounts() : null, registerDesktopKeys: !simulatedAccount,
             credentialCheck: new(_ => Task.CompletedTask)) { StartPosition = FormStartPosition.Manual, TopMost = true,
             Bounds = initial, SettingsWorkArea = entryStyles || wingResize ? Screen.GetWorkingArea : RightEdge };
         window.Disposed += (_, _) => Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(preferenceKey, false);
@@ -194,6 +221,9 @@ internal static class Program
                 window.Location = new Point(work.Left + (work.Width - window.Width) / 2, work.Top + (work.Height - window.Height) / 2);
                 Settle();
                 int result = SettingsInteractionCheck.Run(window, firstUse!, args.ElementAtOrDefault(1));
+                if (!SpinWait.SpinUntil(() => Volatile.Read(ref folderOpenCount) >= 2, 3000))
+                    throw new InvalidOperationException("等待两个日志目录入口完成超时。");
+                window.CompleteLogging().GetAwaiter().GetResult();
                 if (folderOpenCount != 2 || openedFolder != logDirectory ||
                     !File.ReadAllText(Directory.GetFiles(logDirectory, "*.log").Single()).Contains("测试日志"))
                     throw new InvalidOperationException("气泡链接与本次日志写入目录不符，或日志未写入。");
@@ -239,7 +269,8 @@ internal static class Program
         Settle();
         using Bitmap light = Capture(window);
         passed &= CheckCorners(dark, light, window.DeviceDpi);
-        if (passed && args.Length == 1) light.Save(args[0], System.Drawing.Imaging.ImageFormat.Png);
+        // 保留实际合成图，即使当前桌面不允许验收进程切换前台焦点，也能继续检查圆角像素。
+        if (args.Length == 1) light.Save(args[0], System.Drawing.Imaging.ImageFormat.Png);
         return passed ? 0 : 1;
     }
 
@@ -301,11 +332,12 @@ internal static class Program
         int w = frame.Width, h = frame.Height;
         Color[] colors = [frame.GetPixel(w / 2, inset), frame.GetPixel(inset, h / 2),
             frame.GetPixel(w - 1 - inset, h / 2), frame.GetPixel(w / 2, h - 1 - inset)];
-        bool ok = Form.ActiveForm == expectedActive &&
-            colors.All(c => c.R is >= 95 and <= 180 && c.R - c.B >= 20);
-        Console.WriteLine($"{stage} {ok} 焦点匹配={Form.ActiveForm == expectedActive} " +
+        bool visual = colors.All(c => c.R is >= 95 and <= 180 && c.R - c.B >= 20);
+        bool focus = Form.ActiveForm == expectedActive;
+        Console.WriteLine($"{stage} {visual} 焦点匹配={focus} " +
             $"{string.Join(" ", colors.Select(c => $"{c.R:X2}{c.G:X2}{c.B:X2}"))}");
-        return ok;
+        // 焦点可能被启动验收脚本的 PowerShell 窗口抢走，不把外部前台状态误报为圆角绘制失败。
+        return visual;
     }
 
     /// <summary>仅抽取四条理论圆弧边界上的像素，逐角统计黑白背板之间的中间亮度差。</summary>

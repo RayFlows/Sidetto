@@ -18,8 +18,11 @@ internal sealed partial class StartupRegistrations
     private readonly string _gateDirectory;
     private readonly string _personalFolder;
     private readonly string _commonFolder;
+    private readonly bool _personalOnly;
+    private readonly Func<string, bool, string?, IStartupTaskSurvey> _openTaskSurvey;
     internal string GateDirectory => _gateDirectory;
     internal bool SupportsProtectedTasks { get; }
+    internal bool SupportsIndependentTasks { get; }
     internal static string DefaultGateDirectory => Path.Combine(UserDataMigration.Root, "StartupGate");
     internal static string LegacyGateDirectory => Path.Combine(UserDataMigration.Local, "SideStage", "StartupGate");
     internal string? LegacyDirectory { get; }
@@ -29,42 +32,23 @@ internal sealed partial class StartupRegistrations
     private static readonly string[] Kinds = ["Run", "RunOnce", @"Policies\Explorer\Run"];
     private static readonly RegistryView[] Views = [RegistryView.Registry64, RegistryView.Registry32];
 
-    /// <summary>实际使用当前账户的登记。验收可提供专用注册表树、启动文件夹和代理目录。</summary>
+    /// <summary>实际使用当前账户的登记。隔离验收可提供专用注册表树、启动文件夹、代理目录和任务清单。</summary>
     internal StartupRegistrations(string? versionKey = null, string? gateDirectory = null, string? personalFolder = null,
-        string? commonFolder = null, string? legacyDirectory = null)
+        string? commonFolder = null, string? legacyDirectory = null, bool personalOnly = false,
+        Func<string, bool, string?, IStartupTaskSurvey>? openTaskSurvey = null)
     {
+        if (openTaskSurvey != null && (versionKey == null || gateDirectory == null || personalFolder == null || commonFolder == null))
+            throw new ArgumentException(nameof(openTaskSurvey));
+        _openTaskSurvey = openTaskSurvey ?? ((directory, protect, previous) => new StartupTaskRules(directory, protect, previous));
         _versionKey = versionKey ?? @"Software\Microsoft\Windows\CurrentVersion";
-        SupportsProtectedTasks = versionKey == null && gateDirectory == null && personalFolder == null && commonFolder == null && legacyDirectory == null;
+        _personalOnly = personalOnly;
+        SupportsProtectedTasks = !personalOnly && versionKey == null && gateDirectory == null && personalFolder == null && commonFolder == null && legacyDirectory == null;
         LegacyDirectory = SupportsProtectedTasks ? LegacyGateDirectory : legacyDirectory;
         _gateDirectory = gateDirectory ?? DefaultGateDirectory;
-        _personalFolder = personalFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+        SupportsIndependentTasks = personalOnly && versionKey == null && personalFolder == null && commonFolder == null &&
+            legacyDirectory == null && _gateDirectory == Path.Combine(UserDataMigration.Root, Dispatcher.IndependentDirectory);
+        _personalFolder = personalFolder ?? Dispatcher.PersonalStartupFolder;
         _commonFolder = commonFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
-    }
-
-    /// <summary>枚举真实登记；当前用户共享的两个 Run 视图只列一次，全机的两个独立视图分别列出。</summary>
-    internal IEnumerable<StartupEntry> ReadEntries()
-    {
-        foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
-        foreach (var view in hive == RegistryHive.CurrentUser ? Views.Take(1) : Views)
-        {
-            using var root = RegistryKey.OpenBaseKey(hive, view);
-            foreach (var kind in Kinds)
-            {
-                using var key = root.OpenSubKey(_versionKey + "\\" + kind);
-                if (key == null) continue;
-                foreach (string name in key.GetValueNames())
-                    if (ReadRun(root, key, hive, view, kind, name) is { } row) yield return row;
-            }
-        }
-        foreach (var (source, folder) in new[] { ("Startup", _personalFolder), ("CommonStartup", _commonFolder) })
-        {
-            if (!Dispatcher.LocalPath(folder) || !Directory.Exists(folder)) continue;
-            foreach (var path in Directory.EnumerateFiles(folder))
-            {
-                if (Path.GetFileName(path).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
-                yield return ReadFolder(source, path);
-            }
-        }
     }
 
     /// <summary>从原始值推导可操作性。缓存的图标路径、指纹和只读提示均不能作为写入授权。</summary>
@@ -78,6 +62,8 @@ internal sealed partial class StartupRegistrations
         string? original = managed ? BackupCommand(id!, out type, legacy) : raw;
         string command = type == RegistryValueKind.ExpandString ? Environment.ExpandEnvironmentVariables(original ?? "") : original ?? "";
         bool parsed = Dispatcher.TrySplit(command, out string target, out _);
+        if (parsed && _personalOnly && (hive != RegistryHive.CurrentUser || kind != "Run"))
+            parsed = AdditionalTarget(target);
         string? reason = kind switch { "RunOnce" => UiText.SetupTask, @"Policies\Explorer\Run" => UiText.ManagedByPolicy, _ => null };
         reason ??= TargetReason(target, parsed);
         if (hive == RegistryHive.LocalMachine) reason ??= UiText.SharedEntry;
@@ -112,6 +98,11 @@ internal sealed partial class StartupRegistrations
             if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 return row with { ReadOnlyReason = UiText.ShortcutOnly };
             var link = ReadLink(path);
+            // 公共快捷方式即使恰好指向个人代理，也不能据此访问个人备份或提供恢复开关。
+            if (_personalOnly && source == "CommonStartup")
+                return AdditionalTarget(link.Target)
+                    ? row with { IconPath = link.Target, ReadOnlyReason = TargetReason(link.Target, true) ?? UiText.SharedEntry }
+                    : row with { ReadOnlyReason = UiText.LocalShortcutOnly };
             bool legacy = link.Target.Equals(PreviousGate, StringComparison.OrdinalIgnoreCase);
             string? id = (legacy || link.Target.Equals(Gate, StringComparison.OrdinalIgnoreCase)) && Guid.TryParseExact(link.Arguments, "N", out var value)
                 ? value.ToString("N") : null;
@@ -137,6 +128,8 @@ internal sealed partial class StartupRegistrations
     {
         if (!parsed) return UiText.WindowsManaged;
         string path = Path.GetFullPath(target);
+        if (Path.GetFileName(path).Equals(GateName, StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(path).Equals(LegacyGateName, StringComparison.OrdinalIgnoreCase)) return UiText.WindowsManaged;
         if (path.StartsWith(WindowsFolder + "\\", StringComparison.OrdinalIgnoreCase))
             return Path.GetFileName(path).Equals("SecurityHealthSystray.exe", StringComparison.OrdinalIgnoreCase)
                 ? UiText.SecurityNotification : UiText.SystemFolder;
@@ -167,9 +160,15 @@ internal sealed partial class StartupRegistrations
         true => null, false => UiText.DisabledByWindows, null => UiText.UnknownStartupState
     };
 
+    /// <summary>个人登记读取器只处理自己的 Run 和启动文件夹；任务另按实时定义核验。</summary>
+    internal static bool IsPersonal(StartupEntry entry) => !entry.RequiresAdmin && !entry.LegacyGate &&
+        (entry is { Source: "CurrentUser", Detail: "Run (Registry64)" } or { Source: "Startup", Detail: "StartupFolder" });
+
     /// <summary>在单次变更期间互斥，重新读取真实登记。两个窗口、过期扫描或应用修改都不能覆盖新命令。</summary>
     internal StartupEntry SetAllowed(StartupEntry snapshot, bool allowed, string? confirmedTriggerUser = null)
     {
+        if (_personalOnly && !IsPersonal(snapshot) && !(SupportsIndependentTasks &&
+            IndependentStartupTool.IsPersonalTask(snapshot) && confirmedTriggerUser == null)) throw Stale();
         if (!snapshot.RequiresAdmin)
             return StartupUserAccess.AsUser(() => ChangeRegistration(snapshot, allowed, confirmedTriggerUser));
         if (!SupportsProtectedTasks || snapshot.Source != "Task" || !StartupElevation.IsAdministrator())
@@ -189,7 +188,8 @@ internal sealed partial class StartupRegistrations
         {
             if (snapshot.Source == "Task")
             {
-                using var tasks = new StartupTaskRules(directory, snapshot.RequiresAdmin, snapshot.RequiresAdmin ? null : LegacyDirectory);
+                using var tasks = new StartupTaskRules(directory, snapshot.RequiresAdmin, snapshot.RequiresAdmin ? null : LegacyDirectory,
+                    independent: _personalOnly);
                 return tasks.Change(snapshot, allowed, () =>
                 {
                     if (snapshot.RequiresAdmin) ProtectedStartupStore.Validate(true);
@@ -206,6 +206,7 @@ internal sealed partial class StartupRegistrations
                 if (allowed)
                 {
                     string id = GateId(raw, out bool legacy)!;
+                    if (_personalOnly) PersonalRestore.Backup(Stem(id), [".run", ".expand"]);
                     string original = BackupCommand(id, out var type, legacy) ?? throw Stale();
                     key.SetValue(snapshot.Name, original, type);
                     if (key.GetValueKind(snapshot.Name) != type ||
@@ -236,7 +237,8 @@ internal sealed partial class StartupRegistrations
                 string? backup = null;
                 if (allowed)
                 {
-                    backup = Stem(ReadLink(path).Arguments, snapshot.LegacyGate) + ".lnk";
+                    string stem = Stem(ReadLink(path).Arguments, snapshot.LegacyGate);
+                    backup = _personalOnly ? PersonalRestore.Backup(stem, [".lnk"]) : stem + ".lnk";
                     File.Copy(backup, staged);
                 }
                 else
@@ -315,7 +317,7 @@ internal sealed partial class StartupRegistrations
             bool hasDirectory = true;
             try { _ = File.GetAttributes(directory); }
             catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException) { hasDirectory = false; }
-            if (migrate && !hasDirectory) return;
+            if ((migrate || _personalOnly) && !hasDirectory) return;
             if (protectedStore && hasDirectory) ProtectedStartupStore.Validate(false, legacy);
             if (hasDirectory) CheckDirectory(directory);
             using var mutex = Acquire(directory);
@@ -336,7 +338,9 @@ internal sealed partial class StartupRegistrations
                 }
                 int before = failures.Count;
                 bool complete = true;
-                if (!protectedStore)
+                if (_personalOnly)
+                    PersonalRestore.RestoreLocked(directory, _versionKey, _personalFolder, failures);
+                else if (!protectedStore)
                 {
                     // 直接检查当前用户的真实入口，不遍历全机登记，也不使用展示缓存。
                     using var root = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
@@ -348,8 +352,11 @@ internal sealed partial class StartupRegistrations
                         foreach (var path in Directory.GetFiles(_personalFolder, "*.lnk"))
                             TryRestore(Path.GetFileName(path), () => ReadFolder("Startup", path));
                 }
-                using var tasks = new StartupTaskRules(current, protectedStore, protectedStore ? null : LegacyDirectory);
-                complete &= tasks.VisitManaged(Visit, failures, legacy, confirmed);
+                if (!_personalOnly)
+                {
+                    using var tasks = _openTaskSurvey(current, protectedStore, protectedStore ? null : LegacyDirectory);
+                    complete &= tasks.VisitManaged(Visit, failures, legacy, confirmed);
+                }
                 if (confirmed != null && complete && failures.Count == before)
                 {
                     if (protectedStore && confirmed.Count > 0) ProtectedStartupStore.Validate(false);

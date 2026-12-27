@@ -11,21 +11,33 @@ using Sidetto.StartupGate;
 
 namespace Sidetto.App;
 
-internal sealed class StartupTaskRules : IDisposable
+/// <summary>恢复或迁移时核对代理引用。未能查遍任务时，调用方必须保留旧代理和备份。</summary>
+internal interface IStartupTaskSurvey : IDisposable
 {
-    private readonly dynamic _service;
+    /// <summary>访问引用代理的任务，返回本次枚举是否完整。</summary>
+    bool VisitManaged(Action<StartupEntry> restore, List<string> failures, bool legacy, HashSet<string>? confirmed);
+}
+
+internal sealed class StartupTaskRules : IStartupTaskSurvey
+{
+    private readonly Lazy<object> _service = new(Connect);
+    private dynamic Service => _service.Value;
     private readonly string _sid;
     private readonly string _account;
     private readonly string _directory;
     private readonly bool _protectedStore;
+    private readonly bool _independent;
     private readonly string? _legacyDirectory;
     private string Gate => Path.Combine(_directory, StartupRegistrations.GateName);
     private string? PreviousGate => _legacyDirectory == null ? null : Path.Combine(_legacyDirectory, StartupRegistrations.LegacyGateName);
     private static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
-    /// <summary>连接本机计划任务服务。只接受当前 SID 或当前完整账户名。</summary>
-    internal StartupTaskRules(string directory, bool protectedStore = false, string? legacyDirectory = null)
+    /// <summary>固定当前身份。仅解析已有 XML 时不连接计划任务服务。</summary>
+    internal StartupTaskRules(string directory, bool protectedStore = false, string? legacyDirectory = null, bool independent = false)
     {
+        if (independent && (protectedStore || legacyDirectory != null || Path.GetFileName(directory) != Dispatcher.IndependentDirectory))
+            throw new ArgumentException(UiText.OwnerMismatch);
+        _independent = independent;
         if (protectedStore && !directory.Equals(ProtectedStartupStore.Location, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException(UiText.ProtectedTask);
         _protectedStore = protectedStore;
@@ -35,13 +47,29 @@ internal sealed class StartupTaskRules : IDisposable
         using var user = WindowsIdentity.GetCurrent();
         _sid = user.User!.Value;
         _account = user.Name;
-        _service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true)!)!;
-        _service.Connect();
+    }
+
+    /// <summary>在第一次访问实际任务时连接。连接失败也要释放已创建的 COM 对象。</summary>
+    private static object Connect()
+    {
+        object service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true)!)!;
+        try
+        {
+            ((dynamic)service).Connect();
+            return service;
+        }
+        catch
+        {
+            Marshal.FinalReleaseComObject(service);
+            throw;
+        }
     }
 
     /// <summary>按现有清单中的完整路径取实时定义，无法查询的登记保留只读状态。</summary>
     internal StartupEntry Inspect(StartupEntry seed)
     {
+        // 服务不可用应使整次扫描失败，不能用全部只读的清单覆盖有效快照。
+        _ = _service.Value;
         try { return WithTask(seed, (_, task) => ReadTask(seed, task, XDocument.Parse((string)task.Xml))); }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or System.Xml.XmlException)
         {
@@ -119,8 +147,12 @@ internal sealed class StartupTaskRules : IDisposable
         {
             seed = seed with { LegacyGate = legacy };
             if (_protectedStore) ProtectedStartupStore.Validate(false, legacy);
-            var backup = ReadBackup(args, seed);
+            XElement? backup;
+            try { backup = ReadBackup(args, seed); }
+            catch (Exception error) when (_independent && StartupRuleBatch.Recoverable(error)) { backup = null; }
             if (backup == null) return seed with { Blocked = true, Fingerprint = null, ReadOnlyReason = UiText.TaskBackupMissing };
+            if (_independent && !PersonalTaskRestore.MatchesWrapper(exec!, backup, BackupPath(args)))
+                return seed with { Fingerprint = null, ReadOnlyReason = UiText.TaskChanged };
             target = ((string?)backup.Element(Ns + "Command") ?? "").Trim('"');
         }
         // Windows 在启动代理前已处理旧实例。已托管的旧登记仍允许还原原动作。
@@ -131,6 +163,20 @@ internal sealed class StartupTaskRules : IDisposable
         reason ??= StartupRegistrations.TargetReason(target, Dispatcher.LocalPath(target) && target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
         if (exec?.Value.Contains("$(", StringComparison.Ordinal) == true) reason ??= UiText.RuntimeParameters;
         if (!loginEnabled) reason ??= UiText.DisabledByWindows;
+        // 独立账户不修复外部触发器。开关、回读及卸载恢复必须认可完全相同的任务和原动作。
+        if (_independent && (reason == null || managed))
+        {
+            try
+            {
+                if (!PersonalTaskRestore.ValidPath(seed.Detail, seed.Name)) throw new IOException(UiText.InvalidTaskPath);
+                PersonalTaskRestore.ValidateTask(doc, _sid);
+                PersonalTaskRestore.ValidateTarget(target);
+            }
+            catch (Exception error) when (StartupRuleBatch.Recoverable(error) || error is NotSupportedException)
+            {
+                return seed with { Fingerprint = null, ReadOnlyReason = UiText.IndependentTaskReadOnly };
+            }
+        }
         return seed with { IconPath = Dispatcher.LocalPath(target) ? target : seed.IconPath, Blocked = managed, ReadOnlyReason = reason,
             Fingerprint = StartupRegistrations.Hash(doc.ToString(SaveOptions.DisableFormatting)),
             DisplayName = reason == null && seed.Name.Length > 20 ? StartupRegistrations.ProductName(target) : null };
@@ -140,6 +186,8 @@ internal sealed class StartupTaskRules : IDisposable
     internal StartupEntry Change(StartupEntry snapshot, bool allowed, Func<string> prepare, string? confirmedTriggerUser = null,
         bool migrate = false)
     {
+        if (_independent && (migrate || confirmedTriggerUser != null || !IndependentStartupTool.IsPersonalTask(snapshot) ||
+            StartupElevation.IsAdministrator())) throw new IOException(UiText.OwnerMismatch);
         return WithTask(snapshot, (folder, task) =>
         {
             string raw = task.Xml;
@@ -147,7 +195,7 @@ internal sealed class StartupTaskRules : IDisposable
             StartupEntry live = ReadTask(snapshot, task, doc);
             StartupRegistrations.Verify(snapshot, live, allowed);
             if (_protectedStore != live.RequiresAdmin) throw new IOException(UiText.AccessChanged);
-            if (!migrate) ApplyTriggerRepair(doc, confirmedTriggerUser);
+            if (!migrate && !_independent) ApplyTriggerRepair(doc, confirmedTriggerUser);
             var action = doc.Root!.Element(Ns + "Actions")!.Element(Ns + "Exec")!;
             string id;
             if (migrate)
@@ -168,6 +216,7 @@ internal sealed class StartupTaskRules : IDisposable
                 id = prepare();
                 var original = new XElement("Original", new XAttribute("Folder", snapshot.Detail), new XAttribute("Name", snapshot.Name), new XElement(action));
                 StartupRegistrations.WriteNew(BackupPath(id), Encoding.UTF8.GetBytes(original.ToString(SaveOptions.DisableFormatting)));
+                if (_independent) PersonalTaskRestore.Track(BackupPath(id));
                 action.Element(Ns + "Command")!.Value = Gate;
                 if (action.Element(Ns + "Arguments") is { } args) args.Value = id;
                 else action.Element(Ns + "Command")!.AddAfterSelf(new XElement(Ns + "Arguments", id));
@@ -176,6 +225,11 @@ internal sealed class StartupTaskRules : IDisposable
                 // 从服务重新打开，防止用已经被厂商更新的旧 COM 快照提交。
                 var latest = Inspect(snapshot);
                 StartupRegistrations.Verify(snapshot, latest, allowed);
+                if (_independent)
+                {
+                    if (!IndependentStartupTool.IsPersonalTask(latest)) throw new IOException(UiText.AccessChanged);
+                    PersonalTaskRestore.Verify(BackupPath(id));
+                }
                 const int updateOnly = 4, preserveAcl = 16, ignoreRegistrationTriggers = 32, interactive = 3;
                 object updated = folder.RegisterTask(snapshot.Name, doc.ToString(SaveOptions.DisableFormatting),
                     updateOnly | preserveAcl | ignoreRegistrationTriggers, _sid, null, interactive, null);
@@ -190,7 +244,13 @@ internal sealed class StartupTaskRules : IDisposable
             });
             if (migrate && (!result.Blocked || result.LegacyGate || result.Fingerprint == null))
                 throw new IOException(UiText.VerifyBackupError);
-            if (allowed && !migrate) StartupRegistrations.Retire(BackupPath(id, snapshot.LegacyGate));
+            if (_independent && (result.Blocked == allowed || !allowed && result.Fingerprint == null))
+                throw new IOException(UiText.VerifyBackupError);
+            if (allowed && !migrate)
+            {
+                if (_independent) PersonalTaskRestore.Forget(BackupPath(id));
+                StartupRegistrations.Retire(BackupPath(id, snapshot.LegacyGate));
+            }
             return result;
         });
     }
@@ -204,28 +264,36 @@ internal sealed class StartupTaskRules : IDisposable
     }
 
     /// <summary>所有通过个人任务核验的登记都按同一规则解析登录触发器。只有 Windows 无法映射且用户确认旧值时才修复。</summary>
-    internal void ApplyTriggerRepair(XDocument doc, string? confirmedTriggerUser)
+    internal void ApplyTriggerRepair(XDocument doc, string? confirmedTriggerUser) =>
+        ApplyTriggerRepair(doc, confirmedTriggerUser, _sid, _account, ResolveTriggerUser);
+
+    /// <summary>不把身份查询暂时失败当作旧账户不存在。可映射的触发器始终保留原值。</summary>
+    internal static void ApplyTriggerRepair(XDocument doc, string? confirmedTriggerUser, string sid, string account,
+        Action<string> resolve)
     {
         var trigger = doc.Root!.Element(Ns + "Triggers")?.Element(Ns + "LogonTrigger")?.Element(Ns + "UserId");
         string? triggerUser = (string?)trigger;
-        if (string.IsNullOrWhiteSpace(triggerUser) || string.Equals(triggerUser, _sid, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(triggerUser, _account, StringComparison.OrdinalIgnoreCase)) return;
-        try
-        {
-            if (triggerUser.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase))
-                _ = new SecurityIdentifier(triggerUser).Translate(typeof(NTAccount));
-            else _ = new NTAccount(triggerUser).Translate(typeof(SecurityIdentifier));
-        }
+        if (string.IsNullOrWhiteSpace(triggerUser) || string.Equals(triggerUser, sid, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(triggerUser, account, StringComparison.OrdinalIgnoreCase)) return;
+        try { resolve(triggerUser); }
         catch (IdentityNotMappedException)
         {
             if (!string.Equals(confirmedTriggerUser, triggerUser, StringComparison.Ordinal))
-                throw new StartupTriggerRepairRequired(triggerUser, _account);
-            trigger!.Value = _sid;
+                throw new StartupTriggerRepairRequired(triggerUser, account);
+            trigger!.Value = sid;
         }
     }
 
+    /// <summary>由 Windows 双向核对登录名或 SID，保留查询失败的具体原因。</summary>
+    private static void ResolveTriggerUser(string triggerUser)
+    {
+        if (triggerUser.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase))
+            _ = new SecurityIdentifier(triggerUser).Translate(typeof(NTAccount));
+        else _ = new NTAccount(triggerUser).Translate(typeof(SecurityIdentifier));
+    }
+
     /// <summary>独立检查每份备份和实时任务；随后在可见任务中补查丢失备份或被移动的引用。</summary>
-    internal bool VisitManaged(Action<StartupEntry> restore, List<string> failures, bool legacy, HashSet<string>? confirmed = null)
+    public bool VisitManaged(Action<StartupEntry> restore, List<string> failures, bool legacy, HashSet<string>? confirmed)
     {
         string directory = legacy ? _legacyDirectory! : _directory;
         string gate = legacy ? PreviousGate! : Gate;
@@ -246,7 +314,7 @@ internal sealed class StartupTaskRules : IDisposable
             catch (Exception error) when (StartupRuleBatch.Recoverable(error)) { failures.Add(string.Format(UiText.Detail, Path.GetFileName(file), error.Message)); }
         }
         bool complete = true;
-        dynamic root = _service.GetFolder(@"\");
+        dynamic root = Service.GetFolder(@"\");
         try { Walk(root); }
         finally { Marshal.FinalReleaseComObject(root); }
         return complete;
@@ -319,7 +387,7 @@ internal sealed class StartupTaskRules : IDisposable
     {
         string path = BackupPath(id, seed.LegacyGate);
         if (!File.Exists(path)) return null;
-        var backup = XElement.Load(path);
+        var backup = _independent ? PersonalTaskRestore.VerifiedOriginal(path) : XElement.Load(path);
         return (string?)backup.Attribute("Folder") == seed.Detail && (string?)backup.Attribute("Name") == seed.Name
             ? backup.Element(Ns + "Exec") : null;
     }
@@ -341,18 +409,26 @@ internal sealed class StartupTaskRules : IDisposable
         if (!item.Detail.StartsWith('\\') || item.Detail.Contains("..") || item.Name.IndexOfAny(['\\', '/']) >= 0) throw new IOException(UiText.InvalidTaskPath);
         // PowerShell 返回带尾分隔符的目录；计划任务 COM 接口只在根目录接受这个分隔符。
         string folderPath = item.Detail == @"\" ? item.Detail : item.Detail.TrimEnd('\\');
-        dynamic folder = _service.GetFolder(folderPath);
+        dynamic folder = Service.GetFolder(folderPath);
         try
         {
             dynamic task = folder.GetTask(item.Name);
-            try { return work(folder, task); }
+            try
+            {
+                if (_independent && !string.Equals((string)task.Path, item.Detail + item.Name, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(UiText.InvalidTaskPath);
+                return work(folder, task);
+            }
             finally { Marshal.FinalReleaseComObject(task); }
         }
         finally { Marshal.FinalReleaseComObject(folder); }
     }
 
     /// <summary>释放本轮查询使用的计划任务服务连接。</summary>
-    public void Dispose() => Marshal.FinalReleaseComObject(_service);
+    public void Dispose()
+    {
+        if (_service.IsValueCreated) Marshal.FinalReleaseComObject(_service.Value);
+    }
 }
 
 /// <summary>通知界面旧登录用户无法解析，必须取得用户对本次账户修复的明确同意。</summary>

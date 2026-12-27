@@ -162,7 +162,8 @@ internal sealed class PaperHintBubble : ToolStripDropDown
             int tip = Padding.Top, radius = LogicalToDeviceUnits(8);
             if (Width < radius * 4 || Height - tip < radius * 2) return;
             using GraphicsPath shape = new(FillMode.Winding);
-            shape.AddRoundedRectangle(new Rectangle(0, tip, Width, Height - tip), new Size(radius, radius));
+            shape.AddRoundedRectangle(new RectangleF(.5f, tip + .5f, Math.Max(1, Width - 1),
+                Math.Max(1, Height - tip - 1)), new SizeF(radius, radius));
             int x = _tipAtLeft ? Math.Max(tip + 1, _anchor.Width / 2) : Width - LogicalToDeviceUnits(14);
             shape.AddPolygon([new Point(x - tip - 1, tip + 1), new Point(x, 0), new Point(x + tip + 1, tip + 1)]);
             using Bitmap mask = new(Width, Height);

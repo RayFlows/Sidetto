@@ -16,40 +16,14 @@ namespace Sidetto.App;
 internal sealed partial class ParchmentPreviewForm
 {
     private long _nextRdpCheck;
+    private bool _checkingService;
     private bool _rdpPrepared;
+    private bool? _childSessionsEnabled;
+    private bool ConnectionEnvironmentReady => _rdpPrepared && _childSessionsEnabled == true;
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
     private static string AdministratorPrivilegeHint => UiText.RequiresAdmin;
-
-    /// <summary>
-    /// 将下次启动的 UAC 请求开关显示在高级设置中。写入失败时读回实际偏好，避免开关显示为已保存。
-    /// </summary>
-    private void AddStartupPermissionSetting(TableLayoutPanel options)
-    {
-        var list = new SettingsList();
-        var request = new SettingsSwitch(UiText.RunAsAdmin, _bodyFont)
-        {
-            Checked = StartupElevation.IsEnabled(_settingsKey)
-        };
-        bool restoring = false;
-        request.CheckedChanged += (_, _) =>
-        {
-            if (restoring) return;
-            try { StartupElevation.SetEnabled(_settingsKey, request.Checked); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-            {
-                restoring = true;
-                try { request.Checked = StartupElevation.IsEnabled(_settingsKey); }
-                finally { restoring = false; }
-                ShowError(UiText.ElevationSaveError, ex);
-            }
-        };
-        list.AddRow(request);
-        options.Controls.Add(list);
-        options.Controls.Add(SettingsCaption.Footnote(
-            UiText.AdminHint, _labelFont));
-    }
 
     /// <summary>
     /// 主窗口初始化后读取一次本次进程的权限。将读取失败单独显示，供用户区分权限未知和普通权限。
@@ -125,6 +99,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>区分开关关闭、已启用和无法查询三种状态。只有明确关闭时才提供启用操作。</summary>
     private void UpdateCapabilityCheck(bool? enabled)
     {
+        _childSessionsEnabled = enabled;
         if (_enableChildButton is null) return;
         _enableChildButton.Visible = enabled == false;
         _enableChildButton.Enabled = !_enablingChildSessions;
@@ -165,28 +140,89 @@ internal sealed partial class ParchmentPreviewForm
         }
     }
 
-    /// <summary>
-    /// 检查凭据管理器中当前用户的应用保存项，并立即更新首页。
-    /// 未保存时保留连接入口，让用户在连接时填写；系统查询失败则单独报错。
-    /// </summary>
+    private sealed record CredentialPresence(LoginAccount Account, bool Saved);
+    private readonly LatestRead<CredentialPresence> _presence = new();
+    private LoginAccount? _checkedAccount;
+
+    /// <summary>切回首页只查询保存项是否存在。先在界面线程绑定账户，后台不访问可变的账户选择或密码。</summary>
     private void RefreshCredentialCheck()
     {
-        if (_checkCredentialText is null || _configureCredentialsButton is null) return;
+        if (_checkCredentialText == null || _configureCredentialsButton == null) return;
+        _presence.Invalidate();
+        if (!_accounts.Access.Verified)
+        {
+            _checkedAccount = null;
+            PresentCredentialCheck(false);
+            return;
+        }
         try
         {
-            bool saved = _credentialStore.HasSavedCredentials();
-            _configureCredentialsButton.Visible = !saved;
+            var account = _accounts.Selected;
+            var exists = SelectedStore.HasSavedCredentials;
+            if (_watchSessionChanges && IsHandleCreated)
+            {
+                if (_checkedAccount != account) PresentCredentialCheck(false);
+                _checkedAccount = account;
+                _ = ProbeCredentialsAsync(() => new(account, exists()));
+            }
+            else PresentCredentialCheck(exists());
+        }
+        catch (Exception ex) when (IsDisplayable(ex)) { PresentCredentialCheck(false, ex); }
+    }
+
+    /// <summary>正在排队时仅执行最后一次查询，已切换账户、失去归属或关闭的页面不接收结果。</summary>
+    private async Task ProbeCredentialsAsync(Func<CredentialPresence> read)
+    {
+        bool Current() => !IsDisposed && !Disposing && IsHandleCreated && _accounts.Access.Verified &&
+            _displayAccount == _accounts.Selected && _checkedAccount == _displayAccount;
+        try
+        {
+            var result = await _presence.ReadAsync(read, refresh: true);
+            if (result == null || !Current() || result.Account != _displayAccount) return;
+            PresentCredentialCheck(result.Saved);
+        }
+        catch (Exception ex) when (IsDisplayable(ex))
+        {
+            if (!Current()) return;
+            PresentCredentialCheck(false, ex);
+        }
+        UpdateChecks();
+        RefreshHome();
+    }
+
+    /// <summary>未保存时保留连接入口，让用户在连接时填写；系统查询失败则单独报错。</summary>
+    private void PresentCredentialCheck(bool saved, Exception? error = null)
+    {
+        if (_checkCredentialText == null || _configureCredentialsButton == null) return;
+        var actions = _configureCredentialsButton.Parent!;
+        _updatingChecks = true;
+        _checkRows.SuspendLayout();
+        actions.SuspendLayout();
+        try
+        {
+            _homeSaved = saved;
+            if (_drawerChild is IndependentStartupPage startup) startup.UpdateSaved(_accounts.Selected, saved);
+            if (error != null)
+            {
+                _configureCredentialsButton.Visible = false;
+                SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
+                    UiText.ReadFailed, error.Message);
+                return;
+            }
+            if (!_accountHome) _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);
+            _configureCredentialsButton.Visible = !_accountHome && !saved;
             SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText,
                 saved ? CheckResult.Ok : CheckResult.Pending,
                 saved ? UiText.SavedLocally : UiText.CredentialsSuggested,
                 saved ? UiText.SavedCredentialTip
                       : UiText.NoCredentialTip);
         }
-        catch (Exception ex) when (IsDisplayable(ex))
+        finally
         {
-            _configureCredentialsButton.Visible = false;
-            SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
-                UiText.ReadFailed, ex.Message);
+            actions.ResumeLayout(true);
+            _checkRows.ResumeLayout(true);
+            _updatingChecks = false;
+            if (_checksExpanded) _arrangeLogin?.Invoke();
         }
     }
 
@@ -196,9 +232,9 @@ internal sealed partial class ParchmentPreviewForm
     /// </summary>
     private void RefreshLocalRdpCheck()
     {
-        if (_checkRdpText is null || _centerCard?.Visible != true) return;
+        if (_checkRdpText is null || _centerCard?.Visible != true || _keepPreviewRunning) return;
         long now = Environment.TickCount64;
-        if (now < _nextRdpCheck) return;
+        if (_checkingService || now < _nextRdpCheck) return;
         _nextRdpCheck = now + 5000;
 
         try
@@ -215,10 +251,22 @@ internal sealed partial class ParchmentPreviewForm
             return;
         }
 
+        _ = ReadServiceStatusAsync();
+    }
+
+    /// <summary>服务查询仅作提示。慢查询不占用两个窗口共用的 UI 线程，关窗后不更新提示或日志。</summary>
+    private async Task ReadServiceStatusAsync()
+    {
+        _checkingService = true;
         try
         {
-            using ServiceController service = new("TermService");
-            var (level, text) = service.Status switch
+            var status = await Task.Run(static () =>
+            {
+                using ServiceController service = new("TermService");
+                return service.Status;
+            });
+            if (IsDisposed || Disposing || !IsHandleCreated || _checkRdpText == null) return;
+            var (level, text) = status switch
             {
                 ServiceControllerStatus.Running => (CheckResult.Ok, UiText.Ready),
                 ServiceControllerStatus.Stopped => (CheckResult.Warn, UiText.ServiceStopped),
@@ -232,11 +280,13 @@ internal sealed partial class ParchmentPreviewForm
             SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, level, text,
                 string.Format(UiText.ServiceSummary, text));
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            if (IsDisposed || Disposing || !IsHandleCreated || _checkRdpText == null) return;
             SetEnvironmentCheck(_checkRdpIcon, _checkRdpText, CheckResult.Error, UiText.ServiceError,
                 string.Format(UiText.ServiceReadError, ex.GetBaseException().Message));
         }
+        finally { _checkingService = false; }
     }
 
     /// <summary>

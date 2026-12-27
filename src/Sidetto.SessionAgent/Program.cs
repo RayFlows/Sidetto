@@ -24,6 +24,7 @@ using System.Drawing.Imaging;
 using System.Security;
 using Sidetto.Core.Processes;
 using Sidetto.Input;
+using Sidetto.SessionIdentity;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -58,7 +59,14 @@ internal static class Program
 
             await pipe.ConnectAsync(handshakeTimeout.Token).ConfigureAwait(false);
             bool elevated = MouseInputPermissions.CurrentIsElevated();
-            if (elevated && (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint server) ||
+            if (agentArguments.Mode is SessionInputMode.IndependentMouse or SessionInputMode.IndependentShortcut)
+            {
+                // 独立账户不能借用主桌面的权限。先验证会话判定服务和数据管道属于同一主程序，再发送令牌。
+                if (elevated || !GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint host) ||
+                    host == 0 || !ChildSessionProof.IsIndependent(assistantOnly: false, expectedServer: host))
+                    throw new SecurityException(UiText.PipeIdentityError);
+            }
+            else if (elevated && (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint server) ||
                 MouseInputPermissions.ProcessIsElevated(server, requireSameUser: true) != true))
                 throw new SecurityException(UiText.MouseElevation);
             await SessionAgentProtocol.WriteFrameAsync(
@@ -75,8 +83,8 @@ internal static class Program
             try
             {
                 ValidateRequest(request, agentArguments);
-                if (agentArguments.MouseOnly && (!elevated || !request.StreamMouse))
-                    throw new SecurityException(UiText.MouseOnly);
+                if (agentArguments.Mode is { } mode && !request.AcceptsInputMode(mode, elevated))
+                    throw new SecurityException(mode == SessionInputMode.ElevatedMouse ? UiText.MouseOnly : UiText.PipeIdentityError);
                 if (request.Shortcuts != null)
                 {
                     new ChildShortcutWindow(pipe).Listen(request, handshakeTimeout.Token);
@@ -84,10 +92,21 @@ internal static class Program
                 }
                 if (request.StreamMouse)
                 {
+                    bool independent = agentArguments.Mode == SessionInputMode.IndependentMouse;
+                    if (independent)
+                    {
+                        GetWindowThreadProcessId(GetForegroundWindow(), out uint foreground);
+                        if (foreground != 0 && MouseInputPermissions.ProcessIsElevated(foreground) == true)
+                        {
+                            await SendFailureAsync(pipe, request, "IndependentMouseLimited", UiText.IndependentMouseLimited,
+                                null, handshakeTimeout.Token).ConfigureAwait(false);
+                            return 1;
+                        }
+                    }
                     if (!DesktopInputProbe.TryZeroMove()) throw new InvalidOperationException(UiText.MouseNotReady);
                     await SessionAgentProtocol.WriteFrameAsync(pipe, new SessionAgentLaunchResponse(
                         true, 0, request.ExpectedSessionId, null, null, null), handshakeTimeout.Token);
-                    await ReceiveMouseAsync(pipe, elevated, request.OnlyWhenCursorHidden);
+                    await ReceiveMouseAsync(pipe, elevated, request.OnlyWhenCursorHidden, independent);
                     return 0;
                 }
                 if (request.ProbeInput)
@@ -186,7 +205,7 @@ internal static class Program
     }
 
     /// <summary>非零位移使用单字节回执，零位移只返回锁点快照。管道断开即退出。</summary>
-    private static async Task ReceiveMouseAsync(Stream pipe, bool elevated, bool onlyWhenCursorHidden)
+    private static async Task ReceiveMouseAsync(Stream pipe, bool elevated, bool onlyWhenCursorHidden, bool independent)
     {
         byte[] frame = new byte[8];
         byte[] reply = new byte[1];
@@ -217,8 +236,20 @@ internal static class Program
                 if (!elevated)
                 {
                     GetWindowThreadProcessId(GetForegroundWindow(), out uint foreground);
-                    if (foreground != checkedForeground && MouseInputPermissions.ProcessIsElevated(foreground) == true)
-                        reply[0] = 2;
+                    // 两个窗口交接时前台可能暂时为空，跳过这一批；不发送输入，也不关闭用户刚开的开关。
+                    if (independent && foreground == 0)
+                    {
+                        checkedForeground = 0;
+                        reply[0] = 3;
+                        await pipe.WriteAsync(reply);
+                        continue;
+                    }
+                    if (foreground != checkedForeground)
+                    {
+                        bool? targetElevated = MouseInputPermissions.ProcessIsElevated(foreground);
+                        if (targetElevated == true) reply[0] = 2;
+                        else if (independent && targetElevated == null) reply[0] = 0;
+                    }
                     checkedForeground = foreground;
                 }
                 if (reply[0] == 1 && !DesktopInputProbe.TryMove(dx, dy)) reply[0] = 0;
@@ -250,7 +281,7 @@ internal static class Program
 
         string? pipeName = null;
         string? authenticationToken = null;
-        bool mouseOnly = false;
+        SessionInputMode? mode = null;
 
         for (int index = 0; index < args.Length; index++)
         {
@@ -269,8 +300,14 @@ internal static class Program
                 case "--authentication-token" when authenticationToken is null:
                     authenticationToken = value;
                     break;
-                case "--mode" when value == "mouse-only" && !mouseOnly:
-                    mouseOnly = true;
+                case "--mode" when value == "mouse-only" && mode == null:
+                    mode = SessionInputMode.ElevatedMouse;
+                    break;
+                case "--mode" when value == "independent-mouse" && mode == null:
+                    mode = SessionInputMode.IndependentMouse;
+                    break;
+                case "--mode" when value == "independent-shortcut" && mode == null:
+                    mode = SessionInputMode.IndependentShortcut;
                     break;
                 case "--pipe-name":
                     throw new ArgumentException(UiText.DuplicatePipe, nameof(args));
@@ -288,7 +325,7 @@ internal static class Program
                 nameof(args));
         }
 
-        return new AgentArguments(pipeName, authenticationToken, mouseOnly);
+        return new AgentArguments(pipeName, authenticationToken, mode);
     }
 
     /// <summary>
@@ -323,9 +360,7 @@ internal static class Program
 
         if (request.Shortcuts is { } chords)
         {
-            if (request.Capture || request.ProbeInput || request.StreamMouse || request.ExecutablePath.Length != 0
-                || chords.Length is < 1 or > 3 || chords.Distinct().Count() != chords.Length
-                || chords.Any(key => !Sidetto.Input.SettingsHotkey.IsAllowed((Keys)key)))
+            if (!request.IsShortcutOnly || chords.Any(key => !SettingsHotkey.IsAllowed((Keys)key)))
                 throw new InvalidDataException(UiText.ShortcutInvalid);
             return;
         }
@@ -527,8 +562,8 @@ internal static class Program
     /// </summary>
     /// <param name="PipeName">命名管道名称。</param>
     /// <param name="AuthenticationToken">一次性认证令牌。</param>
-    /// <param name="MouseOnly">从等权限的鼠标任务启动时，拒绝其他种类的请求。</param>
+    /// <param name="Mode">由受限输入任务启动时，拒绝权限不符或其他种类的请求。</param>
     private sealed record AgentArguments(
         string PipeName,
-        string AuthenticationToken, bool MouseOnly);
+        string AuthenticationToken, SessionInputMode? Mode);
 }

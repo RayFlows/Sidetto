@@ -15,6 +15,8 @@ dotnet build Sidetto.slnx -c Release
 
 ## 怎么看英文界面？
 
+只看新版首页和连接窗口，可以运行 `./tests/Sidetto.App.FrameCheck/Test-Desktop.ps1 -Case account-home,account-home-en`。两种语言都用模拟账户，检查通用设置整页、两种账户的登录与管理操作，以及从抽屉返回原账户的连接设置。
+
 下面两条命令会分别打开英文和中文的测试窗口。截图都在 `artifacts/language` 里，可以对照着看首页、侧栏、助手、自动重连和更新窗口。测试会在临时设置里切换语言，分别点「稍后」和「立即重启」，检查重启提示、连接状态和重新打开后的界面语言。连接状态和快捷键冲突用的是模拟数据。
 
 ```powershell
@@ -33,7 +35,7 @@ dotnet run --project tests/Sidetto.App.FrameCheck -c Release --no-build -- --lan
 7. **保存登录凭据。** `credential-save` 会模拟密码输错、账户锁定和验证通过，看看连点保存会提交几次，输错后之前保存的凭据还在不在，以及验证期间关掉侧栏会怎么样。测试用单独的凭据条目，验证结果由测试程序提供。
 8. **项目公告。** `project-notices` 会在同名文件夹里放一张短公告和一张长公告的截图。长公告会在 100% 和 200% 缩放下分别把滑块拖到底再拖回去，看看最后一行能不能看全、之前选中的文字还在不在。两条公告都只在本机显示。
 9. **自动重连。** `reconnect` 会模拟 UU 远程和 ToDesk 切回主桌面时的画面，看看中途有没有闪回首页，连回去以后「取消重连」还有没有留在画面上。整个过程都在测试窗口里完成。
-10. **断开后回到环境检查。** `home-session` 会模拟已有子会话的情况，看看「连接」和「重新连接」能不能跟着状态变化。关窗时分别试一下取消、仅关闭窗口和刚好在关窗前注销的情况。
+10. **账户首页与独立预览。** `account-home` 走正式的 `accountHome: true` 入口，检查固定首页和可缩放预览、收起登录账户、三种环境检查状态、宽页与抽屉行高、日志、错误归属、重连、预览的关闭与唤回、观看层和退出。用模拟身份、会话和测试色块检查壁纸是否按账户保留，不登录 Windows。`account-home.screen.png` 是实际屏幕上的首页，用于核对铜框和纸面内沿的两个底角。验收还会检查页头短线、分组标题下方的留白和观看按钮四角的壁纸。`account-home.watch.png` 的画面区域没有远程内容，真实键鼠隔离另用 `live-watch` 验收。`home-session` 保留原首页的重连、取消、仅关闭窗口和关窗前注销检查。
 
 ## 怎么看结果？
 
@@ -45,10 +47,12 @@ dotnet run --project tests/Sidetto.App.FrameCheck -c Release --no-build -- --lan
 
 ## 那已经连进子会话之后呢？
 
+看到以前的单窗口界面时，可以先看进程名。这里用的是当前源码编译的 `Sidetto.App.FrameCheck.exe`，沿用经典窗口测输入和画面。要验收新版首页和独立连接窗口的完整流程，请另外从本次试用目录或安装目录打开 `Sidetto.exe`，核对产品版本中 `+` 后的提交号。`account-home` 的模拟账户和下面的真实连接不能拼成一次完整的新版验收。
+
 下面这几项会**实际连接本机子会话**，登录时可能会把您平时的启动项也打开。测试前请先确认这台电脑上没有正在用的子会话或脚本。
 
-1. `--live-sharing` 会在子会话播放一段测试音，在主桌面切换静音，再核对共享开关对双向复制的影响。测试会覆盖两个桌面的剪贴板，记得先把要用的内容存好。已有断开的子会话时，在命令后加上编号即可，见 [LiveSharingCheck.cs](./LiveSharingCheck.cs)。
-2. `--live-adaptive-size`、`--live-resize`、`--live-drawer-jump` 分别测真实画面的自适应、拖边和侧栏展开后快速放大，见 [ConnectedResizeCheck.cs](./ConnectedResizeCheck.cs)。
+1. `--live-sharing` 会在子会话播放一段测试音，在主桌面切换静音，再核对共享开关对双向复制的影响。没有播放设备的基本会话可用 `--live-clipboard` 单独验收共享、隔离、重新共享三轮，不计入静音验收。测试会覆盖两个桌面的剪贴板，记得先把要用的内容存好。已有断开的子会话时，在命令后加上编号即可，见 [LiveSharingCheck.cs](./LiveSharingCheck.cs)。
+2. `--live-adaptive-size`、`--live-resize`、`--live-drawer-jump` 分别测真实画面的自适应、拖边和侧栏展开后快速放大，见 [ConnectedResizeCheck.cs](./ConnectedResizeCheck.cs)。工作区高度不足 1300 像素时，自适应测试会在临时设置中请求 1280 × 720 的远端桌面。请确保最大化后能把画面放大。
 3. `--live-input-switch` 需要本机已有一个断开的子会话，并且已保存登录凭据。它会连回这个子会话，切换游戏鼠标模式、改快捷键，再断开连接，见 [LiveInputSwitchCheck.cs](./LiveInputSwitchCheck.cs)。
 4. `--live-watch` 会用本机保存的凭据连接子会话，在里面打开一个显示色块的测试窗口。中间的色块一直变色，另外四块分别记录 F8、滚轮、鼠标右键和左键的次数。打开观看模式后，中间的色块还会继续变色，其他四块的次数应该保持不变。测试还会在收起高级设置后马上按快捷键切换游戏鼠标，看看按键会不会传到里面的应用。最后会测一下最大化、最小化和断开后重连，关掉色块窗口，断开连接，保留子会话。见 [LiveWatchCheck.cs](./LiveWatchCheck.cs)。
 5. `--live-uu` 会连回指定的已断开子会话，核对 UU 串流是否在主桌面，再主动断开并保留子会话。详见 [UuRecoveryCheck.cs](./UuRecoveryCheck.cs)。这项需要管理员权限和已保存的登录凭据。**假如 UU 串流在子会话里，恢复时会中断 UU 远控。** 建议人在电脑前、子会话里没有在跑任务时再测。

@@ -1,7 +1,7 @@
 /*
  * 文件职责：管理一个预览窗口的活动日志分卷，并为所有窗口回收历史日志。
  * 兼容范围：旧版文件和新分卷沿用同一命名规则。只检查指定目录的直接子文件。
- * 调用约定：窗口在自己的 UI 线程写入、维护和释放实例。跨进程保护由 Windows 文件共享模式提供。
+ * 调用约定：每个实例由单一写入队列依次追加、维护和释放。跨进程保护由 Windows 文件共享模式提供。
  */
 using System.ComponentModel;
 using System.Globalization;
@@ -10,8 +10,17 @@ using System.Text.RegularExpressions;
 
 namespace Sidetto.App;
 
+internal interface IActivityLogStore : IDisposable
+{
+    /// <summary>按事件时间写入完整记录。</summary>
+    void Append(string line, DateTime utcNow);
+
+    /// <summary>释放过期的活动卷并清理历史文件。</summary>
+    void Maintain(DateTime utcNow);
+}
+
 /// <summary>按时间、容量和数量限制本机活动日志，为正在写入的分卷保留只读句柄。</summary>
-internal sealed class ActivityLogStore(string directory) : IDisposable
+internal sealed class ActivityLogStore(string directory) : IActivityLogStore
 {
     internal const int RetentionDays = 14, MaxFiles = 128, VisibleEntries = 500;
     internal const int SegmentBytes = 2 * 1024 * 1024, TotalBytes = 32 * 1024 * 1024;
@@ -20,7 +29,7 @@ internal sealed class ActivityLogStore(string directory) : IDisposable
     private DateTime _segmentDay;
 
     /// <summary>以当前桌面用户的权限追加一条 UTF-8 记录。按实际字节数或日期切换分卷。</summary>
-    internal void Append(string line, DateTime utcNow)
+    public void Append(string line, DateTime utcNow)
     {
         byte[] record = EncodeLine(line);
         StartupUserAccess.AsUser(() =>
@@ -64,7 +73,7 @@ internal sealed class ActivityLogStore(string directory) : IDisposable
     }
 
     /// <summary>窗口长期开着且没有新事件时也释放昨天的卷，并重新检查过期文件。</summary>
-    internal void Maintain(DateTime utcNow)
+    public void Maintain(DateTime utcNow)
     {
         if (_segmentDay != utcNow.Date) Dispose();
         try { StartupUserAccess.AsUser(() => { Prune(utcNow); return true; }); }

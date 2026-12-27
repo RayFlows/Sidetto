@@ -123,29 +123,26 @@ internal static partial class LiveInputSwitchCheck
         if (target?.ConnectionState != SessionConnectionState.Disconnected)
             throw new InvalidOperationException($"需要已断开的原子会话，当前状态 {target?.ConnectionState}。");
         var store = new WindowsChildSessionCredentialStore();
-        using var credentials = store.Read();
-        if (credentials is null) throw new InvalidOperationException("验收需要已保存的本机登录凭据。");
         string key = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
+        using var pointer = new TestPointer();
         var pref = new PreviewPreferences(key);
         pref.SaveOpenSettingsKey(SettingsHotkey.Default);
         using var window = new ParchmentPreviewForm(store, Path.Combine(Path.GetTempPath(), "Sidetto.FrameCheck", Guid.NewGuid().ToString("N")),
-            settingsKey: key) { SettingsWorkArea = Program.RightEdge };
+            settingsKey: key) { SettingsWorkArea = Program.RightEdge, TopMost = true };
         var controls = Descendants(window).ToArray();
         var preview = controls.OfType<ChildSessionPreviewPanel>().Single().PreviewControl;
         var mouse = controls.OfType<CheckBox>().Single(c => c.Text == "游戏鼠标模式（实验版）");
         var log = controls.OfType<ActivityLogView>().Single();
         var collapse = controls.OfType<DrawerCollapseTab>().Single();
-        var hotkeyEntry = controls.OfType<SettingsActionRow>().Single(c => c.Text == "全局快捷键设置");
+        var hotkeyEntry = controls.OfType<SettingsActionRow>().Single(c => c.Text == UiText.GlobalShortcuts);
         int result = 1;
         window.Shown += async (_, _) =>
         {
             try
             {
-                preview.ReconnectPreview(target.Id, credentials);
-                await WaitAsync(() => preview.LoginCompleted && preview.Enabled &&
-                    new WindowsSessionInspector().TryGetChildSession()?.IsDesktopReady == true);
-                var session = preview.VerifyConnectedChildSession();
-                Console.WriteLine($"已连接既有子会话 {session.Id}。");
+                // 通过连接协调器登记本次请求，避免直接调用控件后丢失会话归属。
+                var session = await ConnectWatchAsync(window, preview, store, target.Id, watch: false);
+                Console.WriteLine($"已连接既有子会话 {session}。");
                 await WaitAsync(() => preview.LoginCompleted && preview.Enabled && mouse.Enabled);
                 for (int i = 0; i < 2; i++)
                 {
@@ -159,7 +156,7 @@ internal static partial class LiveInputSwitchCheck
                 Console.WriteLine("同一连接已连续两次开启及关闭代理，子会话接收输入。");
                 mouse.Checked = true;
                 await WaitAsync(() => log.Text.Split("游戏鼠标模式已开启").Length > 3);
-                Program.SetForegroundWindow(window.Handle);
+                await pointer.ActivateAsync(window);
                 window.Activate();
                 preview.Focus();
                 await WaitAsync(() => PreviewInputFocus.Inside(window, preview));
@@ -187,7 +184,7 @@ internal static partial class LiveInputSwitchCheck
                 Console.WriteLine("默认组合从真实 RDP 画面打开侧栏，切出窗口与按住 Alt 均归还光标。");
 
                 hotkeyEntry.PerformClick();
-                var hotkey = Descendants(window).OfType<Button>().Single(c => c.AccessibleName == "打开高级设置的快捷键");
+                var hotkey = Descendants(window).OfType<Button>().Single(c => c.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix);
                 hotkey.PerformClick();
                 await PressShortcutAsync(() => hotkey.ContainsFocus, Keys.LControlKey, Keys.LMenu, Keys.LShiftKey, Keys.F9);
                 await WaitAsync(() => window.RegisteredChildShortcuts.Contains(Keys.Control | Keys.Alt | Keys.Shift | Keys.F9));
@@ -215,7 +212,7 @@ internal static partial class LiveInputSwitchCheck
             }
         };
         Application.Run(window);
-        Registry.CurrentUser.DeleteSubKey(key, false);
+        Registry.CurrentUser.DeleteSubKeyTree(key, false);
         return result;
     }
 

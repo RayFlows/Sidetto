@@ -172,6 +172,8 @@ public sealed class ChildSessionPreviewPanel : Panel
         bool canDisplayRemoteContent = connectionState == RdpPreviewConnectionState.Connected
             && (isVerifiedChildSession || IsPresentingChildSignIn);
         // 隐藏 WinForms AxHost 会跳过首次 CreateControl；保留句柄，用遮罩和禁用输入隔离等待状态。
+        if (!isVerifiedChildSession) InputHeld = false;
+        if (InputHeld) return;
         PreviewControl.Enabled = canDisplayRemoteContent;
 
         (string title, string description) = connectionState switch
@@ -192,6 +194,27 @@ public sealed class ChildSessionPreviewPanel : Panel
         _cover.Visible = !canDisplayRemoteContent;
     }
 
+    internal bool InputHeld { get; private set; }
+
+    /// <summary>验证观看保护期间保留宿主和侧栏，阻止尚未核实的桌面接收输入。</summary>
+    internal void HoldInput(string message)
+    {
+        InputHeld = true;
+        IsPresentingChildSignIn = false;
+        _cover.Text = message;
+        _cover.Visible = true;
+        PreviewControl.Enabled = false;
+    }
+
+    /// <summary>只在当前请求的输入状态已经读回后揭开遮罩。</summary>
+    internal void ReleaseInputHold()
+    {
+        if (!InputHeld) return;
+        InputHeld = false;
+        PreviewControl.Enabled = true;
+        _cover.Visible = false;
+    }
+
     /// <summary>
     /// 在读取会话状态失败时隐藏 RDP 控件并展示可诊断的错误原因。
     /// </summary>
@@ -201,6 +224,7 @@ public sealed class ChildSessionPreviewPanel : Panel
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
         IsPresentingChildSignIn = false;
+        InputHeld = false;
         PreviewControl.Enabled = false;
         _cover.Text = string.Format(UiText.StatusUnavailable, message);
         _cover.Visible = true;

@@ -59,17 +59,26 @@ function Get-LogonTasks {
         [pscustomobject]@{Source='Task'; Name=$task.TaskName; Detail=$task.TaskPath; IconPath=[string]$icon}
     }
 }
+# 普通账户有时只能读取部分清单。保留其他来源的结果，交给调用方决定是否保存快照。
+$incomplete = $false
+try { $tasks = @(Get-LogonTasks) }
+catch { $tasks = @(); $incomplete = $true }
 $packages = @{}
-foreach ($package in (Get-AppxPackage -PackageTypeFilter Main)) {
-    $id = $package.PackageFullName
-    $manifest = Get-AppxPackageManifest -Package $id
-    $packages[$id] = @(
-        foreach ($node in $manifest.SelectNodes("//*[local-name()='Extension' and @Category='windows.startupTask']/*[local-name()='StartupTask']")) {
-            $taskId = $node.GetAttribute('TaskId')
-            [pscustomobject]@{Source='Package'; Name=$package.Name; Detail=$taskId;
-                WindowsEnabled=(Get-PackageStartupState $package.PackageFamilyName $taskId);
-                IconPath=[string](Get-PackageIcon $package $manifest)}
-        }
-    )
+try { $visible = @(Get-AppxPackage -PackageTypeFilter Main) }
+catch { $visible = @(); $incomplete = $true }
+foreach ($package in $visible) {
+    try {
+        $id = $package.PackageFullName
+        $manifest = Get-AppxPackageManifest -Package $id
+        $packages[$id] = @(
+            foreach ($node in $manifest.SelectNodes("//*[local-name()='Extension' and @Category='windows.startupTask']/*[local-name()='StartupTask']")) {
+                $taskId = $node.GetAttribute('TaskId')
+                [pscustomobject]@{Source='Package'; Name=$package.Name; Detail=$taskId;
+                    WindowsEnabled=(Get-PackageStartupState $package.PackageFamilyName $taskId);
+                    IconPath=[string](Get-PackageIcon $package $manifest)}
+            }
+        )
+    }
+    catch { $incomplete = $true }
 }
-ConvertTo-Json -InputObject @{Entries=@(Get-LogonTasks); Packages=$packages} -Depth 6 -Compress
+ConvertTo-Json -InputObject @{Entries=$tasks; Packages=$packages; Incomplete=$incomplete} -Depth 6 -Compress

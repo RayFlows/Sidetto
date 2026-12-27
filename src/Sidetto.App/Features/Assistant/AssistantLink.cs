@@ -2,36 +2,24 @@
  * 文件职责：在已核验的子会话里打开独立的助手进程，主窗口退出时一并收回托盘图标。
  * 通信范围：只接收本窗口启动的助手发来的固定选项。会话编号、权限和操作目标均由主窗口决定。
  */
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using Sidetto.Core.Processes;
 using Sidetto.Core.Sessions;
+using Sidetto.Windows.Processes;
 
 namespace Sidetto.App;
 
-internal enum AssistantAction : byte { RestoreUu, RestoreToDesk, Pause15, Pause30, Pause60, PauseSession, Resume }
-
-/// <summary>助手只接收当前桌面的状态和操作说明，不传递主程序的配置文件或完整日志。</summary>
-internal sealed record AssistantStatus(string Connection, string Uu, string ToDesk, bool Authorized,
-    bool CanRestoreUu, bool CanRestoreToDesk, bool Automatic, string Pause, string Activity,
-    AssistantAction PauseChoice = AssistantAction.Resume, int OpenRequest = 0)
+internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionProcessLauncher launcher,
+    Func<SessionId, LoginAccount, CancellationToken, Task<Stream>>? connectIndependent = null)
 {
-    public string Language { get; init; } = System.Globalization.CultureInfo.CurrentUICulture.Name;
-}
-
-internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionProcessLauncher launcher)
-{
-    internal const string Argument = "--child-assistant";
-    internal const string ExecutableName = "Sidetto.Assistant.exe";
-    internal const byte Shown = 0xff;
-    private const string Prefix = "Sidetto.Assistant.";
+    internal const string Argument = AssistantProtocol.Argument;
+    internal const string ExecutableName = WindowsTaskSchedulerChildSessionProcessStarter.AssistantExecutable;
     private CancellationTokenSource? _stop;
     private Task _lifetime = Task.CompletedTask;
-    private SessionId? _session;
+    private (SessionId Session, LoginAccount? Account)? _target;
     private bool _openRequested;
     private int _openRequest;
     private long? _retryAt;
@@ -42,18 +30,19 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
     internal void RequestOpen() => _openRequested = true;
 
     /// <summary>同一桌面复用助手。首次启动超时后，在下次核验通过时补试一次。</summary>
-    internal void Attach(SessionId child, Func<AssistantStatus> status, Action<AssistantAction> request)
+    internal void Attach(SessionId child, Func<AssistantStatus> status, Action<AssistantAction>? request, LoginAccount? independent = null)
     {
         bool open = _openRequested;
         _openRequested = false;
         if (open) _openRequest++;
-        bool retry = _session == child && !open;
-        if (_session == child && !_lifetime.IsCompleted) return;
+        bool same = _target == (child, independent);
+        bool retry = same && !open;
+        if (same && !_lifetime.IsCompleted) return;
         if (retry && (_retryAt == null || Environment.TickCount64 < _retryAt)) return;
         var previous = StopAsync();
-        _session = child;
+        _target = (child, independent);
         _stop = new();
-        _lifetime = ServeAsync(previous, child, retry, status, request, _stop);
+        _lifetime = ServeAsync(previous, child, retry, status, request, independent, _stop);
     }
 
     /// <summary>关窗直接撤销，更新器可以额外等待助手释放正在使用的程序文件。</summary>
@@ -61,7 +50,8 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
     {
         _stop?.Cancel();
         _stop = null;
-        _session = null;
+        _target = null;
+        _openRequested = false;
         _retryAt = null;
         Ready = false;
         return _lifetime;
@@ -69,7 +59,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
 
     /// <summary>核对 Windows 返回的进程和管道端点。所有界面状态和请求都在主窗线程上处理。</summary>
     private async Task ServeAsync(Task previousLifetime, SessionId child, bool retry, Func<AssistantStatus> status,
-        Action<AssistantAction> request, CancellationTokenSource stop)
+        Action<AssistantAction>? request, LoginAccount? independent, CancellationTokenSource stop)
     {
         var token = stop.Token;
         bool shown = false;
@@ -79,50 +69,54 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             await previousLifetime;
             token.ThrowIfCancellationRequested();
             log(string.Format(retry ? UiText.AssistantRestarting : UiText.AssistantStarting, child.Value), LogLevel.Info);
+            bool separate = independent != null;
             string id = Guid.NewGuid().ToString("N");
-            var launch = new ChildProcessStartRequest(Path.Combine(AppContext.BaseDirectory, ExecutableName),
-                [Argument, child.Value.ToString(), Environment.ProcessId.ToString(), id]);
-            using var worker = await Task.Run(() => launcher.StartAsync(child, launch, token), token);
-            using var pipe = new NamedPipeClientStream(".", Prefix + id, PipeDirection.InOut,
-                PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
+            using var worker = separate ? null : await Task.Run(() => launcher.StartAsync(child,
+                new ChildProcessStartRequest(Path.Combine(AppContext.BaseDirectory, ExecutableName),
+                    [Argument, child.Value.ToString(), Environment.ProcessId.ToString(), id]), token), token);
+            using Stream pipe = independent == null ? await OpenDesktopPipe(worker!, id, child, token) :
+                await Task.Run(() => (connectIndependent ?? OpenIndependentPipe)(child, independent, token), token);
             try
             {
+                token.ThrowIfCancellationRequested();
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                await pipe.ConnectAsync(timeout.Token);
-                var process = worker.GetSnapshot();
-                if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out int peer) || peer != process.ProcessId ||
-                    process.SessionId != child || process.State != ChildProcessState.Running)
-                    throw new IOException(UiText.AssistantIdentityError);
-
+                AssistantStatus ReadState() => AssistantProtocol.ForChannel(status(), separate, _openRequest);
                 using var writer = new StreamWriter(pipe, leaveOpen: true);
-                AssistantStatus? previous = null;
+                AssistantStatus previous = ReadState();
                 byte[] message = new byte[1];
+                // 双向核验后才允许同一子会话的手动助手让位，收到显示回执或断开后立即撤销。
+                using (separate ? null : AssistantHandoff.Offer(child.Value))
+                {
+                    await AssistantProtocol.WriteAsync(writer, previous, timeout.Token);
+                    await pipe.ReadExactlyAsync(message, timeout.Token);
+                    token.ThrowIfCancellationRequested();
+                    if (separate && message[0] == AssistantProtocol.Reused)
+                    {
+                        log(string.Format(UiText.AssistantReused, child.Value), LogLevel.Info);
+                        return;
+                    }
+                    if (message[0] != AssistantProtocol.Shown) throw new IOException(UiText.AssistantNotShown);
+                }
+                Ready = shown = true;
+                log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
                 Task<int>? next = null;
                 while (!token.IsCancellationRequested)
                 {
-                    var current = status() with { OpenRequest = _openRequest };
+                    var current = ReadState();
                     if (previous != current)
                     {
-                        await writer.WriteLineAsync(JsonSerializer.Serialize(current).AsMemory(), token);
-                        await writer.FlushAsync(token);
+                        await AssistantProtocol.WriteAsync(writer, current, token);
                         previous = current;
-                    }
-                    if (!shown)
-                    {
-                        await pipe.ReadExactlyAsync(message, timeout.Token);
-                        token.ThrowIfCancellationRequested();
-                        if (message[0] != Shown) throw new IOException(UiText.AssistantNotShown);
-                        Ready = shown = true;
-                        log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
                     }
                     next ??= pipe.ReadAsync(message.AsMemory(), token).AsTask();
                     if (await Task.WhenAny(next, Task.Delay(1000, token)) != next) continue;
                     if (await next == 0) throw new EndOfStreamException(UiText.AssistantEnded);
                     next = null;
                     token.ThrowIfCancellationRequested();
-                    if (message[0] == Shown) log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
-                    else if (Enum.IsDefined((AssistantAction)message[0])) request((AssistantAction)message[0]);
+                    if (message[0] == AssistantProtocol.Shown) log(string.Format(UiText.AssistantShown, child.Value), LogLevel.Info);
+                    else if (separate) throw new IOException(UiText.AssistantIdentityError);
+                    else if (Enum.IsDefined((AssistantAction)message[0])) request?.Invoke((AssistantAction)message[0]);
                 }
             }
             finally
@@ -130,7 +124,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
                 if (_stop == stop) Ready = false;
                 pipe.Close();
                 using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                try { await worker.WaitForExitAsync(wait.Token); }
+                try { if (worker != null) await worker.WaitForExitAsync(wait.Token); }
                 catch (OperationCanceledException) { }
             }
         }
@@ -150,55 +144,35 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
         }
     }
 
-    /// <summary>助手沿用子会话当前用户的普通权限。主窗还没发来状态前不显示任何窗口。</summary>
-    internal static int Run(string[] args)
+    /// <summary>独立账户由主桌面持有管道，只允许本次验证通过的目标账户中的固定助手接入。</summary>
+    private static Task<Stream> OpenIndependentPipe(SessionId child, LoginAccount account, CancellationToken token) =>
+        WindowsTaskSchedulerChildSessionProcessStarter.ConnectAssistantAsync(child,
+            IndependentSessionAgent.Target(child, account), token);
+
+    /// <summary>同账户沿用助手侧创建管道的协议，按进程句柄和会话核验后交给共用的状态循环。</summary>
+    private static async Task<Stream> OpenDesktopPipe(IManagedChildProcess worker, string id, SessionId child, CancellationToken token)
     {
-        using var self = Process.GetCurrentProcess();
-        if (args is not [Argument, var session, var owner, var id] ||
-            !int.TryParse(session, out int child) || child <= 0 || child != self.SessionId ||
-            !int.TryParse(owner, out int parent) || parent <= 0 || !Guid.TryParseExact(id, "N", out _)) return 1;
+        var pipe = new NamedPipeClientStream(".", AssistantProtocol.Prefix + id, PipeDirection.InOut,
+            PipeOptions.Asynchronous, TokenImpersonationLevel.Anonymous);
         try
         {
-            using var single = new Mutex(false, @"Local\Sidetto.ChildAssistant", out bool created);
-            if (!created) return 0;
-            using var pipe = new NamedPipeServerStream(Prefix + id, PipeDirection.InOut, 1,
-                PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-            pipe.WaitForConnectionAsync(timeout.Token).GetAwaiter().GetResult();
-            if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out int peer) || peer != parent) return 1;
-            using var reader = new StreamReader(pipe, leaveOpen: true);
-            string? first = reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult();
-            if (first == null || JsonSerializer.Deserialize<AssistantStatus>(first) is not { } initial) return 1;
-            DisplayLanguage.Apply(initial.Language);
-            ApplicationConfiguration.Initialize();
-            using var window = new AssistantWindow(child, action => pipe.WriteByte((byte)action));
-            using var context = new ApplicationContext();
-            window.FormClosed += (_, _) => context.ExitThread();
-            window.ShownOnDesktop += () => pipe.WriteByte(Shown);
-            window.Start(initial);
-            window.BeginInvoke(() => _ = ReadStatusAsync(reader, window));
-            Application.Run(context);
-            return 0;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            await pipe.ConnectAsync(timeout.Token);
+            var process = worker.GetSnapshot();
+            if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out int peer) || peer != process.ProcessId ||
+                process.SessionId != child || process.State != ChildProcessState.Running)
+                throw new IOException(UiText.AssistantIdentityError);
+            return pipe;
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException
-            or System.ComponentModel.Win32Exception or JsonException) { return 1; }
-    }
-
-    /// <summary>管道结束时直接回收助手，包括已经收进托盘的窗口。</summary>
-    private static async Task ReadStatusAsync(StreamReader reader, AssistantWindow window)
-    {
-        try
+        catch
         {
-            while (await reader.ReadLineAsync() is { } text && !window.IsDisposed)
-                if (JsonSerializer.Deserialize<AssistantStatus>(text) is { } state) window.UpdateStatus(state);
+            pipe.Dispose();
+            throw;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or ObjectDisposedException) { }
-        finally { if (!window.IsDisposed) window.ShutDown(); }
     }
 
+    /// <summary>管道服务端必须是本次由主程序拉起的助手。</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out int process);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out int process);
 }

@@ -27,6 +27,8 @@ panel1.Controls.Add(preview);
 3. [Processes](./Processes/) 管在指定子会话里启动程序和查询运行情况。需要在子会话里完成的操作，会交给 [Sidetto.SessionAgent](../Sidetto.SessionAgent/README.md)。
 4. [Platform/Windows](./Platform/Windows/) 里有 Windows 凭据管理器和主桌面恢复相关的代码。[Interop](./Interop/) 里放的是 RDP 控件用到的原生接口声明。
 
+全机安装的 [Sidetto 客户端](../Sidetto.App/Features/Accounts/IndependentSessionAgent.cs)通过[临时交互任务](./Processes/TemporaryDelivery.cs)向独立账户投递快捷键、游戏鼠标或固定的助手程序。投递前和握手后都核对安装目录、独立账户和当前子会话。任何一项不符就停止，不改用主桌面账户投递。代理以独立账户的普通权限运行，可能无法给管理员权限运行的游戏转发输入。
+
 （PS：只想查一下子会话有没有开的话，直接引用 [Sidetto.Core](../Sidetto.Core/README.md) 就够了。）
 
 [返回源码目录](../README.md) · [画面相关测试](../../tests/Sidetto.Core.Tests/RemoteDesktop/)

@@ -1,6 +1,6 @@
 # 改完之后怎么测？
 
-先在仓库根目录运行下面两条命令。提交到 `main` 的 PR 也会在 Windows 上[跑一遍这两条命令](../.github/workflows/windows-pr-check.yml)。
+先在仓库根目录运行下面两条命令。提交到 `develop` 和 `main` 的 PR 也会在 Windows 上[跑一遍这两条命令](../.github/workflows/windows-pr-check.yml)。
 
 ```powershell
 dotnet build Sidetto.slnx -c Release
@@ -13,6 +13,10 @@ dotnet test --solution Sidetto.slnx -c Release --no-build
 dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUAGE=en-US
 dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUAGE=zh-CN
 ```
+
+如果正在用这台电脑办公，编译好 Release 后可以先在 PowerShell 里运行 `& ./tests/Test-Beta2Offline.ps1`。它会用中文和英文各跑一遍[离屏用例](./Test-Beta2Offline.ps1)。比如切换登录账户、模拟登录失败、读回本机 RDP 控件的设置、用临时目录中断和恢复工作区迁移。只想测其中一组，可以加上 `-Suite App -Language zh-CN`。
+
+这组用例不展示窗口、不发起登录。真实窗口、全局快捷键注册、Windows 凭据库、访问权限和启动任务等用例另测。脚本按测试类或方法选择用例，往已有类里加测试时，请先核对它能否在后台运行。
 
 ## 我的测试写在哪里？
 
@@ -28,7 +32,7 @@ dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUA
 
 ```powershell
 $env:SIDETTO_TEST_TRANSPORT = '1'
-dotnet test Sidetto.slnx -c Release --no-build
+dotnet test --solution Sidetto.slnx -c Release --no-build
 ```
 
 关掉这个 PowerShell 窗口后，下次打开就不用专门去关这个选项了。

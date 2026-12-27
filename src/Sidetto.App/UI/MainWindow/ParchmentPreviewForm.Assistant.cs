@@ -17,8 +17,11 @@ internal sealed partial class ParchmentPreviewForm
     private PaperComboBox? _pauseBox;
     private SettingsCaption? _pauseNote;
     private string _assistantActivity = UiText.NoRemoteHistory;
-    internal bool AssistantEnabled => _assistantPreferences.Enabled;
-    internal bool AssistantAllowed => AssistantEnabled && _administrator == true && _assistantPreferences.AllowRestore;
+    private bool AssistantAvailable => _access.DesktopAgent || _access.Independent && _independentAgentInstalled;
+    internal bool AssistantEnabled => AssistantAvailable && (_access.DesktopAgent ? _assistantPreferences.Enabled :
+        _preferencesSid == _accounts.Selected.Sid && _connectionPreferences is AccountConnectionPreferences { Profile.AutomaticAssistant: true });
+    internal bool AssistantAllowed => _access.RemoteRecovery(_administrator == true, _singleUseLogin) &&
+        AssistantEnabled && _assistantPreferences.AllowRestore;
     private bool AutomaticRemote => ToDeskEnabled || (UuEnabled && _remotePreferences.Automatic);
 
     /// <summary>在首次连接前读取用户的选择，和设置页的生命周期分开。</summary>
@@ -44,7 +47,23 @@ internal sealed partial class ParchmentPreviewForm
         general.AddRow(_openAssistant);
         options.Controls.Add(general);
         options.Controls.Add(SettingsCaption.Footnote(
-            UiText.AssistantHint, _labelFont));
+            _access.Independent ? UiText.IndependentAssistantHint : UiText.AssistantHint, _labelFont));
+        var toggle = _assistantEnabled;
+        options.Disposed += (_, _) =>
+        {
+            if (_assistantEnabled != toggle) return;
+            _assistantEnabled = _assistantPermission = null;
+            _openAssistant = null;
+            _assistantWarning = null;
+            _pauseBox = null;
+            _pauseNote = null;
+        };
+        if (!_access.DesktopAgent)
+        {
+            RefreshAssistantSettings();
+            options.ResumeLayout(true);
+            return;
+        }
 
         var title = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true };
         title.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -72,14 +91,6 @@ internal sealed partial class ParchmentPreviewForm
         _pauseNote = SettingsCaption.Footnote("", _labelFont);
         options.Controls.Add(_pauseNote);
         RefreshAssistantSettings();
-        options.Disposed += (_, _) =>
-        {
-            _assistantEnabled = _assistantPermission = null;
-            _openAssistant = null;
-            _assistantWarning = null;
-            _pauseBox = null;
-            _pauseNote = null;
-        };
         options.ResumeLayout(true);
     }
 
@@ -88,27 +99,37 @@ internal sealed partial class ParchmentPreviewForm
     {
         if (sender is not SettingsSwitch toggle) return;
         bool startup = toggle == _assistantEnabled;
-        if (_remoteControl.Active || (!startup && (!AssistantEnabled || _administrator != true)))
+        if (!AssistantAvailable || _remoteControl.Active ||
+            (!startup && (!_access.DesktopAgent || toggle != _assistantPermission || !AssistantEnabled || _administrator != true)))
         {
             RefreshAssistantSettings();
             return;
         }
-        _assistantPreferences = startup ? _assistantPreferences with { Enabled = toggle.Checked }
-            : _assistantPreferences with { AllowRestore = toggle.Checked };
+        if (_access.Independent)
+        {
+            if (_preferencesSid != _accounts.Selected.Sid || _connectionPreferences is not AccountConnectionPreferences profile)
+                return;
+            if (!profile.SaveAssistant(toggle.Checked)) AppendLog(UiText.AssistantSaveFailed, LogLevel.Warning);
+        }
+        else
+        {
+            _assistantPreferences = startup ? _assistantPreferences with { Enabled = toggle.Checked }
+                : _assistantPreferences with { AllowRestore = toggle.Checked };
+            try
+            {
+                if (startup) AssistantPreferences.WriteEnabled(_settingsKey, toggle.Checked);
+                else AssistantPreferences.WriteAllowRestore(_settingsKey, toggle.Checked);
+            }
+            catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
+            {
+                AppendLog(UiText.AssistantSaveFailed, LogLevel.Warning);
+            }
+        }
         if (!AssistantAllowed) _remoteControl.RevokeAssistant();
         if (startup && _assistant != null)
         {
             if (AssistantEnabled) _assistant.RequestOpen();
             else _ = _assistant.StopAsync();
-        }
-        try
-        {
-            if (startup) AssistantPreferences.WriteEnabled(_settingsKey, toggle.Checked);
-            else AssistantPreferences.WriteAllowRestore(_settingsKey, toggle.Checked);
-        }
-        catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
-        {
-            AppendLog(UiText.AssistantSaveFailed, LogLevel.Warning);
         }
         RefreshAssistantSettings();
     }
@@ -116,12 +137,13 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>刷新剩余时间，不改变打开下拉列表时的临时选择。</summary>
     private void RefreshAssistantSettings()
     {
-        if (_assistantEnabled == null || _openAssistant == null || _assistantPermission == null ||
-            _pauseBox == null || _pauseNote == null || _assistantWarning == null) return;
-        _assistantEnabled.Enabled = !_remoteControl.Active;
+        if (_assistantEnabled == null || _openAssistant == null) return;
+        _assistantEnabled.Enabled = AssistantAvailable && !_remoteControl.Active;
         _openAssistant.Visible = AssistantEnabled && _assistant != null && _assistantChild.HasValue &&
             _previewPanel.PreviewControl.VerifiedConnectionTarget == _assistantChild &&
             _previewPanel.PreviewControl.LoginCompleted && !_previewPanel.PreviewControl.DisconnectPending && CurrentProgress == null;
+        if (!_access.DesktopAgent || _assistantPermission == null ||
+            _pauseBox == null || _pauseNote == null || _assistantWarning == null) return;
         _assistantWarning.Visible = _administrator != true;
         _assistantPermission.Enabled = AssistantEnabled && _administrator == true && !_remoteControl.Active;
         _assistantPermission.CheckedChanged -= ChangeAssistantPreference;
@@ -137,7 +159,14 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>轮询只关联已经登录的实际目标。音频和远控的临时重连继续使用原来的窗口。</summary>
     private void SyncAssistant(SessionSnapshot? child, SessionId? verified)
     {
-        if (_assistant == null || _preparingUpdate || _confirmingClose) return;
+        if (!AssistantAvailable || _assistant == null || _preparingUpdate || _confirmingClose) return;
+        if (_access.Independent && (verified == null || _coordinator.Owner != _accounts.Selected ||
+            _connection.Current is not { Active: true } || _previewPanel.PreviewControl.DisconnectPending))
+        {
+            if (_assistantChild.HasValue) _ = _assistant.StopAsync();
+            _assistantChild = null;
+            return;
+        }
         if (_assistantChild.HasValue && child?.Id != _assistantChild && CurrentProgress == null)
         {
             _ = _assistant.StopAsync();
@@ -149,8 +178,11 @@ internal sealed partial class ParchmentPreviewForm
             verified != child.Id || CurrentProgress != null || _remoteControl.CheckingFirstLogin || !_previewPanel.PreviewControl.LoginCompleted ||
             _previewPanel.PreviewControl.DisconnectPending) return;
         _assistantChild = child.Id;
-        if (AssistantEnabled)
-            _assistant.Attach(child.Id, () => AssistantState(child.Id), action => HandleAssistant(child.Id, action));
+        if (!AssistantEnabled) return;
+        if (_access.Independent)
+            _assistant.Attach(child.Id, () => new(UiText.Connected, "", "", false, false, false, false, "", ""),
+                null, _accounts.Selected);
+        else _assistant.Attach(child.Id, () => AssistantState(child.Id), action => HandleAssistant(child.Id, action));
     }
 
     /// <summary>仅发送当前连接可显示的摘要。串流所在位置不能说明是否有人正在操作。</summary>

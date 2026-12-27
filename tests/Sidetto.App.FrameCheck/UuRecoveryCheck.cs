@@ -67,7 +67,7 @@ internal static class UuRecoveryCheck
         var preview = controls.OfType<ChildSessionPreviewControl>().Single();
         var connect = controls.OfType<Button>().Single(b => b.Text == "重新连接");
         var disconnect = controls.OfType<Button>().Single(b => b.Text == "断开连接");
-        var mute = controls.OfType<SettingsSwitch>().Single(b => b.Text == "静音子会话");
+        var mute = controls.OfType<SettingsSwitch>().Single(b => b.Text == UiText.Mute);
         Wait(() => connect.Enabled && window.UuEnabled, 5000);
         VerifyDisconnected(inspector, expected);
         try

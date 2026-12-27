@@ -58,7 +58,12 @@ internal sealed class WindowCaption : IDisposable
     /// <summary>在第一个窗口按钮之前绘制应用图标和标题。主窗口开启观看模式时为标记留出空间。</summary>
     internal void Paint(Form window, Graphics graphics, Rectangle title, Font font, Font? watchSymbols = null)
     {
-        int iconSize = window.LogicalToDeviceUnits(24);
+        // 标题栏显示正式 Sidetto logo。图标源稿本身带透明留白，略放大后才不会像连接状态符号。
+        int iconSize = window.LogicalToDeviceUnits(26);
+        // 品牌组相对铜框轻微右移、上提，修正标题栏上下留白的视觉差。
+        int shiftX = window.LogicalToDeviceUnits(2);
+        int shiftY = window.LogicalToDeviceUnits(1);
+        title = Rectangle.FromLTRB(title.Left + shiftX, title.Top - shiftY, title.Right, title.Bottom - shiftY);
         if (window.Icon != null && title.Width >= iconSize)
         {
             if (_icon?.Width != iconSize)
@@ -89,6 +94,7 @@ internal sealed class WindowCaption : IDisposable
         TextRenderer.DrawText(graphics, window.Text, font, title, Foreground, flags | TextFormatFlags.EndEllipsis);
     }
 
+    /// <summary>释放当前窗口缓存的标题栏图标和符号字体。</summary>
     public void Dispose()
     {
         _icon?.Dispose();

@@ -20,24 +20,35 @@ internal sealed class StartupRuleBatch
     internal StartupEntry[] Candidates { get; }
     internal List<StartupEntry> Changed { get; } = [];
     internal List<string> Failures { get; } = [];
+    internal Exception? FirstFailure { get; private set; }
     internal List<Repair> Repairs { get; } = [];
     internal int Skipped { get; private set; }
-    private readonly bool _allowed;
+    internal bool Allowed { get; }
 
     /// <summary>根据同一份清单计算确认前的影响范围，实际写入仍须逐项核验。</summary>
-    internal StartupRuleBatch(IEnumerable<StartupEntry> items, bool allowed)
+    internal StartupRuleBatch(IEnumerable<StartupEntry> items, bool allowed, bool switchesOnly = false)
     {
-        _allowed = allowed;
+        Allowed = allowed;
         var rows = items.ToArray();
         Candidates = rows.Where(item => item.Blocked == allowed && item.Fingerprint != null &&
-            (allowed || item.ReadOnlyReason == null)).ToArray();
+            (item.ReadOnlyReason == null || allowed && !switchesOnly)).ToArray();
         Skipped = rows.Length - Candidates.Length;
     }
 
-    /// <summary>首次执行暂存需要修复的项目，其他项目即使相邻项目失败也继续处理。</summary>
-    internal void Apply(StartupRegistrations registrations)
+    /// <summary>首次执行暂存需要修复的项目。独立账户每次新增规则前复核会话，身份失效就停止整批写入。</summary>
+    internal void Apply(StartupRegistrations registrations, Func<bool>? verifyIndependent = null)
     {
-        foreach (var item in Candidates) Change(registrations, item, null, collectRepairs: true);
+        for (int index = 0; index < Candidates.Length; index++)
+        {
+            try { Change(registrations, Candidates[index], null, collectRepairs: true, verifyIndependent); }
+            catch (InvalidOperationException error) when (verifyIndependent != null)
+            {
+                FirstFailure ??= error;
+                Failures.Add(error.Message);
+                Skipped += Candidates.Length - index - 1;
+                break;
+            }
+        }
     }
 
     /// <summary>仅对明确勾选的任务重试，未勾选及取消修复均算跳过。</summary>
@@ -51,13 +62,22 @@ internal sealed class StartupRuleBatch
     }
 
     /// <summary>与单项开关共享写入和回读。失败信息只记录任务名和系统原因。</summary>
-    private void Change(StartupRegistrations registrations, StartupEntry item, string? previous, bool collectRepairs)
+    private void Change(StartupRegistrations registrations, StartupEntry item, string? previous, bool collectRepairs,
+        Func<bool>? verifyIndependent = null)
     {
-        try { Changed.Add(registrations.SetAllowed(item, _allowed, previous)); }
+        try
+        {
+            Changed.Add(verifyIndependent == null
+                ? registrations.SetAllowed(item, Allowed, previous)
+                : IndependentStartupTool.Change(registrations, item, verifyIndependent));
+        }
         catch (StartupTriggerRepairRequired repair) when (collectRepairs)
         { Repairs.Add(new(item, repair.Previous, repair.Current)); }
         catch (Exception error) when (Recoverable(error))
-        { Failures.Add(string.Format(UiText.Detail, $"{item.Detail}\\{item.Name}", error.Message)); }
+        {
+            FirstFailure ??= error;
+            Failures.Add(string.Format(UiText.Detail, $"{item.Detail}\\{item.Name}", error.Message));
+        }
     }
 
     /// <summary>隔离可归因于单个登记、备份或系统访问的故障，进程级错误照常传播。</summary>

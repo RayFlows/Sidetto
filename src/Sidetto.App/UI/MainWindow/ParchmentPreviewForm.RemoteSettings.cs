@@ -11,6 +11,9 @@ internal sealed partial class ParchmentPreviewForm
 {
     private readonly Func<RemoteAppInstallations> _readRemoteApps;
     private RemoteAppInstallations _remoteApps;
+    private sealed record RemoteScan(RemoteAppInstallations Found);
+    private readonly LatestRead<RemoteScan> _remoteScan = new();
+    private TableLayoutPanel? _remotePage;
 
     /// <summary>在首次会话检查前读取远程设置。保存失败时，重新打开子页仍显示本次运行中的选择。</summary>
     private void ReadRemoteSettings()
@@ -43,21 +46,50 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>按本次运行的状态建立设置页。会话轮询可以在页面关闭期间继续更新恢复目标。</summary>
     private void AddRemoteSettings(TableLayoutPanel options)
     {
-        _remoteApps = _readRemoteApps();
-        options.SuspendLayout();
-        AddRecoverySettings(options);
-        AddRemoteControlSettings(options);
-        AddToDeskSettings(options);
-        AddRemoteHeading(options, UiText.Sunlogin, RemoteAppIcon.Sunlogin(), null, null, _remoteApps.Sunlogin);
-        AddRemoteNote(options, string.Format(UiText.SunloginHint, Program.DisplayName),
-            _remoteApps.Sunlogin);
+        _remotePage = options;
         options.Disposed += (_, _) =>
         {
+            if (_remotePage != options) return;
+            _remotePage = null;
+            _remoteScan.Invalidate();
             _recoverParent = _keepUuMain = _autoRestoreUu = _autoRestoreToDesk = null;
             _recoveryWarning = _uuPrivilegeWarning = _toDeskWarning = null;
             _restoreUu = _enableUuReminder = null;
         };
-        options.ResumeLayout(true);
+        if (_watchSessionChanges && IsHandleCreated) _ = RefreshRemoteSettingsAsync();
+        else PopulateRemoteSettings(options, _readRemoteApps());
+    }
+
+    /// <summary>不让注册表和磁盘检查阻塞已连接的窗口。切页时只填充最后一次打开的主桌面设置。</summary>
+    private async Task RefreshRemoteSettingsAsync()
+    {
+        var scan = _readRemoteApps;
+        RemoteAppInstallations found;
+        try
+        {
+            var result = await _remoteScan.ReadAsync(() => new(scan()), refresh: true);
+            if (result == null) return;
+            found = result.Found;
+        }
+        catch (Exception ex) when (IsDisplayable(ex)) { found = _remoteApps; }
+        if (!IsDisposed && !Disposing && _access.DesktopAgent && _remotePage is { IsDisposed: false } options)
+            PopulateRemoteSettings(options, found);
+    }
+
+    /// <summary>只在创建页面的线程组装这些控件。</summary>
+    private void PopulateRemoteSettings(TableLayoutPanel options, RemoteAppInstallations found)
+    {
+        _remoteApps = found;
+        options.SuspendLayout();
+        try
+        {
+            AddRecoverySettings(options);
+            AddRemoteControlSettings(options);
+            AddToDeskSettings(options);
+            AddRemoteHeading(options, UiText.Sunlogin, RemoteAppIcon.Sunlogin(), null, null, found.Sunlogin);
+            AddRemoteNote(options, string.Format(UiText.SunloginHint, Program.DisplayName), found.Sunlogin);
+        }
+        finally { options.ResumeLayout(true); }
     }
 
     /// <summary>未安装时仍可阅读说明，颜色与禁用的开关一致。</summary>

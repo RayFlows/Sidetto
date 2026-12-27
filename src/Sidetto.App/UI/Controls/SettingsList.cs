@@ -7,8 +7,25 @@ using System.Drawing.Drawing2D;
 
 namespace Sidetto.App;
 
-internal sealed class SettingsList : TableLayoutPanel
+/// <summary>为整个页面指定布局密度，滚动条、窗口宽度和显示缩放不影响密度选择。</summary>
+internal sealed class SettingsPageHost(SettingsDensity density) : Panel
 {
+    internal SettingsDensity Density { get; } = density;
+}
+
+internal sealed class SettingsList : TableLayoutPanel, ISettingsRowHost
+{
+    /// <summary>同一组控件可在首页和预览窗口之间移动，按当前宿主决定行高。</summary>
+    SettingsDensity ISettingsRowHost.Density
+    {
+        get
+        {
+            for (Control? parent = Parent; parent != null; parent = parent.Parent)
+                if (parent is SettingsPageHost host) return host.Density;
+            return SettingsDensity.Compact;
+        }
+    }
+
     /// <summary>创建按内容增高的单列分组，由外层滚动区域决定行宽。</summary>
     internal SettingsList(int topGap = 2, int bottomGap = 4)
     {
@@ -44,15 +61,24 @@ internal sealed class SettingsList : TableLayoutPanel
         foreach (Control child in part.Controls) WatchRowBoundary(child);
     }
 
-    /// <summary>刷新当前分组及其子窗口，以便离开高亮行后恢复相邻行的细线。</summary>
-    private void RefreshBoundaries(object? sender, EventArgs e) => Invalidate(true);
+    /// <summary>只重画当前行及下一行顶部的分隔线，避免鼠标经过时刷新整组原生编辑器。</summary>
+    private void RefreshBoundaries(object? sender, EventArgs e)
+    {
+        if (sender is not Control row || !IsHandleCreated || Disposing) return;
+        while (row.Parent is { } parent && parent != this) row = parent;
+        if (row.Parent != this) return;
+        row.Invalidate();
+        // 隐藏的条件行可能仍占用原来的窗口坐标，分隔线属于下一条可见行。
+        var next = GetChildAtPoint(new Point(row.Left + row.Width / 2, row.Bottom), GetChildAtPointSkip.Invisible);
+        next?.Invalidate(new Rectangle(0, 0, next.Width, LogicalToDeviceUnits(1)));
+    }
 
     /// <summary>把内部分隔线画在下一行的首个像素内。两侧任一行悬停时都让出整条线。</summary>
     internal void PaintDividerAbove(Graphics graphics, Control row, Color fill)
     {
         if (row.Top <= 0 || fill != PaperFieldSurface.Paper) return;
         Point above = new(row.Left + row.Width / 2, row.Top - 1);
-        Control? previous = GetChildAtPoint(above);
+        Control? previous = GetChildAtPoint(above, GetChildAtPointSkip.Invisible);
         if (previous == null || (previous.Enabled && previous.Bounds.Contains(PointToClient(MousePosition)))) return;
         int inset = LogicalToDeviceUnits(PaperFieldSurface.TextInset);
         using SolidBrush rule = new(Color.FromArgb(226, 216, 197));
@@ -63,7 +89,10 @@ internal sealed class SettingsList : TableLayoutPanel
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
-        Invalidate(true);
+        if (!IsHandleCreated || Disposing) return;
+        Invalidate();
+        foreach (Control row in Controls)
+            if (row.Visible) row.Invalidate();
     }
 
     /// <summary>在整组外沿绘出纸色圆角，内部分隔线随各行的交互状态绘制。</summary>
@@ -76,22 +105,38 @@ internal sealed class SettingsList : TableLayoutPanel
 internal sealed class SettingsActionRow : Button
 {
     private readonly bool _disclosure;
+    private bool? _selected;
     private string? _value;
     private Color _valueColor;
 
     /// <summary>建立可整行点击的操作，导航行在右边显示进入符号。</summary>
-    internal SettingsActionRow(string caption, Font font, EventHandler click, bool disclosure = false)
+    internal SettingsActionRow(string caption, Font font, EventHandler click, bool disclosure = false, bool? selected = null)
     {
         Text = caption;
         Font = font;
         _disclosure = disclosure;
-        DrawerMetrics.Bind(this, () => Height = DrawerMetrics.RowHeight(this, 36));
+        _selected = selected;
+        if (selected.HasValue) AccessibleRole = AccessibleRole.RadioButton;
+        if (selected == true) AccessibleDescription = UiText.SelectedAccount;
+        DrawerMetrics.BindRow(this, () => Height = DrawerMetrics.RowHeight(this, 36));
         BackColor = PaperFieldSurface.Paper;
         ForeColor = PaperFieldSurface.Ink;
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         Cursor = Cursors.Hand;
         Click += click;
+    }
+
+    internal bool? Selected => _selected;
+
+    /// <summary>在同一组选项之间切换选中状态，沿用账户选择的单选圆点与辅助说明。</summary>
+    internal void SetSelected(bool? selected)
+    {
+        if (_selected == selected) return;
+        _selected = selected;
+        AccessibleRole = selected.HasValue ? AccessibleRole.RadioButton : AccessibleRole.PushButton;
+        AccessibleDescription = selected == true ? UiText.SelectedAccount : "";
+        Invalidate();
     }
 
     /// <summary>单独更新行尾可编辑值，并将当前值和操作方式一起提供给屏幕阅读器。</summary>
@@ -109,6 +154,8 @@ internal sealed class SettingsActionRow : Button
         Color fill = PaperFieldSurface.RowColor(this, Focused && ShowFocusCues, Capture && MouseButtons == MouseButtons.Left);
         PaperFieldSurface.Paint(e.Graphics, this, fill);
         Rectangle text = PaperFieldSurface.Content(this);
+        var arrow = text;
+        if (_selected.HasValue || _disclosure && Enabled) text.Width = Math.Max(0, text.Width - LogicalToDeviceUnits(22));
         if (_value != null)
         {
             int labelWidth = TextRenderer.MeasureText(e.Graphics, Text, Font, Size.Empty,
@@ -127,7 +174,9 @@ internal sealed class SettingsActionRow : Button
         }
         TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? ForeColor : SystemColors.GrayText,
             PaperFieldSurface.RowText);
-        if (_disclosure && Enabled) TextRenderer.DrawText(e.Graphics, "›", Font, text, PaperFieldSurface.Brass,
+        if (_selected is bool selected)
+            PaperFieldSurface.PaintRadio(e.Graphics, this, arrow.Right - LogicalToDeviceUnits(8), selected);
+        else if (_disclosure && Enabled) TextRenderer.DrawText(e.Graphics, "›", Font, arrow, PaperFieldSurface.Brass,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
@@ -153,7 +202,7 @@ internal sealed class SettingsSwitch : CheckBox
             Controls.Add(info);
             info.SizeChanged += (_, _) => ArrangeCaption();
         }
-        DrawerMetrics.Bind(this, ArrangeCaption);
+        DrawerMetrics.BindRow(this, ArrangeCaption);
         SizeChanged += (_, _) => ArrangeCaption();
         TextChanged += (_, _) => ArrangeCaption();
     }
@@ -211,6 +260,7 @@ internal sealed class SettingsSwitch : CheckBox
         using SolidBrush brush = new(!row.Enabled ? Color.FromArgb(207, 202, 192) :
             active ? Color.FromArgb(71, 113, 95) : Color.FromArgb(158, 150, 134));
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
         graphics.FillPath(brush, path);
         graphics.FillEllipse(Brushes.White, (active ? track.Right - h : track.Left) + inset,
             track.Top + inset, h - 2 * inset, h - 2 * inset);
@@ -222,17 +272,40 @@ internal sealed class SettingsInputRow : Panel
 {
     private readonly Control _input;
     private readonly Button? _trailingAction;
+    private readonly bool _stacked;
+    private bool _invalid;
+    private static readonly Color FieldPaper = Color.FromArgb(255, 253, 247);
+
+    /// <summary>将名称错误标记留在当前输入框，不改变其高度或焦点。</summary>
+    internal void SetInvalid(bool invalid)
+    {
+        if (_invalid == invalid) return;
+        _invalid = invalid;
+        Invalidate();
+    }
+
+    private Rectangle FieldBounds
+    {
+        get
+        {
+            var bounds = PaperFieldSurface.Content(this);
+            int top = Font.Height + LogicalToDeviceUnits(15);
+            return Rectangle.FromLTRB(bounds.Left, top, bounds.Right, Height - LogicalToDeviceUnits(8));
+        }
+    }
 
     /// <summary>绑定编辑器的鼠标和焦点状态。文本值、选区、密码遮罩均由原生输入控件管理。</summary>
-    internal SettingsInputRow(string caption, Control input, Font font, Button? trailingAction = null)
+    internal SettingsInputRow(string caption, Control input, Font font, Button? trailingAction = null, bool stacked = false)
     {
+        _stacked = stacked;
         _input = input;
         _trailingAction = trailingAction;
         Font = font;
         Text = input.AccessibleName = caption;
         DoubleBuffered = true;
         ResizeRedraw = true;
-        input.BackColor = PaperFieldSurface.Paper;
+        input.BackColor = stacked ? FieldPaper : PaperFieldSurface.Paper;
+        if (stacked && trailingAction is PaperCommandButton reset) reset.BackColor = reset.FaceColor = FieldPaper;
         input.ForeColor = PaperFieldSurface.EditableInk;
         input.Font = font;
         Controls.Add(input);
@@ -244,8 +317,9 @@ internal sealed class SettingsInputRow : Panel
             trailingAction.GotFocus += RefreshField;
             trailingAction.LostFocus += RefreshField;
         }
-        DrawerMetrics.Bind(this, () => Height = Math.Max(DrawerMetrics.RowHeight(this, 39),
-            input.PreferredSize.Height + LogicalToDeviceUnits(8)));
+        DrawerMetrics.BindRow(this, () => Height = stacked
+            ? Font.Height + LogicalToDeviceUnits(23) + Math.Max(LogicalToDeviceUnits(34), input.PreferredSize.Height + LogicalToDeviceUnits(10))
+            : Math.Max(DrawerMetrics.RowHeight(this, 39), input.PreferredSize.Height + LogicalToDeviceUnits(8)));
         MouseEnter += RefreshField;
         MouseLeave += RefreshField;
         input.MouseEnter += RefreshField;
@@ -259,32 +333,55 @@ internal sealed class SettingsInputRow : Panel
     {
         base.OnLayout(e);
         if (_input is null) return;
-        Rectangle content = PaperFieldSurface.Content(this);
-        int labelWidth = TextRenderer.MeasureText(Text, Font, Size.Empty,
-            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
-        int left = content.Left + Math.Max(LogicalToDeviceUnits(76), labelWidth + LogicalToDeviceUnits(8));
-        int right = content.Right;
+        Rectangle content = _stacked ? FieldBounds : PaperFieldSurface.Content(this);
+        int left = content.Left + (_stacked ? LogicalToDeviceUnits(9) : Math.Max(LogicalToDeviceUnits(76),
+            TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                TextFormatFlags.NoPadding).Width + LogicalToDeviceUnits(8)));
+        int right = content.Right - (_stacked ? LogicalToDeviceUnits(4) : 0);
         if (_trailingAction != null)
         {
-            int size = Math.Min(Height - 2, LogicalToDeviceUnits(30));
-            _trailingAction.SetBounds(right - size, (Height - size) / 2, size, size);
+            int size = Math.Clamp(content.Height - LogicalToDeviceUnits(4), 1, LogicalToDeviceUnits(30));
+            _trailingAction.SetBounds(right - size, content.Top + (content.Height - size) / 2, size, size);
             right = _trailingAction.Left - LogicalToDeviceUnits(4);
         }
-        _input.SetBounds(left, (Height - _input.Height) / 2, Math.Max(1, right - left), _input.Height);
+        _input.SetBounds(left, content.Top + (content.Height - _input.Height) / 2, Math.Max(1, right - left), _input.Height);
     }
 
     /// <summary>在行与子窗口交界处重新计算整行命中，防止鼠标经过输入框时出现异色矩形。</summary>
     private void RefreshField(object? sender, EventArgs e)
     {
-        _input.BackColor = PaperFieldSurface.RowColor(this, ContainsFocus);
+        if (!_stacked) _input.BackColor = PaperFieldSurface.RowColor(this, ContainsFocus);
         Invalidate();
     }
 
-    /// <summary>填充同组的可见行段，并在输入框外的左栏绘制字段名。</summary>
+    /// <summary>点击框内留白也能进入原生编辑器。</summary>
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (_stacked && e.Button == MouseButtons.Left && FieldBounds.Contains(e.Location)) _input.Focus();
+    }
+
+    /// <summary>账户字段采用标题下的完整输入框，其余设置保留同行样式。</summary>
     protected override void OnPaint(PaintEventArgs e)
     {
-        PaperFieldSurface.Paint(e.Graphics, this, _input.BackColor);
-        TextRenderer.DrawText(e.Graphics, Text, Font, PaperFieldSurface.Content(this),
+        PaperFieldSurface.Paint(e.Graphics, this, _stacked ? PaperFieldSurface.Paper : _input.BackColor);
+        var caption = PaperFieldSurface.Content(this);
+        if (_stacked)
+        {
+            var bounds = FieldBounds;
+            caption.Height = bounds.Top;
+            if (bounds.Width > 1 && bounds.Height > 1)
+            {
+                float scale = DeviceDpi / 96f;
+                Color edge = _invalid ? Color.FromArgb(150, 65, 52) : ContainsFocus ? PaperFieldSurface.EditableInk : Color.FromArgb(201, 181, 150);
+                using var path = PaperCommandButton.RoundedOutline(bounds, 5 * scale);
+                using var fill = new SolidBrush(FieldPaper);
+                using var outline = new Pen(edge, scale);
+                e.Graphics.FillPath(fill, path);
+                e.Graphics.DrawPath(outline, path);
+            }
+        }
+        TextRenderer.DrawText(e.Graphics, Text, Font, caption,
             Enabled ? PaperFieldSurface.Ink : SystemColors.GrayText, PaperFieldSurface.RowText);
     }
 }

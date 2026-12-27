@@ -41,9 +41,9 @@ If you've ever switched to a chat window to reply to a message and had a script 
 
 1. **You have to enter your password every time you connect.** Sidetto can save your login credentials and use them automatically the next time you connect.
 2. **You can't run apps as administrator in the child session.** Sidetto lets you sign in to the child session with your Windows account password. See question 6 in the [Q&A](#qa).
-3. **Your startup apps open a second time when you sign in to the child session.** Sidetto lets you manage startup apps for the child session separately. The main desktop keeps its usual settings.
-4. **Your script stops responding to clicks and keystrokes after you disconnect from Windows Remote Desktop.** Sidetto can automatically reconnect the main desktop to the local console to try to restore mouse and keyboard input.
-5. **UU Remote or ToDesk connects to the child session.** Sidetto can switch back to the main desktop automatically. You can also switch back manually from the child session assistant.
+3. **Your startup apps open a second time when you sign in to the child session.** Select the account on the home screen and go to Account settings → Startup apps. For a separate account, click Load startup apps. You don't need to connect first. Once you've loaded the list with the saved password, you can choose to load it automatically whenever you open this tab. Turn individual apps or all of them on or off, or restore the original settings. Apps still start as usual when you sign in to Windows directly.
+4. **Your script stops responding to clicks and keystrokes after you disconnect from Windows Remote Desktop.** When you use the main desktop account, Sidetto can automatically reconnect the main desktop to the local console to try to restore mouse and keyboard input.
+5. **UU Remote or ToDesk connects to the child session.** When you use the main desktop account, Sidetto can switch back to the main desktop automatically. You can also switch back manually from the child session assistant.
 6. **You want to check a script's progress without clicking anything by accident.** Turn on View-only mode (观看模式) to watch the child session without sending it any mouse or keyboard input.
 
 </td></tr></table>
@@ -60,24 +60,27 @@ For Windows 10 or 11 x64, download the installer ending in `-Setup-x64.exe`. It 
 
 ## Getting started
 
-If Sidetto opens in Chinese after an upgrade, go to **高级设置 → Sidetto → 语言 / Language**, select **English**, then choose **立即重启** (Restart now). If a script is running in the child session, choose **稍后** (Later) to stay connected. Sidetto will switch to English the next time you open it.
+If Sidetto opens in Chinese after an upgrade, go to **通用设置 → 语言 / Language**, select **English**, then choose **立即重启** (Restart now). If a script is running in the child session, choose **稍后** (Later) to stay connected. Sidetto will switch to English the next time you open it.
 
-1. Open Sidetto. If Child sessions (子会话功能) shows Disabled (未启用), click Enable (启用子会话).
-2. Under Advanced settings → Sign-in credentials (高级设置 → 登录凭据), we recommend entering your **Windows account password** and clicking Save credentials (保存凭据). A Windows Hello PIN won't work here. Repeated failures can lock your account.
-3. Return to the home screen and click Connect (连接). When the second desktop appears, open your script and the app it controls there.
+1. Open Sidetto on the main desktop and approve the Windows prompt. **Sidetto needs administrator access under your current Windows account.** If you cancel or use a different administrator account, the main window won't open.
+2. Open System check (环境检查). If Child sessions (子会话功能) shows Disabled (未启用), click Enable (启用子会话).
+3. Sidetto uses the main desktop account by default. You can also select Add separate account (添加独立账户) to create an administrator or a standard user. Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter that account's **Windows password** and click Save credentials (保存凭据) if you want Sidetto to remember it. A Windows Hello PIN won't work here. Repeated failures can lock your account.
+4. Return to Desktop (桌面) and click Connect to a child session (连接子会话). When the second desktop appears, open your script and the app it controls there.
 
-We recommend running Sidetto as administrator. Managing startup apps in the child session and restoring the main desktop both require administrator access.
+Once Sidetto is installed, the assistant opens by default when you connect with either type of account. Open Sidetto again inside the child session to bring it back without another administrator prompt. You can turn this off under Account settings → Assistant. With the focus inside a child session app, the default shortcuts are Ctrl + Alt + S for settings, Ctrl + Alt + W for View-only mode and Ctrl + Alt + G for Relative mouse.
+
+After a separate account's first sign-in, you can manage its personal startup apps from the main desktop. If you've saved the password for that account, you won't have to enter it again. You can also make changes in the child session's assistant. You can also turn the account's own standard logon tasks on or off. The lists may differ because each account has its own apps, personal startup entries and permissions to view scheduled tasks.
 
 > [!WARNING]
-> Both desktops use the same Windows account. Programs in the child session can access your files. **Never use the child session as a sandbox for untrusted software.**
+> By default, both desktops use the same Windows account, so programs in the child session can access your files. **Never use the child session as a sandbox for untrusted software**, even with a separate account.
 
 ## Q&A
 
 1. **Will the programs in the session close when I close the Sidetto window?**\
-   Yes, if you close the window while connected. Sidetto asks you to confirm first. Choosing Sign out and close (注销并关闭) ends all programs in the child session and discards unsaved work. To keep your programs open, choose Advanced settings → Disconnect (高级设置 → 断开连接) first. Back on the home screen, click × and choose Close window only (仅关闭窗口). The next time you open Sidetto, click Reconnect (重新连接) to return to the same session.
+   Once the child desktop is ready, closing its window only hides it. Click Enter session (进入子会话) on the home screen to return. When closing the main window, choose Keep session and exit (保留子会话并退出) to leave programs running, then click Reconnect (重新连接) the next time you open Sidetto. Sign out and exit (注销并退出) closes all programs in the child session and discards unsaved work. Cancel keeps Sidetto open.
 
 2. **Do I have to enter my password every time?**\
-   Open Advanced settings → Sign-in credentials (高级设置 → 登录凭据), enter your Windows account name and password, and select Save credentials (保存凭据). Even if you normally sign in with a PIN, enter your account password here. Sidetto can use it the next time you connect. The credentials are stored locally in the current user's Windows Credential Manager. **They stay there after you uninstall Sidetto.**
+   Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter your Windows password and select Save credentials (保存凭据). Even if you normally sign in with a PIN, enter your account password here. Sidetto stores each account's credentials separately in the current user's Windows Credential Manager. Uninstalling keeps accounts and credentials by default. If you choose to delete a separate account, Sidetto also removes its saved credentials.
 
 3. **Will the main desktop lock? How many child sessions can I open at once?**\
    The main desktop stays unlocked. Each PC can have one active, connected child session at a time. The child session depends on the main session. Disconnecting Sidetto leaves the child session running. **Signing out of your Windows account on the main desktop** ends the child session as well. See Microsoft's [child sessions documentation](https://learn.microsoft.com/en-us/windows/win32/termserv/child-sessions).
@@ -92,13 +95,13 @@ We recommend running Sidetto as administrator. Managing startup apps in the chil
    In our comparison, Windows returned the logon flags `0x8120` when we signed in with the account password and `0x48120` when we used the main desktop's identity. The extra `0x40000` (`LOGON_NO_ELEVATION`) means elevation was unavailable for that sign-in. We observed these values on the machine we tested. To try a fresh sign-in, save your work in the child session, sign out of that session, then sign in with your Windows account password. Disconnecting and reconnecting resumes the original session. Saving the password lets you skip entering it again. Your account keeps the same administrator rights.
 
 7. **Where can I find the logs?**\
-   Open Advanced settings (高级设置), hover over the information icon beside Activity log (活动日志), and click the blue link in the tooltip.
+   Open Activity log (活动日志) in the sidebar. For the log files, hover over the information icon next to the filters and click Open log folder in the tooltip.
 
 8. **Why does my browser open on the main desktop when I launch it in the child session?**\
    Some browsers only let one session use a given profile at a time. This can also affect tools such as Codex with Computer Use. See [#25](https://github.com/RayFlows/Sidetto/issues/25).
 
 9. **UU Remote or ToDesk connected to the child session. How do I get back to the main desktop?**\
-   In the child session assistant, click Switch to main desktop… (恢复主桌面…) under UU Remote or ToDesk. Scripts may pause during the switch. The remote device can then control your main desktop. For automatic recovery, go to Advanced settings → Remote access. See [Remote connections and the main desktop](./docs/remote-desktop.md) (in Chinese).
+   With the main desktop account, click Switch to main desktop… (恢复主桌面…) under UU Remote or ToDesk in the child session assistant. Scripts may pause during the switch. The remote device can then control your main desktop. For automatic recovery, go to Account settings → Assistant. See [Remote connections and the main desktop](./docs/remote-desktop.md) (in Chinese). Remote recovery isn't available for separate accounts.
 
 > P.S. Some issues come from Windows RDP itself. Feel free to discuss solutions in [Issues](https://github.com/RayFlows/Sidetto/issues). [BetterGI](https://github.com/babalae/better-genshin-impact)'s desktop clone feature was a big inspiration for this project. We wanted to use it with other apps too, so we built a standalone tool. You may also find answers in [BetterGI's desktop clone documentation](https://www.bettergi.com/feats/command/session.html) or [the related BetterGI issues](https://github.com/babalae/better-genshin-impact/issues?q=is%3Aissue%20label%3A%E6%A1%8C%E9%9D%A2%E5%88%86%E8%BA%AB). Thanks to the BetterGI team. We love your scripts!
 
@@ -108,6 +111,6 @@ Install the .NET 10 SDK on Windows x64 and run these commands from the repositor
 
 ```powershell
 dotnet build Sidetto.slnx -c Release
-dotnet test  Sidetto.slnx -c Release --no-build
+dotnet test --solution Sidetto.slnx -c Release --no-build
 dotnet run --project src/Sidetto.App -c Release --no-build
 ```

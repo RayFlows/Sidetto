@@ -75,7 +75,13 @@ internal static class RepairFixture
         timer.Start();
         var result = window.ShowDialog();
         if (stage == 3 && window.Handoff == null) return 0;
-        if (result != DialogResult.OK || window.Handoff == null) return 5;
+        if (result != DialogResult.OK || window.Handoff == null)
+        {
+            File.WriteAllLines(Path.Combine(run.FullName, action + "-failure.txt"),
+                new[] { $"DialogResult={result}", $"Stage={stage}", $"Handoff={window.Handoff != null}" }
+                    .Concat(All(window).Select(c => $"{c.GetType().Name}: {c.Text}")));
+            return 5;
+        }
         window.Handoff.Commit();
         return 0;
     }

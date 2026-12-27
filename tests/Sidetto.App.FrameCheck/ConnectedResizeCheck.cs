@@ -49,7 +49,7 @@ internal static class ConnectedResizeCheck
         }
         finally
         {
-            Cursor.Position = cursor;
+            if (live) Cursor.Position = cursor;
             if (live && panel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
                 panel.PreviewControl.DisconnectPreview();
         }
@@ -136,7 +136,11 @@ internal static class ConnectedResizeCheck
         pixels?.CheckReleased(expected);
         nint hit = WindowFromPoint(inner);
         nint ax = preview.PreviewControl.Handle;
-        bool inputReady = (hit == ax || IsChild(ax, hit)) && preview.TryMapToRemotePoint(preview.PointToClient(inner)) != null;
+        bool hitPreview = hit == ax || IsChild(ax, hit);
+        bool mapped = preview.TryMapToRemotePoint(preview.PointToClient(inner)) != null;
+        bool inputReady = hitPreview && mapped;
+        if (!inputReady)
+            Console.WriteLine($"采样点 {inner}，命中 ActiveX {hitPreview}，命中本窗 {hit == window.Handle || IsChild(window.Handle, hit)}，坐标映射 {mapped}");
         bool passed = step == offsets.Length && actualSizes.Count >= 3 && window.Bounds == expected &&
             inputReady && (pixels?.Passed ?? true);
         Console.WriteLine($"方向 {edge} 变化 {direction} 取消 {cancel}，松手前 {actualSizes.Count} 档，" +

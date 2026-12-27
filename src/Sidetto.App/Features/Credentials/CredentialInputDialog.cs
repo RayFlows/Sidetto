@@ -30,6 +30,7 @@ internal sealed class CredentialInputDialog : Form
     private static readonly Color AccentColor = PaperFieldSurface.Brass;
     private readonly Font _dialogFont = TheatreTypography.Create(10);
     private readonly WindowsChildSessionCredentialStore _credentialStore;
+    private readonly WindowsLocalAccounts _local = new(StartupElevation.SettingsKey);
     private readonly CredentialSaveCheck _check;
     private readonly TextBox _userNameInput = new();
     private readonly TextBox _domainInput = new();
@@ -312,14 +313,15 @@ internal sealed class CredentialInputDialog : Form
         try
         {
             using var credentials = ReadFields(_userNameInput, _advancedOptionsExpanded ? _domainInput.Text : "", _passwordInput);
+            if (!_local.Matches(_local.Desktop, credentials)) throw new InvalidOperationException(UiText.WrongSavedOwner);
             _rootLayout.Enabled = false;
             _confirmButton.Text = UiText.Verifying;
-            if (!await _check.CanSaveAsync(this, credentials, ShowSaveError) || IsDisposed || !Visible) return;
+            if (!await _check.CanSaveAsync(this, credentials, ShowSaveError, _local.Desktop.Sid) || IsDisposed || !Visible) return;
             _credentialStore.Save(credentials);
             DialogResult = DialogResult.OK;
             Close();
         }
-        catch (Exception exception) when (exception is ArgumentException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             ShowSaveError(exception.Message);
         }
@@ -368,9 +370,13 @@ internal sealed class CredentialInputDialog : Form
     /// 将输入框密码逐字符复制到 SecureString，再构造一次性凭据对象。
     /// </summary>
     /// <returns>由调用方负责释放的受保护登录凭据。</returns>
-    internal static WindowsChildSessionCredentials ReadFields(TextBox account, string domain, TextBox secret)
+    internal static WindowsChildSessionCredentials ReadFields(TextBox account, string domain, TextBox secret) =>
+        ReadFields(account.Text, domain, secret);
+
+    /// <summary>账户已绑定的工具直接传入登录名，仍在读完密码后清空输入和撤销记录。</summary>
+    internal static WindowsChildSessionCredentials ReadFields(string account, string domain, TextBox secret)
     {
-        if (string.IsNullOrWhiteSpace(account.Text)) throw new ArgumentException(UiText.EnterUsername);
+        if (string.IsNullOrWhiteSpace(account)) throw new ArgumentException(UiText.EnterUsername);
         if (secret.TextLength == 0)
         {
             throw new ArgumentException(UiText.EnterPassword);
@@ -386,7 +392,7 @@ internal sealed class CredentialInputDialog : Form
 
             password.MakeReadOnly();
             return new WindowsChildSessionCredentials(
-                account.Text,
+                account,
                 domain,
                 password);
         }

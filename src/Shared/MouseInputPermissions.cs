@@ -17,18 +17,19 @@ internal static class MouseInputPermissions
         return new WindowsPrincipal(current).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    /// <summary>查询目标进程的提升状态。请求同账户校验时，只有用户 SID 一致才返回成功。</summary>
-    internal static bool? ProcessIsElevated(uint pid, bool requireSameUser = false)
+    /// <summary>查询目标令牌的提升状态。要求核验身份时，账户不符和无法查询都不是普通权限。</summary>
+    internal static bool? ProcessIsElevated(uint pid, bool requireSameUser = false, SecurityIdentifier? expectedUser = null)
     {
         using var process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (process.IsInvalid || !OpenProcessToken(process, 8, out var token)) return null;
         using (token)
         {
-            if (requireSameUser)
+            if (requireSameUser || expectedUser != null)
             {
-                using var current = WindowsIdentity.GetCurrent();
+                using var current = requireSameUser ? WindowsIdentity.GetCurrent() : null;
                 using var peer = new WindowsIdentity(token.DangerousGetHandle());
-                if (current.User == null || peer.User != current.User) return false;
+                if (peer.User == null || (requireSameUser && peer.User != current?.User)
+                    || (expectedUser != null && peer.User != expectedUser)) return null;
             }
             return GetTokenInformation(token, 20, out int elevated, sizeof(int), out _) ? elevated != 0 : null;
         }

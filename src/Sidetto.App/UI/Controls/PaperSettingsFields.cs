@@ -19,6 +19,19 @@ internal static partial class PaperFieldSurface
     internal static Rectangle Content(Control row) =>
         Rectangle.Inflate(row.ClientRectangle, -row.LogicalToDeviceUnits(TextInset), 0);
 
+    /// <summary>账户和类型使用同一种单选标记，箭头只用于进入下一页。</summary>
+    internal static void PaintRadio(Graphics graphics, Control owner, float x, bool selected)
+    {
+        float unit = owner.DeviceDpi / 96f, y = owner.Height / 2f;
+        Color ink = !owner.Enabled ? SystemColors.GrayText : selected ? EditableInk : Brass;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var pen = new Pen(ink, 1.5f * unit);
+        graphics.DrawEllipse(pen, x - 7 * unit, y - 7 * unit, 14 * unit, 14 * unit);
+        if (!selected) return;
+        using var dot = new SolidBrush(ink);
+        graphics.FillEllipse(dot, x - 4 * unit, y - 4 * unit, 8 * unit, 8 * unit);
+    }
+
     /// <summary>按整行命中判断交互底色。键盘焦点使用较深的填色，禁用行保留普通纸色。</summary>
     internal static Color RowColor(Control row, bool focus, bool pressed = false)
     {
@@ -34,12 +47,14 @@ internal static partial class PaperFieldSurface
         Control group = field.Parent is SettingsList list ? list : field;
         Rectangle bounds = group.ClientRectangle;
         if (group != field) bounds.Offset(-field.Left, -field.Top);
-        graphics.Clear(group.Parent?.BackColor ?? field.BackColor);
+        Control? canvas = group.Parent;
+        while (canvas?.BackColor.A == 0) canvas = canvas.Parent;
+        graphics.Clear(canvas?.BackColor ?? field.BackColor);
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         float radius = Math.Min(8 * field.DeviceDpi / 96f, Math.Min(bounds.Width, bounds.Height) / 2f);
-        using GraphicsPath outline = new();
-        outline.AddRoundedRectangle(bounds, new SizeF(radius, radius));
+        using GraphicsPath outline = PaperCommandButton.RoundedOutline(bounds, radius);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
         using SolidBrush background = new(fill);
         graphics.FillPath(background, outline);
         if (group != field && group is SettingsList rows) rows.PaintDividerAbove(graphics, field, fill);
@@ -67,6 +82,39 @@ internal sealed class SettingsCaption : Label
     }
 }
 
+/// <summary>设置分组只显示标题文字，标题下的短线由页头或日志标题统一绘制。</summary>
+internal sealed class SectionHeadingCaption : Label
+{
+    /// <summary>根据字体和显示器缩放为组标题预留高度。</summary>
+    internal SectionHeadingCaption(string text, Font font)
+    {
+        Text = text;
+        Font = font;
+        AutoSize = false;
+        Dock = DockStyle.Top;
+        Margin = Padding.Empty;
+        BackColor = Color.Transparent;
+        ForeColor = PaperFieldSurface.Ink;
+        DoubleBuffered = true;
+        DrawerMetrics.Bind(this, () =>
+        {
+            int height = Math.Max(Font.Height + LogicalToDeviceUnits(5), LogicalToDeviceUnits(25));
+            if (Height != height) Height = height;
+        });
+    }
+
+    /// <summary>分组标题沿设置行的文字边缘绘制，避免 GDI Label 的额外字距。</summary>
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        TextRenderer.DrawText(e.Graphics, Text, Font,
+            new Rectangle(LogicalToDeviceUnits(PaperFieldSurface.TextInset), 0,
+                Math.Max(1, Width - LogicalToDeviceUnits(PaperFieldSurface.TextInset * 2)),
+                Math.Max(1, Height - LogicalToDeviceUnits(3))),
+            ForeColor, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+            TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+    }
+}
+
 /// <summary>纸色下拉框。收拢时绘制字段与箭头，展开时在系统选项列表上绘制同色纸底和选中条。</summary>
 internal sealed class PaperComboBox : SettingsComboBox
 {
@@ -87,8 +135,18 @@ internal sealed class PaperComboBox : SettingsComboBox
         ConfirmedItemChanged += (_, _) => Invalidate();
         DropDownClosed += (_, _) => Invalidate();
         // 原生只读组合框在选项高度之外另加六个设备像素作为收拢框边缘。
-        DrawerMetrics.Bind(this, () => ItemHeight = DrawerMetrics.RowHeight(this, 36) - 6);
+        AutoSize = true;
+        DrawerMetrics.BindRow(this, () =>
+        {
+            int height = DrawerMetrics.RowHeight(this, 36);
+            ItemHeight = height - 6;
+            Parent?.PerformLayout(this, nameof(PreferredSize));
+        });
     }
+
+    /// <summary>让表格按当前的收拢高度留位，避免跨页后仍为下拉框分配旧行高。</summary>
+    public override Size GetPreferredSize(Size proposedSize) =>
+        new(base.GetPreferredSize(proposedSize).Width, ItemHeight + 6);
 
     /// <summary>整个选择行都是同一个原生控件。左边绘制字段名，右边绘制当前值和展开标记。</summary>
     protected override void OnPaint(PaintEventArgs e)
@@ -108,11 +166,8 @@ internal sealed class PaperComboBox : SettingsComboBox
         TextRenderer.DrawText(e.Graphics, GetItemText(ConfirmedItem), Font, value, Enabled ? PaperFieldSurface.EditableInk : ink,
             PaperFieldSurface.RowText | TextFormatFlags.Right);
 
-        float unit = DeviceDpi / 96f;
-        float x = content.Right - 4 * unit, y = Height / 2f;
-        float dy = open ? -2 * unit : 2 * unit;
-        using Pen pen = new(Enabled ? PaperFieldSurface.EditableInk : ink, 1.5f * unit) { LineJoin = LineJoin.Round };
-        e.Graphics.DrawLines(pen, new PointF[] { new(x - 4 * unit, y - dy), new(x, y + dy), new(x + 4 * unit, y - dy) });
+        PaperCommandButton.PaintChevron(e.Graphics, this, content.Right - LogicalToDeviceUnits(5), open,
+            Enabled ? PaperFieldSurface.EditableInk : ink);
     }
 
     /// <summary>为系统弹出的列表项加上暖金选中底色，使用与关闭状态一致的字距和文字起点。</summary>

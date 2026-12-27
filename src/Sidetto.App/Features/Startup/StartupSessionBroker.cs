@@ -1,77 +1,33 @@
-/*
- * 文件职责：在主桌面确认某个登录入口是否正在当前子会话中运行。
- * 通信约定：当前用户专用的只写管道只发送一个字节。会话号取自 Windows 管道句柄，
- * 客户端不能提交命令、进程号或会话号。主窗口退出后，登录入口自动放行。
- */
-using System.IO.Pipes;
-using System.Runtime.InteropServices;
+// 文件职责：按启动代理目录、主桌面会话和独立账户 SID 选择判定通道。普通权限助手通道不参与登录拦截。
 using System.Security.Principal;
+using Sidetto.Core.Sessions;
+using Sidetto.SessionIdentity;
 using Sidetto.StartupGate;
-using Microsoft.Win32.SafeHandles;
 
 namespace Sidetto.App;
 
 internal sealed class StartupSessionBroker : IDisposable
 {
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly Task _worker;
+    private readonly ChildSessionBroker _broker;
 
-    /// <summary>在真实主窗口创建前开始监听，覆盖刚建立子会话而预览尚未就绪的时间段。</summary>
+    /// <summary>主桌面在窗口创建前开始监听，覆盖刚建立子会话而预览尚未就绪的时段。</summary>
     internal StartupSessionBroker(string? gateDirectory = null, Func<uint?>? currentChild = null)
     {
         using var process = System.Diagnostics.Process.GetCurrentProcess();
-        var name = Dispatcher.PipeName(gateDirectory ?? StartupRegistrations.DefaultGateDirectory) + "." + process.SessionId;
-        _worker = ServeAsync(name, currentChild ?? QueryChild, _lifetime.Token);
+        string name = Dispatcher.PipeName(gateDirectory ?? StartupRegistrations.DefaultGateDirectory) + "." + process.SessionId;
+        _broker = new(name, currentChild ?? ChildSessionBroker.QueryChild);
     }
 
-    /// <summary>只接受由本机 WTS 从当前父桌面返回的有效会话号。</summary>
-    private static uint? QueryChild() => WTSGetChildSessionId(out var id) && id != uint.MaxValue ? id : null;
+    private StartupSessionBroker(ChildSessionBroker broker) => _broker = broker;
 
-    /// <summary>每次连接重新查询当前子会话。无法确定或 Windows 拒绝查询时返回放行决定。</summary>
-    private static async Task ServeAsync(string name, Func<uint?> currentChild, CancellationToken stop)
+    /// <summary>仅在本窗口发起的独立账户连接期间监听。每次请求都用新的系统快照复核归属。</summary>
+    internal static StartupSessionBroker ForIndependent(LoginAccount account, SessionId? expected, bool assistantOnly = false)
     {
-        while (!stop.IsCancellationRequested)
-        {
-            try
-            {
-                using var pipe = CreateDecisionPipe(name);
-                await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
-                bool child = GetNamedPipeClientSessionId(pipe.SafePipeHandle, out var actual) && actual == currentChild();
-                await pipe.WriteAsync(new byte[] { child ? (byte)1 : (byte)0 }, stop).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                await Task.Delay(100, stop).ConfigureAwait(false);
-            }
-        }
+        var proof = ChildSessionOwner.ForWindows(account, expected);
+        return new(new ChildSessionBroker(ChildSessionProof.Channel(account.Sid, assistantOnly), proof.Check,
+            new SecurityIdentifier(account.Sid)));
     }
 
-    /// <summary>以实际登录用户的 SID 创建只发送判定结果的本机管道，让同一账户的普通启动代理也能读取管理员窗口的结果。</summary>
-    private static NamedPipeServerStream CreateDecisionPipe(string name)
-    {
-        using var identity = WindowsIdentity.GetCurrent();
-        var user = identity.User ?? throw new InvalidOperationException(UiText.StartupOwner);
-        var security = new PipeSecurity();
-        // 提权令牌的默认所有者可能是管理员组。显式指定账户，并拒绝网络登录访问本机判定。
-        security.SetSecurityDescriptorSddlForm($"D:P(D;;GA;;;NU)(A;;GA;;;{user.Value})");
-        security.SetOwner(user);
-        return NamedPipeServerStreamAcl.Create(name, PipeDirection.Out, NamedPipeServerStream.MaxAllowedServerInstances,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
-    }
-
-    /// <summary>结束等待并释放取消句柄，不占用 UI 消息循环。</summary>
-    public void Dispose()
-    {
-        _lifetime.Cancel();
-        try { _worker.GetAwaiter().GetResult(); }
-        catch (OperationCanceledException) { }
-        _lifetime.Dispose();
-    }
-
-    /// <summary>取发起当前连接的真实会话编号。</summary>
-    [DllImport("kernel32.dll")] private static extern bool GetNamedPipeClientSessionId(SafePipeHandle pipe, out uint session);
-
-    /// <summary>在主桌面查询 Windows 分配给当前父会话的子会话编号。</summary>
-    [DllImport("wtsapi32.dll")] private static extern bool WTSGetChildSessionId(out uint session);
+    /// <summary>连接结束后立即停止对该账户的判定。</summary>
+    public void Dispose() => _broker.Dispose();
 }

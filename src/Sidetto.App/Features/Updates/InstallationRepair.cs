@@ -60,7 +60,7 @@ internal static class InstallationRepair
     /// <summary>检查和安装前分别读取一次，防止检查期间发生卸载、目录变更或升级。</summary>
     internal static string RegisteredDirectory(ReleaseVersion current, string registration = DesktopRestart.UninstallKey)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(registration);
+        using var key = DesktopRestart.OpenInstallation(registration);
         string root = AppContext.BaseDirectory;
         if (key?.GetValue("DisplayVersion") as string != current.Text ||
             !DesktopRestart.IsInstalledDirectory(key.GetValue("InstallLocation") as string, root))

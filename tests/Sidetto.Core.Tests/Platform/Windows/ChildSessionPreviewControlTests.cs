@@ -42,6 +42,44 @@ public sealed class ChildSessionPreviewControlTests
             new(RdpPreviewEvent.Disconnected, 1) }, observed);
     }
 
+    /// <summary>未创建 ActiveX 时断开仍保留扩展原因 0，不抛 COM 异常，并记录原始原因码。</summary>
+    [STATestMethod]
+    public void DisconnectWithoutActiveXRecordsZeroExtendedReason()
+    {
+        using var preview = new ChildSessionPreviewControl();
+        InvokePrivateMethod(preview, "OnRemoteDisconnect", 4);
+        Assert.AreEqual<int?>(4, preview.DisconnectReason);
+        Assert.AreEqual<int?>(0, preview.ExtendedDisconnectReason);
+        Assert.AreEqual(0, (int)InvokePrivateMethod(preview, "ReadExtendedDisconnectReason")!);
+    }
+
+    /// <summary>在离屏控件中依次应用管理员、标准用户和主桌面的输入设置，不调用 Connect 或写入凭据。</summary>
+    [STATestMethod]
+    public void ReusedControlReappliesBothInputOptionsWhileDisconnected()
+    {
+        using var host = new System.Windows.Forms.Panel { Visible = false };
+        using var preview = new ChildSessionPreviewControl();
+        host.Controls.Add(preview);
+        preview.PreparePreview();
+        Assert.IsTrue(preview.IsHandleCreated);
+        var handle = preview.Handle;
+        object activeX = InvokePrivateMethod(preview, "GetActiveXOrThrow")!;
+        object advanced = InvokeStaticPrivateMethod(preview, "GetComProperty", activeX, "AdvancedSettings9")!;
+        object secured = InvokeStaticPrivateMethod(preview, "GetComProperty", activeX, "SecuredSettings2")!;
+        foreach (var (clipboard, mouse) in new[] { (true, true), (false, false), (true, false), (false, true) })
+        {
+            preview.ShareClipboard = clipboard;
+            preview.RelativeMouseForConnection = mouse;
+            preview.ApplyConnectionOptions();
+            Assert.AreEqual(clipboard, InvokeStaticPrivateMethod(preview, "GetComProperty", advanced, "RedirectClipboard"));
+            Assert.AreEqual(mouse, InvokeStaticPrivateMethod(preview, "GetComProperty", advanced, "RelativeMouseMode"));
+            Assert.AreEqual(1, Convert.ToInt32(InvokeStaticPrivateMethod(preview, "GetComProperty", secured, "KeyboardHookMode")));
+            Assert.AreEqual(handle, preview.Handle);
+            Assert.IsFalse(preview.Visible);
+            Assert.AreEqual(RdpPreviewConnectionState.Disconnected, preview.GetConnectionState());
+        }
+    }
+
     /// <summary>在真实 mstscax 上往返切换相对模式，读回原生坐标开关，并确认测试没有建立连接。</summary>
     [STATestMethod]
     public void RelativeMouse_RoundTripsOnInstalledControl()

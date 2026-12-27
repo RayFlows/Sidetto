@@ -6,10 +6,12 @@
     保留其他应用和本机原有安装。仅在确认本轮标识后卸载。
 .PARAMETER ElevatedHost
     用 Windows 的管理员授权启动一次隔离宿主，验证从已授权窗口直接交接至当前用户安装器。
+.PARAMETER AllowRestartPrompt
+    允许更新后由测试宿主请求 Windows 管理员权限。模拟旧版关闭了启动授权的情况。
 .PARAMETER RequestAdministratorOnRestart
-    在本轮专属注册表项开启启动授权，要求更新后实际执行窗口逻辑的进程具有管理员权限。
+    模拟旧版允许启动授权。即使旧版禁用，新版也必须取得管理员权限。
 .PARAMETER VerifyRestartConsent
-    交互验收 Windows 授权结果。点「是」须取得管理员权限，点「否」须记录用户取消并打开普通窗口。
+    交互验收 Windows 授权结果。点「是」须取得管理员权限，点「否」须记录用户取消，且不能打开普通窗口。
 .PARAMETER RenameToSidetto
     模拟从过渡版的 SideStage.exe 升级并重启到 Sidetto.exe。
 .PARAMETER BridgeUpdater
@@ -18,11 +20,14 @@
     在当前窗口选择下次启动的语言。安装进度沿用当前语言，更新后检查新的选择。
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string] $Iscc, [switch] $ElevatedHost, [switch] $RequestAdministratorOnRestart,
+param([Parameter(Mandatory)][string] $Iscc, [switch] $ElevatedHost, [switch] $RequestAdministratorOnRestart, [switch] $AllowRestartPrompt,
     [switch] $VerifyRestartConsent, [switch] $RenameToSidetto, [string] $BridgeUpdater,
     [ValidateSet('zh-CN','en-US')][string] $Language = 'zh-CN',
     [ValidateSet('zh-CN','en-US')][string] $NextLanguage = $Language)
 $ErrorActionPreference = 'Stop'
+if (!$AllowRestartPrompt -and !$RequestAdministratorOnRestart -and !$VerifyRestartConsent) {
+    throw '更新后的验收宿主会请求 Windows 管理员权限。请在交互测试环境中指定 -AllowRestartPrompt、-RequestAdministratorOnRestart 或 -VerifyRestartConsent。'
+}
 if ($BridgeUpdater -and $Language -ne $NextLanguage) { throw '过渡版宿主没有语言选项。' }
 $root = (Get-Item -LiteralPath "$PSScriptRoot/../..").FullName
 $id = [guid]::NewGuid().ToString()
@@ -67,12 +72,8 @@ $worker = Join-Path $run 'worker'
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $worker
 if ($LASTEXITCODE) { throw '更新器编译失败。' }
 Copy-Item -LiteralPath "$worker/Sidetto.Updater.exe" -Destination $payload
-$icon = Join-Path $root 'assets/branding/Sidetto.ico'
 $recipe = Join-Path $run 'fixture.iss'
-$source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Sidetto.iss')).Replace('28C18EA6-CBC7-4C56-AFC2-A5307EAD9573', $id).
-    Replace('{userprograms}', '{app}\links\start').Replace('{userdesktop}', '{app}\links\desktop').
-    Replace('{localappdata}\Programs\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', $icon)
-if (!$source.Contains("AppId={{$id}") -or $source -match '\{user(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
+$source = & "$PSScriptRoot/Get-TestWizard.ps1" -Id $id -Trial handoff
 # 仅在隔离安装包的真实文件进度回调中采样。只检查最终版本会漏掉「确实安装了，但窗口完全不可见」的回归。
 $source += @'
 
@@ -121,10 +122,19 @@ try {
     if ($first.ExitCode -ne 0 -or (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -ne $dir) { throw '隔离安装未成功。' }
     $download = [IO.Directory]::CreateDirectory((Join-Path $run 'download')).FullName
     $next = "$download/$product-$nextVersion-Setup-x64.exe"
-    & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/$product-$nextVersion-Setup-x64.exe" -Destination $next `
+    & "$PSScriptRoot/New-SetupEntry.ps1" -IsolatedFixture -Payload "$run/$product-$nextVersion-Setup-x64.exe" -Destination $next `
         -Version $nextVersion -FileVersion "$nextVersion.0"
     $hash = (Get-FileHash -LiteralPath $next).Hash.ToLowerInvariant()
-    foreach ($action in 'busy','cancel','install') {
+    if (!$BridgeUpdater) {
+        try {
+            Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value $payload
+            $probe = Start-Process -FilePath "$dir/$previousPrefix.exe" -ArgumentList "moved `"$next`" $hash" -Wait -PassThru -WindowStyle Hidden
+            if ($probe.ExitCode -ne 0 -or (Test-Path -LiteralPath "$download/Sidetto.Updater.exe")) { throw '原窗口未能在交接之前识别安装目录变化。' }
+            Write-Output '安装位置变化时，在原窗口退出前停止更新。'
+        } finally { Set-ItemProperty -LiteralPath $key -Name InstallLocation -Value "$dir\" }
+    }
+    $actions = if ($BridgeUpdater) { @('busy','cancel','install') } else { @('busy','cancel','mapped','install') }
+    foreach ($action in $actions) {
         $mode = @{}
         $arguments = "$action `"$next`" $hash"
         if ($ElevatedHost -and $action -eq 'install') {
@@ -139,14 +149,15 @@ try {
         $expected = if ($action -eq 'install') { $nextVersion } else { $previousVersion }
         # 通过 UAC 启动宿主时，父测试进程只能直接等待宿主，安装完成由新版的实际启动标记确认。
         if ($action -eq 'install') {
-            $deadline = [DateTime]::UtcNow.AddSeconds($(if ($ask) { 180 } else { 60 }))
-            while (!(Test-Path -LiteralPath "$dir/restarted.txt") -and [DateTime]::UtcNow -lt $deadline) {
+            $deadline = [DateTime]::UtcNow.AddSeconds(180)
+            while (!(Test-Path -LiteralPath "$dir/restarted.txt") -and !(Test-Path -LiteralPath "$dir/cancelled.txt") -and [DateTime]::UtcNow -lt $deadline) {
                 Start-Sleep -Milliseconds 100
             }
         }
+        $cancelled = $VerifyRestartConsent -and (Test-Path -LiteralPath "$dir/cancelled.txt")
         if ((Get-Content -Raw -LiteralPath "$dir/fixture-only.txt") -ne $expected -or
             (Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $expected -or
-            ((Test-Path -LiteralPath "$dir/restarted.txt") -ne ($action -eq 'install'))) { throw "版本或重启状态错误：$action" }
+            ((Test-Path -LiteralPath "$dir/restarted.txt") -ne ($action -eq 'install' -and !$cancelled))) { throw "版本或重启状态错误：$action" }
         if ($action -eq 'install' -and !(Select-String -LiteralPath "$download/install.log" -SimpleMatch -Quiet 'Sidetto fixture: visible install progress')) {
             throw '实际写入期间没有观察到带正确标题和配色的可见安装进度。'
         }
@@ -156,26 +167,19 @@ try {
             if (!$BridgeUpdater -and !(Select-String -LiteralPath "$download/install.log" -SimpleMatch -Quiet "Sidetto fixture: language $wizard")) {
                 throw '安装进度没有沿用更新窗口的语言。'
             }
-            if ((Get-Content -LiteralPath "$dir/restarted-language.txt" -Raw) -cne $NextLanguage) { throw '重启后未恢复所选语言。' }
-            if (!$BridgeUpdater) { Write-Output "安装窗口使用 $Language，重启后使用 $NextLanguage。" }
             if ($record.SidettoPendingDesktopRestart -or $record.SideStagePendingDesktopRestart) {
                 throw '更新后仍有未领取的桌面重启请求。'
             }
             if ($previousPrefix -eq 'SideStage' -and ((Test-Path -LiteralPath "$dir/SideStage.exe") -or
                 (Test-Path -LiteralPath "$dir/SideStage.Updater.exe"))) { throw '升级后仍有过渡版程序留在安装目录。' }
-            $wanted = if ($ask) { 'administrator' } else { 'standard' }
+            if ($cancelled) { Write-Output "已取消授权，未打开普通窗口。"; continue }
+            if ((Get-Content -LiteralPath "$dir/restarted-language.txt" -Raw) -cne $NextLanguage) { throw '重启后未恢复所选语言。' }
+            if (!$BridgeUpdater) { Write-Output "安装窗口使用 $Language，重启后使用 $NextLanguage。" }
             $actual = Get-Content -Raw -LiteralPath "$dir/restarted.txt"
-            if ($VerifyRestartConsent -and $actual -eq 'standard' -and (Test-Path -LiteralPath "$dir/authorization.txt")) {
-                $notice = Get-Content -Raw -LiteralPath "$dir/authorization.txt"
-                if ($notice -like '已取消 Windows 管理员授权*' -or $notice -like 'Administrator access declined.*') {
-                    $wanted = 'standard'
-                    Write-Output $notice
-                }
-            }
-            if ($actual -ne $wanted) { throw "重启窗口的权限不符合偏好，预期 $wanted，实际 $actual。" }
+            if ($actual -ne 'administrator') { throw "重启窗口未取得管理员权限：$actual。" }
             if ((Get-Content -Raw -LiteralPath "$dir/restarted-entry.txt") -cne "$product.exe") { throw '重启入口与安装包名称不符。' }
             Write-Output "已从 $product.exe 重启。"
-            Write-Output "重启窗口的权限符合偏好 ($actual)。"
+            Write-Output "重启窗口已取得管理员权限 ($actual)。"
         }
         Write-Output "$action 通过：安装记录、文件内容和重启状态均符合预期。"
     }

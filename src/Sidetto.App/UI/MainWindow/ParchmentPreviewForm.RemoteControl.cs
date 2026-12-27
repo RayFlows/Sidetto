@@ -24,7 +24,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private PaperInfoButton? _uuPrivilegeWarning;
     private SettingsActionRow? _restoreUu;
     private bool _checkUuAfterLogin;
-    private bool _useSavedForConnection;
+    private bool _useSavedForConnection, _singleUseLogin;
     private RemoteTarget? _observedRemoteTarget;
     private RemoteReminder? _uuReminder;
     private RemoteStream? _remindedStream;
@@ -32,7 +32,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     private SettingsActionRow? _enableUuReminder;
 
     /// <summary>连接前即可判断本次是否允许恢复 UU，独立于设置页的创建与销毁。</summary>
-    private bool UuAvailable => _remoteApps.Uu && _administrator == true;
+    private bool UuAvailable => _remoteApps.Uu && _access.RemoteRecovery(_administrator == true, _singleUseLogin);
     internal bool UuEnabled => UuAvailable && _remotePreferences.Enabled;
 
     /// <summary>按连接使用的远端像素尺寸判断主屏是否变成了子会话的分辨率。</summary>
@@ -130,6 +130,9 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         var parent = _sessionInspector.GetCurrentSession();
         if (!parent.IsDesktopReady || parent.StateQueryError.HasValue || parent.Id == child.Id ||
             parent.Id.Value == 0 || child.Id.Value == 0) return false;
+        if (_connection.Current is not { Active: true } request ||
+            request.Target != new SessionBinding(parent.Id, _accounts.Desktop.Sid, child.Id))
+            throw new InvalidOperationException(UiText.TargetChanged);
         _ = _remoteControl.RunAsync(RemoteCheck.BeforeConnect, new(parent.Id, child.Id));
         return true;
     }
@@ -208,7 +211,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     {
         bool allowed = _remoteControl.AssistantRequest ? AssistantAllowed && _assistantChild == target.Child :
             _remoteControl.CheckingToDesk ? ToDeskEnabled : UuEnabled;
-        if (!allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate)
+        if (!_access.DesktopAgent || !allowed || IsDisposed || Disposing || _confirmingClose || _preparingUpdate)
             return RemoteLink.Invalid;
         var parent = _sessionInspector.GetCurrentSession();
         var child = _sessionInspector.TryGetChildSession();
@@ -228,9 +231,9 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     /// <summary>在本窗口可以交互时询问。取消、Esc 和关窗均保留当前连接。</summary>
     bool? IRemoteControlHost.ConfirmRecovery(bool manual)
     {
-        if (!Enabled || _modeDialogOpen || _preparingUpdate || _backgroundWindow is { IsDisposed: false } ||
-            WindowState == FormWindowState.Minimized ||
-            ActiveForm is not { } active || (active != this && active != _wing)) return null;
+        if (!Enabled || _modeDialogOpen || _preparingUpdate || PreviewOwner.Parked ||
+            ActiveForm is not { } active || active.WindowState == FormWindowState.Minimized ||
+            (active != this && active != PreviewOwner && active != _wing)) return null;
         if (!manual)
         {
             ShowUuReminder();
@@ -240,7 +243,7 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
         using var dialog = new PaperDialog(Program.DisplayName, UiText.RestoreUuTitle,
             string.Format(UiText.UuConfirm, Program.DisplayName));
         dialog.AddConfirmation(UiText.RestoreNow, UiText.RemindLater);
-        return dialog.ShowDialog(this) == DialogResult.OK;
+        return dialog.ShowDialog(active) == DialogResult.OK;
     }
 
     /// <summary>主桌面只显示一次。同一串流由助手处理后，旧提醒随即失效。</summary>
@@ -291,9 +294,16 @@ internal sealed partial class ParchmentPreviewForm : IRemoteControlHost
     void IRemoteControlHost.Reconnect(RemoteTarget target)
     {
         // 用户选择直接连接时，不能在等待期间改用另一窗口刚保存的凭据。
-        using var saved = _useSavedForConnection ? _credentialStore.Read() : null;
-        _sharing.Prepare();
-        _previewPanel.PreviewControl.ReconnectPreview(target.Child, saved);
+        ReadAccounts();
+        _accounts.Require(_accounts.Desktop, target.Child);
+        using var saved = _useSavedForConnection ? _vault.ReadForConnection(_accounts) : null;
+        long id = BindRequest(_pendingWatchRecovery || _connection.Current?.WatchRequested == true);
+        try { SubmitRequest(id, saved); }
+        catch
+        {
+            if (_connection.Current?.Id == id) RetireRequest();
+            throw;
+        }
     }
 
     /// <summary>复用活动日志的严重程度和本机日志保留策略。</summary>

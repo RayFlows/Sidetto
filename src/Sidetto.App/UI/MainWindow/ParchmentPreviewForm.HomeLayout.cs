@@ -10,11 +10,13 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>绑定检查表的测量与居中布局。窗口宽度、DPI、字号、状态或操作入口改变时重新排版。</summary>
     private void ConfigureHomeLayout(PaperSurface paper, PaperSurface.BufferedTable card, Label title, FlowLayoutPanel commands)
     {
-        var rows = Enumerable.Range(1, card.RowCount - 2).Select(index =>
+        Control Cell(int column, int row) => _checkRows.Controls.Cast<Control>()
+            .Single(control => _checkRows.GetColumn(control) == column && _checkRows.GetRow(control) == row);
+        var rows = Enumerable.Range(0, _checkRows.RowCount).Select(index =>
         {
-            var icon = (Label)card.GetControlFromPosition(0, index)!;
-            var caption = (Label)card.GetControlFromPosition(1, index)!;
-            Control result = card.GetControlFromPosition(2, index)!;
+            var icon = (Label)Cell(0, index)!;
+            var caption = (Label)Cell(1, index)!;
+            Control result = Cell(2, index)!;
             Label value = result as Label ?? result.Controls.OfType<Label>().Single();
             return (Icon: icon, Caption: caption, Value: value, Action: result.Controls.OfType<Button>().SingleOrDefault());
         }).ToArray();
@@ -24,14 +26,6 @@ internal sealed partial class ParchmentPreviewForm
         // GDI 的点字号相对于进程启动时的系统 DPI。换屏时 WinForms 已换算过控件字体。
         using Graphics system = Graphics.FromHwnd(IntPtr.Zero);
         float startupDpi = system.DpiY;
-
-        card.CellPaint += (_, cell) =>
-        {
-            if (cell.Row < 1 || cell.Row >= card.RowCount - 1) return;
-            using Pen line = new(Color.FromArgb(210, 192, 161));
-            cell.Graphics.DrawLine(line, cell.CellBounds.Left, cell.CellBounds.Bottom - 1,
-                cell.CellBounds.Right, cell.CellBounds.Bottom - 1);
-        };
 
         // 表格按单行文本测量，同一行的操作按钮也计入宽度。侧栏开合只改变纸面的可视范围。
         void Arrange(bool contentChanged = false)
@@ -58,6 +52,7 @@ internal sealed partial class ParchmentPreviewForm
                     startupDpi / 96d * rows.Max(r => r.Value.Font.SizeInPoints) / _bodyFont.SizeInPoints);
                 int Scaled(int designPixels) => (int)Math.Round(designPixels * scale, MidpointRounding.AwayFromZero);
                 card.SuspendLayout();
+                _checkRows.SuspendLayout();
                 try
                 {
                     // 800 宽的窗口内展侧栏后，首页还剩约 424 个逻辑像素。先压缩留白，再按实测文字扩展。
@@ -67,15 +62,17 @@ internal sealed partial class ParchmentPreviewForm
                     title.MinimumSize = new Size(0, Scaled(compact ? 50 : 55));
                     int commandGap = Scaled(compact ? 14 : 19);
                     commands.Margin = new Padding(0, commandGap, 0, commandGap);
-                    _connectButton!.MinimumSize = new Size(Scaled(138), Scaled(38));
-                    _connectButton.Margin = new Padding(0, 0, Scaled(8), 0);
+                    bool compactActions = narrow && _homeSignOut.Visible;
+                    _connectButton!.MinimumSize = new Size(Scaled(compactActions ? 112 : 138), Scaled(38));
+                    _homeSignOut.MinimumSize = new Size(Scaled(compactActions ? 96 : 112), Scaled(38));
+                    _connectButton.Margin = _homeSignOut.Margin = new Padding(0, 0, Scaled(8), 0);
                     _homeSettings!.MinimumSize = new Size(Scaled(112), Scaled(38));
                     int iconWidth = Math.Max(Scaled(22), rows.Max(r =>
                         TextRenderer.MeasureText(r.Icon.Text, r.Icon.Font).Width + r.Icon.Margin.Horizontal));
                     foreach (var row in rows)
                     {
                         row.Icon.MinimumSize = new Size(iconWidth - row.Icon.Margin.Horizontal, 0);
-                        row.Caption.MinimumSize = new Size(0, Scaled(compact ? 35 : 39));
+                        row.Caption.MinimumSize = new Size(0, Scaled(compact ? 30 : 35));
                         row.Caption.Margin = row.Value.Margin = new Padding(Scaled(3), 0, Scaled(3), 0);
                         if (row.Action is { } action)
                         {
@@ -91,6 +88,7 @@ internal sealed partial class ParchmentPreviewForm
                         Math.Max(title.PreferredWidth + title.Margin.Horizontal, commands.PreferredSize.Width));
                     int width = Math.Max(wide ? Scaled(680) : card.OrnamentWidth, card.Padding.Horizontal + bodyWidth);
                     // 先解除上一次的约束，缩小 DPI 后的首轮布局也能收回列宽。
+                    _loginDeck.Fit(width - card.Padding.Horizontal, Scaled(compact ? 288 : 324));
                     Size target = new(width, 0);
                     if (card.MinimumSize != target || card.MaximumSize != target)
                     {
@@ -98,7 +96,11 @@ internal sealed partial class ParchmentPreviewForm
                         card.MaximumSize = card.MinimumSize = target;
                     }
                 }
-                finally { card.ResumeLayout(true); }
+                finally
+                {
+                    _checkRows.ResumeLayout(true);
+                    card.ResumeLayout(true);
+                }
                 Center();
             }
             finally { arranging = false; }
@@ -112,6 +114,8 @@ internal sealed partial class ParchmentPreviewForm
                 top + paper.AutoScrollPosition.Y);
         }
 
+        _arrangeLogin = () => Arrange(true);
+        paper.HandleCreated += (_, _) => Arrange(true);
         paper.Layout += (_, _) => Arrange();
         paper.DpiChangedAfterParent += (_, _) => Arrange(true);
         // 待整个控件树完成原生缩放后，再以最终字号校正间距及按钮，避免缓存到过渡尺寸。
@@ -121,11 +125,11 @@ internal sealed partial class ParchmentPreviewForm
         foreach (Control button in commands.Controls) button.FontChanged += (_, _) => Arrange(true);
         foreach (var row in rows)
         {
-            row.Value.TextChanged += (_, _) => Arrange(true);
+            row.Value.TextChanged += (_, _) => { if (!_updatingChecks) Arrange(true); };
             row.Value.FontChanged += (_, _) => Arrange(true);
             row.Caption.FontChanged += (_, _) => Arrange(true);
             if (row.Action is not { } action) continue;
-            action.VisibleChanged += (_, _) => Arrange(true);
+            action.VisibleChanged += (_, _) => { if (_checksExpanded && !_updatingChecks) Arrange(true); };
             action.FontChanged += (_, _) => Arrange(true);
         }
     }

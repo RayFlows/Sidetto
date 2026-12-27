@@ -10,7 +10,9 @@
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Buffers.Binary;
+using System.Security.Principal;
 using Sidetto.Core.Processes;
+using Sidetto.Windows.Processes;
 
 namespace Sidetto.Core.Tests.Processes;
 
@@ -20,6 +22,90 @@ namespace Sidetto.Core.Tests.Processes;
 [TestClass]
 public sealed class SessionAgentProtocolTests
 {
+    /// <summary>传输只带鼠标意图，代理的实际权限和启动模式必须匹配，拒绝再附加任何操作。</summary>
+    [TestMethod]
+    public async Task MouseModesRejectPrivilegeChangesAndMixedOperations()
+    {
+        var command = new SessionAgentLaunchRequest(SessionAgentProtocol.CurrentVersion, "test", 7, "", "", [],
+            StreamMouse: true, OnlyWhenCursorHidden: true);
+        using MemoryStream stream = new();
+        await SessionAgentProtocol.WriteFrameAsync(stream, command, CancellationToken.None);
+        stream.Position = 0;
+        var request = await SessionAgentProtocol.ReadFrameAsync<SessionAgentLaunchRequest>(stream, CancellationToken.None);
+        Assert.IsTrue(request.OnlyWhenCursorHidden);
+        Assert.IsTrue(request.AcceptsInputMode(SessionInputMode.IndependentMouse, elevated: false));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.IndependentMouse, elevated: true));
+        Assert.IsTrue(request.AcceptsInputMode(SessionInputMode.ElevatedMouse, elevated: true));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.ElevatedMouse, elevated: false));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.IndependentShortcut, elevated: false));
+        foreach (var other in new[]
+        {
+            request with { StreamMouse = false }, request with { Capture = true }, request with { ProbeInput = true },
+            request with { ExecutablePath = "tool.exe" }, request with { WorkingDirectory = "folder" },
+            request with { Arguments = ["arg"] }, request with { Arguments = null! }, request with { Shortcuts = [1] }
+        })
+        {
+            Assert.IsFalse(other.AcceptsInputMode(SessionInputMode.IndependentMouse, elevated: false));
+            Assert.IsFalse(other.AcceptsInputMode(SessionInputMode.ElevatedMouse, elevated: true));
+        }
+    }
+
+    /// <summary>独立账户只可注册选定的快捷键，不得授予管理员权限或夹带鼠标、截图、程序与探针。</summary>
+    [TestMethod]
+    public async Task IndependentShortcutStaysRestrictedAcrossTheHandshake()
+    {
+        // F6、F7、F8 不需要修饰键。这里只验证协议，不在 Windows 上注册任何组合。
+        var command = new SessionAgentLaunchRequest(SessionAgentProtocol.CurrentVersion, "test", 7, "", "", [],
+            Shortcuts: [0x75, 0x76, 0x77]);
+        using MemoryStream stream = new();
+        await SessionAgentProtocol.WriteFrameAsync(stream, command, CancellationToken.None);
+        stream.Position = 0;
+        var request = await SessionAgentProtocol.ReadFrameAsync<SessionAgentLaunchRequest>(stream, CancellationToken.None);
+        Assert.IsTrue(request.AcceptsInputMode(SessionInputMode.IndependentShortcut, elevated: false));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.IndependentShortcut, elevated: true));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.ElevatedMouse, elevated: true));
+        Assert.IsFalse(request.AcceptsInputMode(SessionInputMode.IndependentMouse, elevated: false));
+        var parent = new SecurityIdentifier("S-1-5-21-101-102-103-1001");
+        var child = new SecurityIdentifier("S-1-5-21-101-102-103-1002");
+        uint? active = 7;
+        var target = new IndependentSessionTarget(child, () => active);
+        target.Require(request, true, parent);
+        foreach (var other in new[]
+        {
+            request with { Shortcuts = null }, request with { Shortcuts = [] }, request with { Shortcuts = [0] },
+            request with { Shortcuts = [0x75, 0x75] }, request with { Shortcuts = [0x75, 0x76, 0x77, 0x78] },
+            request with { StreamMouse = true }, request with { OnlyWhenCursorHidden = true },
+            request with { Capture = true }, request with { ProbeInput = true }, request with { ExecutablePath = "tool.exe" },
+            request with { WorkingDirectory = "folder" }, request with { Arguments = ["arg"] }, request with { Arguments = null! }
+        })
+        {
+            Assert.IsFalse(other.AcceptsInputMode(SessionInputMode.IndependentShortcut, elevated: false));
+            Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(other, true, parent));
+        }
+        active = null;
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(request, true, parent));
+    }
+
+    /// <summary>使用模拟 SID 和可变归属，检查核验中失去登记、换会话和同账户误入独立通道的情况。</summary>
+    [TestMethod]
+    public void IndependentMouseRequiresFreshIdentityOnEachHandoff()
+    {
+        var parent = new SecurityIdentifier("S-1-5-21-101-102-103-1001");
+        var child = new SecurityIdentifier("S-1-5-21-101-102-103-1002");
+        uint? active = 7;
+        var target = new IndependentSessionTarget(child, () => active);
+        var command = new SessionAgentLaunchRequest(SessionAgentProtocol.CurrentVersion, "test", 7, "", "", [], StreamMouse: true);
+        target.Require(command, true, parent);
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command, true, child));
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command, false, parent));
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command, true, null));
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command with { ProbeInput = true }, true, parent));
+        active = 8;
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command, true, parent));
+        active = null;
+        Assert.ThrowsExactly<ChildProcessLaunchException>(() => target.Require(command, true, parent));
+    }
+
     /// <summary>验证实际测得的非居中锁点经过传输、缩放和跨屏偏移后仍在正确像素，释放时返回空值。</summary>
     [TestMethod]
     public void LockSnapshotMapsToScaledFrameAndReleases()

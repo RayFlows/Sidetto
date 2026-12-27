@@ -5,7 +5,10 @@
 namespace Sidetto.Windows.RemoteDesktop;
 
 /// <summary>一次 ActiveX 事件。登录通知、断开和致命错误各自使用独立的 Windows 代码表。</summary>
-public readonly record struct RdpPreviewNotice(RdpPreviewEvent Kind, int Code = 0);
+/// <param name="Kind">事件类型。</param>
+/// <param name="Code">对应事件的原始代码；没有代码的事件为 0。</param>
+/// <param name="ExtendedCode">断开事件的 ExtendedDisconnectReason；其他事件或无法读取时为 0。</param>
+public readonly record struct RdpPreviewNotice(RdpPreviewEvent Kind, int Code = 0, int ExtendedCode = 0);
 
 /// <summary>按来源区分传输、Windows 登录和连接终止，子会话桌面就绪仍由 WTS 单独核验。</summary>
 public enum RdpPreviewEvent

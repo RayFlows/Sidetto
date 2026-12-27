@@ -79,7 +79,7 @@ internal sealed class ParentRecoverySessions(SessionId child)
         _inspector.TryGetChildSession() is { IsChildSession: true, IsDesktopReady: true } current && current.Id == child;
 
     /// <summary>在释放原生数组前复制需要的站名、账户和连接状态。没有登录用户时账户字段为空。</summary>
-    private static List<Station> ReadSessions()
+    internal static List<Station> ReadSessions()
     {
         uint level = 1;
         if (!WTSEnumerateSessionsExW(0, ref level, 0, out var data, out uint count))

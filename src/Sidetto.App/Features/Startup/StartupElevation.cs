@@ -1,13 +1,11 @@
 /*
  * 文件名称：StartupElevation.cs
- * 文件职责：保存当前用户的启动权限偏好，并在普通启动器与经 UAC 授权的主窗口之间分派启动请求。
+ * 文件职责：在普通启动器与经 UAC 授权的主窗口之间分派启动请求。
  * 交接约定：管理员进程确认账户并接管主窗口后，普通启动器即可退出。
  */
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Security;
 using System.Security.Principal;
-using Microsoft.Win32;
 
 namespace Sidetto.App;
 
@@ -18,7 +16,6 @@ internal static class StartupElevation
     internal const string SettingsKey = @"Software\Sidetto";
     internal const string LegacySettingsKey = @"Software\SideStage";
     internal const string ExecutableName = "Sidetto.exe";
-    private const string Preference = "RequestAdministratorOnStartup";
     private const string AuthorizedArgument = "--authorized-window";
     private const string ReadyArgument = "--launch-ready=";
     internal const int DifferentAccountExitCode = 21842;
@@ -30,53 +27,16 @@ internal static class StartupElevation
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    /// <summary>首次启动默认请求授权。注册表不可读或值已损坏时，允许普通启动。</summary>
-    internal static bool IsEnabled(string path, Action<string>? report = null) =>
-        ReadPreference(path, path == SettingsKey ? LegacySettingsKey : null, report);
-
-    internal static bool ReadPreference(string path, string? previousPath, Action<string>? report = null)
+    /// <summary>主窗口必须取得原账户的管理员令牌。助手和维护命令均由入口提前分流。</summary>
+    internal static StartupRoute Choose(string[] args, bool elevated, string sid, Func<bool, string, int> request)
     {
-        try
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(path);
-            object? value = key?.GetValue(Preference);
-            if (value == null && previousPath != null)
-            {
-                using var previous = Registry.CurrentUser.OpenSubKey(previousPath);
-                value = previous?.GetValue(Preference);
-            }
-            if (value is null or 1) return true;
-            if (value is not 0) report?.Invoke(UiText.BadElevationPreference);
-            return false;
-        }
-        catch (Exception ex) when (ex is IOException or SecurityException or UnauthorizedAccessException)
-        {
-            report?.Invoke(string.Format(UiText.ElevationReadError, ex.Message));
-            return false;
-        }
-    }
-
-    /// <summary>只写当前用户的下次启动偏好，保留当前窗口和子会话。</summary>
-    internal static void SetEnabled(string path, bool enabled)
-    {
-        using var key = Registry.CurrentUser.CreateSubKey(path);
-        key.SetValue(Preference, enabled ? 1 : 0, RegistryValueKind.DWord);
-    }
-
-    /// <summary>
-    /// 每次普通启动最多请求一次 UAC。返回的管理员进程必须仍属原用户，避免打开另一个账户的凭据或桌面。
-    /// 单次普通启动和维护入口跳过授权，已授权窗口直接处理更新。
-    /// </summary>
-    internal static StartupRoute Choose(string[] args, bool elevated, string sid, Func<bool> enabled, Func<bool, string, int> request)
-    {
-        if (args is [AuthorizedArgument, var user, ..])
-        {
-            if (user != sid || !elevated) return StartupRoute.DifferentAccount;
-            return StartupRoute.Home;
-        }
-        bool classic = args is ["--classic"];
-        if (elevated || (args.Length != 0 && !classic) || !enabled()) return StartupRoute.Home;
-        return request(classic, sid) == DifferentAccountExitCode ? StartupRoute.Home : StartupRoute.Exit;
+        if (args is [AuthorizedArgument, ..])
+            return elevated && args is [_, var user, ..] && user == sid ? StartupRoute.Home : StartupRoute.DifferentAccount;
+        // 旧快捷方式的 --standard 只保留启动兼容性，不再跳过授权。未知参数不能触发提权。
+        if (args is not ([] or ["--classic"] or ["--standard"])) return StartupRoute.Exit;
+        if (elevated) return StartupRoute.Home;
+        request(args is ["--classic"], sid);
+        return StartupRoute.Exit;
     }
 
     /// <summary>构造交给 Windows 的授权请求。升级后安装目录可能仍叫 SideStage，入口使用新版文件名。</summary>
@@ -118,7 +78,7 @@ internal static class StartupElevation
         return 0;
     }
 
-    /// <summary>通过 Windows 授权窗口启动同目录的固定宿主。取消或启动失败时原进程继续提供普通权限界面。</summary>
+    /// <summary>通过 Windows 授权窗口启动同目录的固定宿主。取消或启动失败均不进入主窗口。</summary>
     internal static int Request(bool classic, string sid, Action<string> report)
     {
         Guid id = Guid.NewGuid();

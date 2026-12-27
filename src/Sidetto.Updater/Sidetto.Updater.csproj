@@ -12,6 +12,7 @@
   </PropertyGroup>
   <Import Project="../Shared/UiText.targets" />
   <ItemGroup>
+    <Compile Include="../../packaging/windows/DirectoryGuard.cs" Link="Updates/DirectoryGuard.cs" />
     <Compile Include="../Shared/DisplayLanguage.cs" Link="Settings/DisplayLanguage.cs" />
     <AssemblyMetadata Include="Sidetto.UpdateRepository" Value="$(SidettoUpdateRepository)" />
     <AssemblyMetadata Include="Sidetto.CnbRepository" Value="$(SidettoCnbRepository)" />

@@ -11,6 +11,7 @@ using Sidetto.Input;
 using Sidetto.Windows.Platform.Windows;
 using Sidetto.Windows.Processes;
 using Sidetto.Windows.RemoteDesktop;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Sidetto.App.FrameCheck;
@@ -30,8 +31,11 @@ internal static partial class LiveInputSwitchCheck
         int result = 1;
         try
         {
+            // 旧版注册表即使记着观看，也不能改变本次主动选择的操作模式。
+            using (var legacy = Registry.CurrentUser.CreateSubKey(path)) legacy.SetValue("WatchMode", 1);
             using var window = new ParchmentPreviewForm(store, Path.Combine(Path.GetTempPath(), "Sidetto.FrameCheck", id),
-                settingsKey: path) { TopMost = true };
+                settingsKey: path, enableChildSessions: () => throw new NotSupportedException(),
+                signOutSession: _ => throw new NotSupportedException()) { TopMost = true };
             var preview = Descendants(window).OfType<ChildSessionPreviewControl>().Single();
             window.Shown += async (_, _) =>
             {
@@ -40,7 +44,7 @@ internal static partial class LiveInputSwitchCheck
                     // 第一轮把窗口靠右，确保按快捷键打开的是内侧设置页。
                     window.Left = Screen.FromControl(window).WorkingArea.Right - window.Width;
                     await pointer.ActivateAsync(window);
-                    var session = await ConnectWatchAsync(preview, store, expected);
+                    var session = await ConnectWatchAsync(window, preview, store, expected, watch: false);
                     await CheckWatchAsync(window, preview, store, session, path, pointer);
                     result = 0;
                 }
@@ -75,6 +79,8 @@ internal static partial class LiveInputSwitchCheck
         internal async Task ActivateAsync(Form window)
         {
             await Task.Yield();
+            await WaitAsync(() => window.Visible && window.IsHandleCreated);
+            window.BringToFront();
             Program.SetForegroundWindow(window.Handle);
             window.Activate();
             if (GetForegroundWindow() != window.Handle)
@@ -124,17 +130,34 @@ internal static partial class LiveInputSwitchCheck
         }
     }
 
-    /// <summary>提交凭据前再检查一次目标，等待 Windows 和 ActiveX 同时报告可用。</summary>
-    private static async Task<SessionId> ConnectWatchAsync(ChildSessionPreviewControl preview,
-        WindowsChildSessionCredentialStore store, SessionId? expected)
+    /// <summary>经典窗口没有首页卡片。显式指定本次入口，走正式的账户检查、凭据读取和连接流程。</summary>
+    private static async Task<SessionId> ConnectWatchAsync(ParchmentPreviewForm window,
+        ChildSessionPreviewControl preview, WindowsChildSessionCredentialStore store, SessionId? expected, bool watch)
     {
         var current = new WindowsSessionInspector().TryGetChildSession();
         if (current?.Id != expected || current is { ConnectionState: not SessionConnectionState.Disconnected })
             throw new InvalidOperationException("子会话已在使用或编号发生变化，已取消验收。");
-        using var credentials = store.Read() ?? throw new InvalidOperationException("本机未保存登录凭据。");
-        var session = await preview.ConnectAndVerifyAsync(expected, credentials: credentials);
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var form = typeof(ParchmentPreviewForm);
+        var accounts = (SessionAccounts)form.GetField("_accounts", hidden)!.GetValue(window)!;
+        accounts.Require(accounts.Desktop, expected);
+        if (!store.HasSavedCredentials()) throw new InvalidOperationException("本机未保存登录凭据。");
+        var mode = form.GetField("_watchRequest", hidden)!;
+        var connection = (SessionConnection)form.GetField("_connection", hidden)!.GetValue(window)!;
+        long? previous = connection.Current?.Id;
+        mode.SetValue(window, watch);
+        try { form.GetMethod("ConnectPreview", hidden)!.Invoke(window, [null, EventArgs.Empty]); }
+        finally { mode.SetValue(window, false); }
+        if (connection.Current is not { Active: true } request || request.Id == previous ||
+            request.WatchRequested != watch || request.Target.Sid != accounts.Desktop.Sid)
+            throw new InvalidOperationException("本次连接没有按所选方式提交给主桌面账户。");
+        await WaitAsync(() => preview.GetConnectionState() == RdpPreviewConnectionState.Connected &&
+            preview.LoginCompleted && preview.Enabled && preview.VerifiedConnectionTarget.HasValue &&
+            connection.Current is { Phase: ConnectionPhase.Ready } ready && ready.Id == request.Id);
+        var session = preview.VerifyConnectedChildSession();
+        if ((expected.HasValue && session.Id != expected) || window.Watching != watch || preview.InputBlocked != watch)
+            throw new InvalidOperationException("核验后的子会话编号或输入保护与本次选择不符。");
         Console.WriteLine($"已核验子会话 {session.Id.Value}。");
-        await WaitAsync(() => preview.LoginCompleted && preview.Enabled);
         return session.Id;
     }
 
@@ -210,8 +233,9 @@ internal static partial class LiveInputSwitchCheck
             await AcknowledgeAsync(window, "当前处于观看模式");
             await WaitForFramesAsync(preview, 1);
             var saved = new PreviewPreferences(path);
-            if (!saved.HideWatchClickReminder || !saved.WatchMode)
-                throw new InvalidOperationException("误触提醒或观看模式未保存。");
+            if (!saved.HideWatchClickReminder || !saved.HideMousePauseReminder ||
+                saved.WatchModeKey != SettingsHotkey.WatchModeDefault || !window.Watching || !preview.InputBlocked)
+                throw new InvalidOperationException("提示偏好、快捷键或本次观看保护不正确。");
             Console.WriteLine("观看模式画面持续刷新，键鼠计数不变，游戏鼠标已暂停，两项提示分别保存。");
 
             await CheckWatchWindowAsync(window, preview, shield, controls);
@@ -222,6 +246,22 @@ internal static partial class LiveInputSwitchCheck
             await SendSampleAsync(window, preview, preview, 1, pointer);
             await WaitForFramesAsync(preview, 2);
             Console.WriteLine("恢复控制后游戏鼠标重新就绪，关闭游戏鼠标后 F8、滚轮、右键和左键各新增一次。");
+            // 最小尺寸还原后右侧可能放得下外展侧栏，先恢复内侧栏场景。
+            window.Left = Screen.FromControl(window).WorkingArea.Right - window.Width;
+            // 侧栏开关的 AutoCheck 为 false。触发 Click 而非写 Checked，输入阻断结果仍由真实控件给出。
+            await PressModeAsync(window, preview, Keys.S);
+            await WaitAsync(() => tab.Visible && watch.Visible && watch.Enabled);
+            foreach (bool enabled in new[] { true, false })
+            {
+                typeof(CheckBox).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(watch, [EventArgs.Empty]);
+                await WaitAsync(() => preview.InputBlocked == enabled && watch.Checked == enabled &&
+                    shield.Visible == enabled && window.Watching == enabled);
+            }
+            tab.PerformClick();
+            await WaitAsync(() => PreviewInputFocus.Inside(window, preview));
+            if (preview.VerifyConnectedChildSession().Id != session)
+                throw new InvalidOperationException("从侧栏切换观看后子会话已变化。");
             await CheckWingShortcutsAsync(window, preview, watch);
 
             for (int i = 0; i < 5; i++)
@@ -245,18 +285,21 @@ internal static partial class LiveInputSwitchCheck
                 throw new InvalidOperationException("断开期间出现意外弹窗、输入错误，或旧连接仍保留观看状态和快捷键。");
             if (CountWatchStarts(log) != beforeDisconnect)
                 throw new InvalidOperationException("断开时重复向旧连接施加了观看保护。");
-            await ConnectWatchAsync(preview, store, session);
+            await ConnectWatchAsync(window, preview, store, session, watch: true);
             await WaitAsync(() => preview.InputBlocked && watch.Checked && shield.Visible &&
                 window.RegisteredChildShortcuts.Count == 3 && window.Enabled);
             await WaitForFramesAsync(preview, 2);
             await SendSampleAsync(window, preview, shield, 2, pointer);
             await WaitForFramesAsync(preview, 2);
             if (CountWatchStarts(log) != beforeDisconnect + 1)
-                throw new InvalidOperationException("重连后观看模式的自动开启次数有误。");
+                throw new InvalidOperationException("明确选择观看重连后，保护应只开启一次。");
             await PressModeAsync(window, shield, Keys.W);
             await WaitAsync(() => !preview.InputBlocked && PreviewInputFocus.Inside(window, preview));
-            if (new PreviewPreferences(path).WatchMode) throw new InvalidOperationException("退出观看后偏好未更新。");
-            Console.WriteLine("同一子会话重连后沿用观看模式，退出后控制权已交还。");
+            saved = new PreviewPreferences(path);
+            if (window.Watching || watch.Checked || shield.Visible || !saved.HideWatchClickReminder ||
+                !saved.HideMousePauseReminder || saved.WatchModeKey != SettingsHotkey.WatchModeDefault)
+                throw new InvalidOperationException("退出观看后保护未撤销，或提醒和快捷键被改写。");
+            Console.WriteLine("明确选择观看重连原子会话，退出后控制权已交还，提示偏好和快捷键均保留。");
         }
         catch
         {

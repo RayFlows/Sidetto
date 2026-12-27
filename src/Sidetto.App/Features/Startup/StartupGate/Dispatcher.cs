@@ -8,7 +8,7 @@ using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Pipes;
+using Sidetto.SessionIdentity;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Security.Cryptography;
@@ -19,6 +19,12 @@ namespace Sidetto.StartupGate
 {
     internal static class Dispatcher
     {
+        internal const string IndependentDirectory = "IndependentStartupGate";
+
+        /// <summary>即使还没有启动文件夹，扫描和恢复个人 Run 时也能核对目录，且无需新建它。</summary>
+        internal static string PersonalStartupFolder => Environment.GetFolderPath(
+            Environment.SpecialFolder.Startup, Environment.SpecialFolderOption.DoNotVerify);
+
         /// <summary>按用户和代理目录隔离判定通道，使不同测试目录不能影响本机实际登录。</summary>
         internal static string PipeName(string directory)
         {
@@ -54,12 +60,14 @@ namespace Sidetto.StartupGate
         }
 
 #if STARTUP_GATE
-        /// <summary>只接受一个随机编号。先读回原入口，再在已确认的子会话中跳过，其他会话照常运行。</summary>
+        /// <summary>接受一个登录编号或固定的个人恢复入口。先核对权限，再读取当前账户的原登记。</summary>
         [STAThread]
         private static int Main(string[] args)
         {
-            Guid id;
-            if (args.Length != 1 || !Guid.TryParseExact(args[0], "N", out id)) return 2;
+            bool restore = args.Length == 1 && args[0] == "--restore" ||
+                args.Length == 2 && args[0] == "--restore" && args[1] == "--silent";
+            Guid id = Guid.Empty;
+            if (!restore && (args.Length != 1 || !Guid.TryParseExact(args[0], "N", out id))) return 2;
             try
             {
                 // 个人备份可由当前用户编辑，提权令牌和系统账户不能用来执行其中的命令。
@@ -67,8 +75,15 @@ namespace Sidetto.StartupGate
                 {
                     int elevation, length;
                     if (identity.IsSystem || !GetTokenInformation(identity.Token, 18, out elevation, sizeof(int), out length)
-                        || elevation == 2) return 5;
+                        || elevation == 2)
+                    {
+                        if (restore && args.Length == 1)
+                            System.Windows.Forms.MessageBox.Show(PersonalRestore.Text("请在对应账户里直接运行恢复入口，无需以管理员身份运行。",
+                                "Open the recovery tool normally in the account whose startup apps you want to restore."), "Sidetto");
+                        return 5;
+                    }
                 }
+                if (restore) return RestorePersonal(args.Length == 2);
                 string stem = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, id.ToString("N"));
                 ProcessStartInfo start;
                 bool task = File.Exists(stem + ".task");
@@ -90,12 +105,50 @@ namespace Sidetto.StartupGate
                     }
                 return 0;
             }
-            catch (Exception) { return 1; }
+            catch (Exception error)
+            {
+                if (restore && args.Length == 1)
+                    System.Windows.Forms.MessageBox.Show(PersonalRestore.Text("启动项未能恢复。", "Startup entries could not be restored.") +
+                        Environment.NewLine + Environment.NewLine + error.Message, "Sidetto",
+                        System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+                return 1;
+            }
+        }
+
+        /// <summary>卸载后仍可恢复独立账户自己的个人登记。恢复不会启动应用，也不会结束当前会话。</summary>
+        private static int RestorePersonal(bool silent)
+        {
+            string directory = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            if (!new DirectoryInfo(directory).Name.Equals(IndependentDirectory, StringComparison.OrdinalIgnoreCase)) return 2;
+            string title = PersonalRestore.Text("恢复启动项", "Restore startup apps");
+            if (!silent && System.Windows.Forms.MessageBox.Show(PersonalRestore.Text(
+                "将恢复这个 Windows 账户之前交给 Sidetto 管理的个人启动项。下次登录子会话时，这些应用也会照常启动。现在要恢复吗？",
+                "Restore the personal startup entries this Windows account managed with Sidetto? These apps will also start normally the next time you sign in to a child session."),
+                title, System.Windows.Forms.MessageBoxButtons.OKCancel, System.Windows.Forms.MessageBoxIcon.Question,
+                System.Windows.Forms.MessageBoxDefaultButton.Button2) != System.Windows.Forms.DialogResult.OK) return 0;
+            var failures = PersonalRestore.Restore(directory, @"Software\Microsoft\Windows\CurrentVersion",
+                PersonalStartupFolder);
+            string report = Path.Combine(directory, "restore-errors.txt");
+            if (failures.Count > 0) File.WriteAllLines(report, failures);
+            else if (File.Exists(report)) File.Delete(report);
+            if (!silent) System.Windows.Forms.MessageBox.Show(failures.Count == 0
+                ? PersonalRestore.Text("个人启动项已恢复。", "Personal startup entries have been restored.")
+                : PersonalRestore.Text("部分启动项未能恢复。请查看下面的文件，处理后可以重试。", "Some entries could not be restored. Check the file below, then try again.") +
+                    Environment.NewLine + Environment.NewLine + report, title, System.Windows.Forms.MessageBoxButtons.OK,
+                failures.Count == 0 ? System.Windows.Forms.MessageBoxIcon.Information : System.Windows.Forms.MessageBoxIcon.Error);
+            return failures.Count == 0 ? 0 : 1;
         }
 
         /// <summary>恢复计划任务原来的程序和参数。工作目录从任务继承，结束状态反馈给任务计划程序。</summary>
         private static ProcessStartInfo TaskAction(string path)
         {
+            if (new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory).Name.Equals(IndependentDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                var ns = System.Xml.Linq.XNamespace.Get("http://schemas.microsoft.com/windows/2004/02/mit/task");
+                var action = PersonalTaskRestore.VerifiedOriginal(path).Element(ns + "Exec");
+                return new ProcessStartInfo(Environment.ExpandEnvironmentVariables(action.Element(ns + "Command").Value.Trim('"')),
+                    Environment.ExpandEnvironmentVariables((string)action.Element(ns + "Arguments") ?? "")) { UseShellExecute = false };
+            }
             var xml = new XmlDocument { XmlResolver = null };
             xml.Load(path);
             var node = xml.DocumentElement.FirstChild;
@@ -108,27 +161,13 @@ namespace Sidetto.StartupGate
         /// <summary>让主窗口确认实际请求进程的会话编号。主窗口未运行或通信中断时放行原程序。</summary>
         private static bool IsManagedChild()
         {
+            if (new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory).Name.Equals(IndependentDirectory,
+                StringComparison.OrdinalIgnoreCase)) return ChildSessionProof.IsIndependent(false);
             string name = PipeName(AppDomain.CurrentDomain.BaseDirectory);
+            using (var current = WindowsIdentity.GetCurrent())
             foreach (uint session in Sessions())
-                if (AskParent(name + "." + session)) return true;
+                if (ChildSessionProof.Ask(name + "." + session, owner => current.User != null && owner == current.User.Value, 250)) return true;
             return false;
-        }
-
-        /// <summary>联系各交互桌面的 Sidetto。一个用户同时开多个窗口时，由真正的父会话作出跳过决定。</summary>
-        private static bool AskParent(string name)
-        {
-            try
-            {
-                using (var pipe = new NamedPipeClientStream(".", name,
-                    PipeDirection.In, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification))
-                {
-                    pipe.Connect(250);
-                    byte[] decision = new byte[1];
-                    var pending = pipe.ReadAsync(decision, 0, 1);
-                    return pending.Wait(1200) && pending.Result == 1 && decision[0] == 1;
-                }
-            }
-            catch (Exception) { return false; }
         }
 
         /// <summary>枚举本机可见会话，包括断开的父桌面。权限有限时仍能尝试当前桌面和物理控制台。</summary>

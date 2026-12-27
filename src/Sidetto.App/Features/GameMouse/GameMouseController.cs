@@ -3,8 +3,6 @@
  * 生命周期：代理就绪后才能捕获；换目标、断开或关闭开关先使旧回调失效，再释放代理。
  * 调用约定：所有入口由同一界面线程调用，控件勾选和日志展示由宿主处理。
  */
-using Sidetto.Core.Sessions;
-
 namespace Sidetto.App;
 
 /// <summary>把代理握手与本机输入资源放在同一个可替换、可释放的生命周期内。</summary>
@@ -26,21 +24,21 @@ internal interface IGameMouseChannel : IDisposable
 /// <summary>维护一个预览实例的输入状态，避免操作已经失效的会话。</summary>
 internal sealed class GameMouseController
 {
-    private readonly Func<SessionId, IGameMouseChannel> _open;
-    private SessionId? _target;
+    private readonly Func<SessionInputTarget, IGameMouseChannel> _open;
+    private SessionInputTarget? _target;
     private bool _ready;
     internal IGameMouseChannel? Channel { get; private set; }
     internal event Action? Started;
     internal event Action<Exception>? Failed;
 
     /// <summary>正常运行使用 Windows 鼠标通道，测试可独立控制握手和结束时机。</summary>
-    internal GameMouseController(Func<SessionId, IGameMouseChannel>? open = null)
+    internal GameMouseController(Func<SessionInputTarget, IGameMouseChannel>? open = null)
     {
         _open = open ?? (target => new GameMouseChannel(target));
     }
 
     /// <summary>未请求或未核验时停止。新的目标即使未经过完整的断开轮询，也不能复用旧通道。</summary>
-    internal void Sync(SessionId? target)
+    internal void Sync(SessionInputTarget? target)
     {
         if (_target == target) return;
         Stop();

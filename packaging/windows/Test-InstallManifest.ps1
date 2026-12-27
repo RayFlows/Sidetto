@@ -8,7 +8,8 @@
 param(
     [Parameter(Mandatory)][string] $Installer,
     [Parameter(Mandatory)][string] $Unpacker,
-    [string] $PublicKey
+    [string] $PublicKey,
+    [switch] $CheckMigration
 )
 $ErrorActionPreference = 'Stop'
 $package = Get-Item -LiteralPath $Installer
@@ -58,6 +59,9 @@ try {
             $entry[0].sha256 -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "安装文件与清单不符 $path" }
     }
     Write-Output "已核对 $version 安装包及 $($files.Count) 个实际安装文件。"
+    if ($CheckMigration) {
+        & "$PSScriptRoot/Test-PersonalMigration.ps1" -SetupEntry $package.FullName -Directory $app
+    }
 } finally {
     $parent = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())
     if ($scratch.Parent.FullName -eq $parent -and $scratch.Name.StartsWith('Sidetto-Manifest-')) {

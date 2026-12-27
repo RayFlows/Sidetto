@@ -38,14 +38,19 @@ internal static class StartupInventoryCheck
             return 0;
         }
         OpenPage(window);
+        Until(() => !window.StartupItemsBusy, window);
         var row = Descendants(window).OfType<StartupAppRow>().Single();
         var bounds = row.Bounds;
         foreach (bool blocked in new[] { true, false })
         {
             // 向本窗口的复选框发送原生点击，覆盖真实事件、Windows 回读和写入缓存的完整路径。
             SendMessage(row.Handle, 0x00F5, 0, 0);
-            Application.DoEvents();
-            if (row.Checked == blocked || tasks.Inspect(entry).Blocked != blocked || store.Cached()!.Items.Single().Blocked != blocked
+            Until(() => !window.StartupItemsBusy, window);
+            var live = tasks.Inspect(entry);
+            var cached = store.Cached()!.Items.Single();
+            if (row.Entry != cached || cached.Fingerprint != live.Fingerprint || live.ReadOnlyReason != null)
+                throw new InvalidOperationException($"启动登记回读不同步：界面={row.Entry == cached}，定义={cached.Fingerprint == live.Fingerprint}，只读={live.ReadOnlyReason}。");
+            if (row.Checked == blocked || live.Blocked != blocked || cached.Blocked != blocked
                 || bounds != row.Bounds)
                 throw new InvalidOperationException(Descendants(window).OfType<RichTextBox>().Single().Text);
         }
@@ -116,6 +121,7 @@ internal static class StartupInventoryCheck
             Action(window, "子会话启动项").PerformClick();
             toggle = Descendants(window).OfType<CheckBox>().Single(x => x.Text == "启动时自动扫描");
             toggle.Checked = true;
+            Until(() => !window.StartupItemsBusy, window);
             if (screenshot != null)
             {
                 window.TopMost = true;
@@ -134,11 +140,13 @@ internal static class StartupInventoryCheck
             var toggle = Descendants(window).OfType<CheckBox>().Single(x => x.Text == "启动时自动扫描");
             if (!toggle.Checked) throw new InvalidOperationException("自动扫描开关没有跨窗口保存。");
             toggle.Checked = false;
+            Until(() => !window.StartupItemsBusy, window);
             window.Close();
         }
         using (var window = OpenWindow())
         {
             OpenPage(window);
+            Until(() => !window.StartupItemsBusy, window);
             if (!Action(window, "立即扫描").Enabled || store.Preferences().OnLaunch)
                 throw new InvalidOperationException("关闭自动扫描后应显示缓存并保留手动入口。");
             CheckRefreshLayout(window);
@@ -219,7 +227,7 @@ internal static class StartupInventoryCheck
         if (session.Visible) throw new InvalidOperationException("窗口未连接时，即使子会话可注销也应隐藏当前会话。");
         preview.SwitchMainView(RdpPreviewConnectionState.Connecting);
         var picture = Descendants(window).OfType<Label>().Single(row => row.Text == "画面与声音");
-        var login = Descendants(window).OfType<Label>().Single(row => row.Text == "子会话登录");
+        var login = Descendants(window).OfType<SectionHeadingCaption>().Single(row => row.Text == "子会话登录");
         if (!session.Visible || session.PointToScreen(Point.Empty).Y >= picture.PointToScreen(Point.Empty).Y
             || login.Margin.Top <= login.Margin.Bottom)
             throw new InvalidOperationException("连接时当前会话应排在首位，组间留白应大于标题与选项的距离。");

@@ -5,16 +5,26 @@
  */
 using System.Drawing.Drawing2D;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text;
-using Sidetto.StartupGate;
 
 namespace Sidetto.App;
 
 internal sealed class StartupAppRow : CheckBox
 {
+    // 下一次点击必须以最近一次 Windows 回读的登记为准。
+    internal StartupEntry Entry { get; private set; }
+
+    /// <summary>在重新允许点击前同步登记与开关状态。</summary>
+    internal void ApplyReadback(StartupEntry entry)
+    {
+        Entry = entry;
+        Checked = !entry.Blocked;
+    }
+
     private readonly Font _caption;
-    private readonly Bitmap _icon;
+    private static readonly SemaphoreSlim IconReaders = new(2);
+    private Func<Task<Bitmap?>>? _pendingIcon;
+    private Bitmap? _icon;
     private readonly string _description;
     private string _wrappedTitle = "";
     private string _wrappedDetail = "";
@@ -24,8 +34,10 @@ internal sealed class StartupAppRow : CheckBox
     private const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
 
     /// <summary>用实际登记建立整行开关。名称与说明独占文字列，字号放大后增加行高。</summary>
-    internal StartupAppRow(StartupEntry item, Font title, Font caption, ToolTip hints, Action<StartupAppRow> clicked)
+    internal StartupAppRow(StartupEntry item, Font title, Font caption, ToolTip hints, Action<StartupAppRow> clicked,
+        Func<Task<Bitmap?>>? readIcon = null)
     {
+        Entry = item;
         Text = item.DisplayName ?? item.Name;
         Font = title;
         _caption = caption;
@@ -34,7 +46,7 @@ internal sealed class StartupAppRow : CheckBox
         string appBehavior = UiText.RepeatUnknown;
         string detail = item.Source is "Startup" or "CommonStartup" ? UiText.StartupFolder : item.Detail;
         hints.SetToolTip(this, $"{item.Name}\n{detail}\n{_description}\n{appBehavior}");
-        _icon = LoadIcon(item.IconPath);
+        _pendingIcon = readIcon ?? (item.IconPath is { } path ? () => Task.Run(() => StartupIcon.Read(path)) : null);
         AccessibleName = Text;
         AccessibleDescription = $"{_description}\n{appBehavior}";
         AccessibleRole = _editable ? AccessibleRole.CheckButton : AccessibleRole.StaticText;
@@ -143,7 +155,17 @@ internal sealed class StartupAppRow : CheckBox
         MeasureTextHeight(area.Width);
         int icon = LogicalToDeviceUnits(26);
         surface.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        surface.DrawImage(_icon, new Rectangle(body.Left, (Height - icon) / 2, icon, icon));
+        Rectangle iconBox = new(body.Left, (Height - icon) / 2, icon, icon);
+        if (_icon != null) surface.DrawImage(_icon, iconBox);
+        else
+        {
+            surface.DrawIcon(SystemIcons.Application, iconBox);
+            if (_pendingIcon is { } read)
+            {
+                _pendingIcon = null;
+                _ = ReadIconAsync(read);
+            }
+        }
         int titleHeight = TextRenderer.MeasureText(_wrappedTitle, Font, new Size(area.Width, int.MaxValue), Wrap).Height;
         int top = LogicalToDeviceUnits(6);
         TextRenderer.DrawText(surface, _wrappedTitle, Font, new Rectangle(area.X, top, area.Width, titleHeight), PaperFieldSurface.Ink, Wrap);
@@ -152,33 +174,26 @@ internal sealed class StartupAppRow : CheckBox
         if (_editable) SettingsSwitch.DrawTrack(surface, this, body.Right, Checked);
     }
 
-    /// <summary>优先读本地应用图标。包图像载入后立即关闭文件，缺失资源使用系统应用图标。</summary>
-    private static Bitmap LoadIcon(string? path)
+    /// <summary>只为实际绘制的行读取本地图标，限制并行读盘。切页或折叠后丢弃迟到的图像。</summary>
+    private async Task ReadIconAsync(Func<Task<Bitmap?>> read)
     {
+        await IconReaders.WaitAsync();
         try
         {
-            if (path != null && Dispatcher.LocalPath(path) && File.Exists(path))
-            {
-                if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-                {
-                    using var original = Image.FromFile(path);
-                    return new Bitmap(original, 48, 48);
-                }
-                if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    using var original = Icon.ExtractIcon(path, 0, 48);
-                    if (original != null) return original.ToBitmap();
-                }
-            }
+            if (IsDisposed || Disposing) return;
+            var icon = await read();
+            if (icon == null) return;
+            if (IsDisposed || Disposing) { icon.Dispose(); return; }
+            _icon = icon;
+            Invalidate();
         }
-        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or ExternalException or OutOfMemoryException) { }
-        return SystemIcons.Application.ToBitmap();
+        finally { IconReaders.Release(); }
     }
 
     /// <summary>分组折叠、刷新或离开页面时释放当前行的图像。</summary>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _icon.Dispose();
+        if (disposing) _icon?.Dispose();
         base.Dispose(disposing);
     }
 }

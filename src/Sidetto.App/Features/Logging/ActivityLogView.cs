@@ -3,18 +3,70 @@
  * 文件职责：显示只读的分级活动记录，保留原生文本选择、键盘复制与滚动能力。
  * 光标约定：RichEdit 获得焦点后关闭插入光标的显示，选择及复制仍由系统处理。
  */
+using System.Text;
+
 namespace Sidetto.App;
 
 internal sealed class ActivityLogView : PaperTextView
 {
+    private readonly record struct Entry(string Text, LogLevel Level, Color Color);
+    private readonly Queue<Entry> _history = new();
     private readonly Queue<int> _entryLengths = new();
+    private LogLevel? _filter;
     private bool _tailPending;
 
-    /// <summary>按整条记录滚动保留最近的活动。选区随淘汰的字符平移，保留仍可复制的部分。</summary>
-    internal void AppendEntry(string line, Color color)
+    /// <summary>切换筛选时一次性替换正文，连续同色记录合并着色，不为每条消息滚动和重绘。</summary>
+    internal bool SetFilter(LogLevel? filter)
     {
+        if (_filter == filter) return false;
+        _filter = filter;
+        _entryLengths.Clear();
+        var text = new StringBuilder();
+        var runs = new List<(int Start, Color Color)>();
+        foreach (var entry in _history)
+        {
+            if (filter != null && entry.Level != filter) continue;
+            if (runs.Count == 0 || runs[^1].Color != entry.Color)
+                runs.Add((text.Length, entry.Color));
+            text.Append(entry.Text);
+            _entryLengths.Enqueue(entry.Text.Length);
+        }
+        Text = text.ToString();
+        for (int i = 0; i < runs.Count; i++)
+        {
+            int end = i + 1 < runs.Count ? runs[i + 1].Start : TextLength;
+            Select(runs[i].Start, end - runs[i].Start);
+            SelectionColor = runs[i].Color;
+        }
+        Select(TextLength, 0);
+        RestoreSelection(0, 0);
+        return true;
+    }
+
+    /// <summary>按严重程度选择纸面主题颜色。两种布局使用相同的记录上限、选区和淘汰规则。</summary>
+    internal void AppendEntry(string line, LogLevel level) => AppendEntry(line, level switch
+    {
+        LogLevel.Warning => Color.FromArgb(131, 81, 16),
+        LogLevel.Error => Color.FromArgb(153, 46, 40),
+        _ => Color.FromArgb(43, 86, 86),
+    }, level);
+
+    /// <summary>只删除和插入能通过当前筛选的记录。选区随淘汰的字符平移，保留仍可复制的部分。</summary>
+    internal void AppendEntry(string line, Color color, LogLevel level = LogLevel.Info)
+    {
+        // RichEdit 会合并 CRLF 并在 NUL 处截断；只规范化显示副本，避免切换筛选后后续记录错位。
+        var entry = new Entry(line.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\0', '␀') + "\n", level, color);
+        bool evict = false;
+        if (_history.Count == ActivityLogStore.VisibleEntries)
+        {
+            var oldest = _history.Dequeue();
+            evict = _filter == null || oldest.Level == _filter;
+        }
+        _history.Enqueue(entry);
+        bool append = _filter == null || _filter == level;
+        if (!evict && !append) return;
         int start = SelectionStart, length = SelectionLength;
-        if (_entryLengths.Count == ActivityLogStore.VisibleEntries)
+        if (evict)
         {
             int removed = _entryLengths.Dequeue();
             Select(0, removed);
@@ -24,13 +76,22 @@ internal sealed class ActivityLogView : PaperTextView
             start = Math.Max(0, start - removed);
             length = survivingEnd - start;
         }
-        int previous = TextLength;
-        Select(previous, 0);
-        SelectionColor = color;
-        SelectedText = line + "\n";
-        // RichEdit 会规范化换行符，必须使用控件实际接受的长度计算下一次淘汰的范围。
-        _entryLengths.Enqueue(TextLength - previous);
+        Select(TextLength, 0);
+        if (append)
+        {
+            int previous = TextLength;
+            SelectionColor = color;
+            SelectedText = entry.Text;
+            _entryLengths.Enqueue(TextLength - previous);
+        }
+        RestoreSelection(start, length);
+    }
+
+    /// <summary>完成一轮正文修改后只恢复一次选区或跟随末尾。隐藏期间推迟滚动。</summary>
+    private void RestoreSelection(int start, int length)
+    {
         ClearUndo();
+        _tailPending = false;
         if (length > 0) Select(start, length);
         else if (Visible) ScrollToCaret();
         else _tailPending = true;

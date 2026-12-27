@@ -11,15 +11,19 @@ internal sealed class PreviewSharing : IDisposable
 {
     private readonly WindowsPlayback _playback = new();
     private readonly ChildSessionPreviewControl _preview;
-    private readonly PreviewPreferences _preferences;
+    private IPreviewPreferences _preferences;
     private readonly Action<string, LogLevel> _log;
+    private readonly CheckBox _clipboard;
+    private readonly CheckBox _mute;
     private long _nextCheck;
     private bool _deviceUnavailable;
 
     /// <summary>把窗口开关与实际连接选项绑定。创建首页时不访问音频设备。</summary>
-    internal PreviewSharing(ChildSessionPreviewControl preview, PreviewPreferences preferences,
+    internal PreviewSharing(ChildSessionPreviewControl preview, IPreviewPreferences preferences,
         CheckBox mute, CheckBox clipboard, Action<string, LogLevel> log)
     {
+        _clipboard = clipboard;
+        _mute = mute;
         _preview = preview;
         _preferences = preferences;
         _log = log;
@@ -30,7 +34,29 @@ internal sealed class PreviewSharing : IDisposable
         preview.Disposed += (_, _) => Dispose();
     }
 
-    /// <summary>在每次连接前准备本机播放。系统没有可用输出设备时仍允许连接子会话。</summary>
+    /// <summary>切换账户只回填开关和下次连接参数，不触发保存或访问播放设备。</summary>
+    internal void SetPreferences(IPreviewPreferences preferences, bool blocked)
+    {
+        _preferences = preferences;
+        _mute.CheckedChanged -= ChangeMute;
+        try { _mute.Checked = preferences.Muted; }
+        finally { _mute.CheckedChanged += ChangeMute; }
+        SetClipboardBlocked(blocked);
+    }
+
+    /// <summary>切换账户时只更新控件和下次重定向参数，不覆盖主桌面偏好。</summary>
+    internal void SetClipboardBlocked(bool blocked)
+    {
+        _clipboard.CheckedChanged -= ChangeClipboard;
+        try
+        {
+            _clipboard.Enabled = !blocked;
+            _clipboard.Checked = _preview.ShareClipboard = !blocked && _preferences.ShareClipboard;
+        }
+        finally { _clipboard.CheckedChanged += ChangeClipboard; }
+    }
+
+    /// <summary>按当前播放设置准备声音。</summary>
     internal void Prepare()
     {
         _nextCheck = 0;

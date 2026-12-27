@@ -34,6 +34,10 @@ public sealed class WindowsChildSessionCredentialStore
     private const int CredentialNotFound = 1168;
     private const int MaximumCredentialBlobSize = 2560;
     private readonly string _targetName;
+
+    /// <summary>独立账户使用本机用户 SID 隔离，不继承主桌面的旧版凭据目标。</summary>
+    internal WindowsChildSessionCredentialStore ForIndependentAccount(string sid) =>
+        new($"{_targetName}.Account.{new System.Security.Principal.SecurityIdentifier(sid).Value}");
     private readonly WindowsChildSessionCredentialStore? _previous;
 
     /// <summary>
@@ -75,7 +79,7 @@ public sealed class WindowsChildSessionCredentialStore
     }
 
     /// <summary>在临时受控缓冲区内核对密码，避免生成明文字符串或通过尝试登录来验证。</summary>
-    private static bool Matches(WindowsChildSessionCredentials left, WindowsChildSessionCredentials right)
+    internal static bool Matches(WindowsChildSessionCredentials left, WindowsChildSessionCredentials right)
     {
         if (left.UserName != right.UserName || left.Domain != right.Domain) return false;
         using var a = left.CopyPassword();

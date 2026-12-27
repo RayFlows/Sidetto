@@ -19,7 +19,7 @@ $run = (New-Item -ItemType Directory -Path $run).FullName
 Write-Host "验收记录：$run"
 
 # 不并行操作窗口。可选的截图路径只传给明确接受该参数的场景。
-$images = 'first-use','settings','settings-entry','wing-resize','home-layout','home-session','drawer-layout','dpi-cycle','privilege-drawer','uu-settings','reconnect',
+$images = 'first-use','settings','settings-entry','wing-resize','home-layout','home-session','account-home','account-home-en','drawer-layout','dpi-cycle','privilege-drawer','uu-settings','reconnect',
     'credential-reminder','credential-save','paper-dialogs','update-window','hotkey-appearance','shortcut-feedback'
 $cases = $images + @('project-notices','rdp-activity-log','preview-preferences','drawer-memory','check-update-entries','startup-inventory',
     'caption-buttons','settings-hotkey','window-mouse-capture','check-camera-metric','resize',
