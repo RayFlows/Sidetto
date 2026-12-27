@@ -1,6 +1,6 @@
 /*
  * 文件职责：安装成功或切换语言后，在当前用户的 Windows 桌面重新打开主程序。
- * 权限约定：个人安装器的受限权限只用于安装。新窗口从桌面正常启动，自行读取启动偏好并请求授权。
+ * 权限约定：个人安装器的受限权限只用于安装。新窗口从桌面正常启动，自行请求授权。
  * 账户边界：只向同一账户的普通桌面提交已核实的主程序路径。没有合适的桌面时，提示从开始菜单打开。
  */
 using System.ComponentModel;
@@ -73,19 +73,13 @@ internal static class DesktopRestart
     private const string PendingValue = "SidettoPendingDesktopRestart";
     private const string LegacyPendingValue = "SideStagePendingDesktopRestart";
 
-    /// <summary>重启当前副本，不沿用首次授权的临时参数。用户关闭启动授权时交回普通桌面启动。</summary>
+    /// <summary>重启当前副本，不沿用首次授权的临时参数。语言重启沿用当前进程的权限。</summary>
     internal static void Reopen(bool standard)
     {
         string app = Environment.ProcessPath ?? throw new IOException(UiText.LaunchRejected);
         // 直接执行 dotnet Sidetto.dll 时进程是 dotnet.exe，重启仍使用同目录的应用入口。
         if (Path.GetFileName(app).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
             app = Path.Combine(AppContext.BaseDirectory, StartupElevation.ExecutableName);
-        if (StartupElevation.IsAdministrator() && !StartupElevation.IsEnabled(StartupElevation.SettingsKey))
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            Open(app, identity);
-            return;
-        }
         var start = new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
         if (standard) start.ArgumentList.Add("--standard");
         using var process = Process.Start(start) ?? throw new IOException(UiText.LaunchRejected);

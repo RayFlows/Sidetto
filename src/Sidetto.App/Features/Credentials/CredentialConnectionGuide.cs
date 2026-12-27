@@ -38,7 +38,7 @@ internal sealed class CredentialConnectionGuide(string keyPath)
             using var mutex = new Mutex(false, @"Global\SideStage.CredentialGuide." + identity.User!.Value);
             try
             {
-                if (!mutex.WaitOne(TimeSpan.FromSeconds(1)))
+                if (!mutex.WaitOne(0))
                     return _stage == Stage.Skip ? Stage.Skip : Stage.Remind;
             }
             catch (AbandonedMutexException) { /* 前一个进程已退出，本线程已取得互斥量。 */ }

@@ -1,4 +1,4 @@
-// 文件职责：共享工作区子页中的纸面拖拽框，接收资源管理器文件/文件夹并按剪切方式导入。
+// 文件职责：接收资源管理器的文件和文件夹，按工作区的导入设置显示操作及来源允许的拖放效果。
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
@@ -13,6 +13,7 @@ internal sealed class WorkspaceDropBox : Control
     private readonly Font _titleFont;
     private readonly Font _hintFont;
     private readonly bool _useOleDrop;
+    private WorkspaceImportPreference _preference;
     private bool _hover;
     private bool _busy;
 
@@ -37,11 +38,26 @@ internal sealed class WorkspaceDropBox : Control
         EnabledChanged += (_, _) => { if (!Enabled) _hover = false; Invalidate(); };
     }
 
-    internal event Action<IReadOnlyList<string>>? FilesDropped;
+    internal event Action<IReadOnlyList<string>, DragDropEffects, bool>? FilesDropped;
 
     internal bool Highlighted => _hover;
     internal bool Busy => _busy;
     internal bool AcceptsDrop => !_busy && Enabled;
+
+    /// <summary>同步用户看到的提示和悬停光标；更改设置不会触发导入。</summary>
+    internal void SetPreference(WorkspaceImportPreference preference)
+    {
+        _preference = preference;
+        AccessibleDescription = Hint;
+        Invalidate();
+    }
+
+    private string Hint => _preference switch
+    {
+        WorkspaceImportPreference.Move => UiText.WorkspaceImportMoveHint,
+        WorkspaceImportPreference.Copy => UiText.WorkspaceImportCopyHint,
+        _ => UiText.WorkspaceDropBoxHint,
+    };
 
     /// <summary>切换导入状态，忙碌时暂停接收文件并更新提示。</summary>
     internal void SetBusy(bool busy)
@@ -167,16 +183,13 @@ internal sealed class WorkspaceDropBox : Control
     {
         if (m.Msg == WmDropFiles)
         {
-            try
-            {
-                if (AcceptsDrop)
-                {
-                    var paths = ExtractHDrop(m.WParam);
-                    if (paths.Count > 0) FilesDropped?.Invoke(paths);
-                }
-            }
+            IReadOnlyList<string> paths;
+            try { paths = AcceptsDrop ? ExtractHDrop(m.WParam) : []; }
             finally { DragFinish(m.WParam); }
             m.Result = 0;
+            // 普通权限进程也可以发送此消息，释放句柄后仍需用户核对来源和目标。
+            if (paths.Count > 0)
+                FilesDropped?.Invoke(paths, DragDropEffects.Copy | DragDropEffects.Move, true);
             return;
         }
         base.WndProc(ref m);
@@ -213,39 +226,32 @@ internal sealed class WorkspaceDropBox : Control
         base.OnDragDrop(e);
         _hover = false;
         Invalidate();
-        if (!AcceptsDrop)
-        {
-            e.Effect = DragDropEffects.None;
-            return;
-        }
+        // 异步导入尚未成功，不能向拖放源报告移动完成并让它删除原件。
+        e.Effect = DragDropEffects.None;
+        if (!AcceptsDrop || ChooseEffect(e) == DragDropEffects.None) return;
         var paths = ExtractPaths(e.Data);
-        if (paths.Count == 0)
-        {
-            e.Effect = DragDropEffects.None;
-            return;
-        }
-        e.Effect = ChooseEffect(e);
-        FilesDropped?.Invoke(paths);
+        if (paths.Count > 0) FilesDropped?.Invoke(paths, e.AllowedEffect, false);
     }
 
     /// <summary>同步拖放框高亮和拖放源的光标反馈。</summary>
     private void UpdateDropEffect(DragEventArgs e)
     {
-        bool accepted = AcceptsDrop && HasFileDrop(e.Data);
+        e.Effect = AcceptsDrop && HasFileDrop(e.Data) ? ChooseEffect(e) : DragDropEffects.None;
+        bool accepted = e.Effect != DragDropEffects.None;
         if (_hover != accepted)
         {
             _hover = accepted;
             Invalidate();
         }
-        e.Effect = accepted ? ChooseEffect(e) : DragDropEffects.None;
     }
 
-    /// <summary>优先使用移动效果；部分拖拽源只允许复制时退回复制，避免光标显示禁止符号。</summary>
-    private static DragDropEffects ChooseEffect(DragEventArgs e) =>
-        (e.AllowedEffect & DragDropEffects.Move) != 0 ? DragDropEffects.Move
-        : (e.AllowedEffect & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy
-        : (e.AllowedEffect & DragDropEffects.Link) != 0 ? DragDropEffects.Link
-        : DragDropEffects.None;
+    /// <summary>不把仅支持复制的来源当作可移动文件；选定操作不可用时也不自动执行另一种操作。</summary>
+    private DragDropEffects ChooseEffect(DragEventArgs e) => _preference switch
+    {
+        WorkspaceImportPreference.Move => e.AllowedEffect & DragDropEffects.Move,
+        WorkspaceImportPreference.Copy => e.AllowedEffect & DragDropEffects.Copy,
+        _ => (e.AllowedEffect & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : e.AllowedEffect & DragDropEffects.Move,
+    };
 
     /// <summary>根据悬停、忙碌和禁用状态绘制拖放框及提示。</summary>
     protected override void OnPaint(PaintEventArgs e)
@@ -277,8 +283,7 @@ internal sealed class WorkspaceDropBox : Control
         DrawArrow(graphics, Width / 2, LogicalToDeviceUnits(13), scale, border);
         string title = _busy ? UiText.WorkspaceDropBoxBusy
             : _hover ? UiText.WorkspaceDropBoxActiveTitle : UiText.WorkspaceDropBoxTitle;
-        string hint = _busy ? UiText.WorkspaceDropBoxBusyHint
-            : _hover ? UiText.WorkspaceDropBoxActiveHint : UiText.WorkspaceDropBoxHint;
+        string hint = _busy ? UiText.WorkspaceDropBoxBusyHint : Hint;
         Color ink = muted ? Color.FromArgb(126, 113, 97)
             : _hover ? Color.FromArgb(72, 48, 48) : PaperFieldSurface.Ink;
         int inset = LogicalToDeviceUnits(16);

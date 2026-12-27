@@ -303,6 +303,148 @@ public sealed class WorkspaceConfigTests
         finally { Directory.Delete(root, true); }
     }
 
+    /// <summary>从工作区服务的两种导入方式走到真实临时文件，确认重名处理和原件的去留。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ImportRespectsSelectedMethodAndPreservesConflictingFile(bool copy)
+    {
+        string root = NewRoot();
+        try
+        {
+            var fixture = new ServiceFixture(root);
+            var location = await fixture.Service.LoadAsync();
+            string source = Path.Combine(root, "Source");
+            Directory.CreateDirectory(Path.Combine(source, "Empty"));
+            Directory.CreateDirectory(Path.Combine(location.CurrentPath, "Source"));
+            string original = Path.Combine(source, "file.txt");
+            string existing = Path.Combine(location.CurrentPath, "Source", "file.txt");
+            File.WriteAllText(original, "new");
+            File.WriteAllText(existing, "keep");
+            var request = new WorkspaceDropRequest([source, original], location.CurrentPath,
+                copy ? WorkspaceTransferMode.Copy : WorkspaceTransferMode.Move);
+            var plan = await fixture.Service.PlanDropAsync(request);
+            Assert.IsTrue(plan.HasConflicts, plan.Error);
+            Assert.HasCount(1, plan.Selection.Paths);
+            var result = await fixture.Service.ImportDroppedAsync(request, WorkspaceConflictChoice.Rename);
+            Assert.IsTrue(result.Succeeded, result.Error);
+            Assert.AreEqual("keep", File.ReadAllText(existing));
+            Assert.AreEqual("new", File.ReadAllText(Path.Combine(location.CurrentPath, "Source", "file (1).txt")));
+            Assert.IsTrue(Directory.Exists(Path.Combine(location.CurrentPath, "Source", "Empty")));
+            Assert.AreEqual(copy, Directory.Exists(source));
+            if (copy) Assert.AreEqual("new", File.ReadAllText(original));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    /// <summary>预检之后工作区改到另一个目录时，不能沿用旧的移动同意。</summary>
+    [TestMethod]
+    public async Task ImportWillNotFollowAChangedWorkspaceAfterConfirmation()
+    {
+        string root = NewRoot();
+        try
+        {
+            var fixture = new ServiceFixture(root);
+            var location = await fixture.Service.LoadAsync();
+            string source = Path.Combine(root, "file.txt");
+            File.WriteAllText(source, "keep");
+            var request = new WorkspaceDropRequest([source], location.CurrentPath, WorkspaceTransferMode.Move);
+            Assert.IsNull((await fixture.Service.PlanDropAsync(request)).Error);
+            string other = Directory.CreateDirectory(Path.Combine(root, "Other")).FullName;
+            Assert.IsTrue((await fixture.Service.SwitchWithoutMigrationAsync(other)).Succeeded);
+            var result = await fixture.Service.ImportDroppedAsync(request, WorkspaceConflictChoice.Overwrite);
+            Assert.AreEqual(UiText.WorkspaceChangedConcurrently, result.Error);
+            Assert.AreEqual("keep", File.ReadAllText(source));
+            Assert.IsFalse(File.Exists(Path.Combine(location.CurrentPath, "file.txt")));
+            Assert.IsEmpty(Directory.EnumerateFileSystemEntries(other));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    /// <summary>确认覆盖之后才出现的冲突必须整批停下。重新预检并同意之后可以正常覆盖。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ImportAndSwitchRequireFreshApprovalForAdditionalOverwrites(bool import)
+    {
+        string root = NewRoot();
+        try
+        {
+            var service = new ServiceFixture(root).Service;
+            var location = await service.LoadAsync();
+            string source = import ? Directory.CreateDirectory(Path.Combine(root, "Source")).FullName : location.CurrentPath;
+            string target = import ? location.CurrentPath : Directory.CreateDirectory(Path.Combine(root, "Target")).FullName;
+            string a = Path.Combine(source, "a.txt"), b = Path.Combine(source, "b.txt");
+            string first = Path.Combine(target, "a.txt"), added = Path.Combine(target, "b.txt");
+            File.WriteAllText(a, "a");
+            File.WriteAllText(b, "b");
+            File.WriteAllText(first, "old");
+            var request = new WorkspaceDropRequest([a, b], target, WorkspaceTransferMode.Move);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var conflicts = import ? (await service.PlanDropAsync(request)).Conflicts :
+                    (await service.PlanSwitchAsync(target, true, false)).Conflicts;
+                Assert.HasCount(pass + 1, conflicts);
+                if (pass == 0) File.WriteAllText(added, "new");
+                var approved = conflicts.ToHashSet();
+                var error = import ? (await service.ImportDroppedAsync(request with { ApprovedOverwrites = approved },
+                    WorkspaceConflictChoice.Overwrite)).Error : (await service.SwitchAsync(
+                        new(location, target, true, false, WorkspaceConflictChoice.Overwrite, approved))).Error;
+                if (pass == 0)
+                {
+                    Assert.AreEqual(UiText.WorkspaceConflictChanged, error);
+                    Assert.AreEqual("a", File.ReadAllText(a));
+                    Assert.AreEqual("b", File.ReadAllText(b));
+                    Assert.AreEqual("old", File.ReadAllText(first));
+                    Assert.AreEqual("new", File.ReadAllText(added));
+                    Assert.AreEqual(location.CurrentPath, service.CurrentPath);
+                }
+                else
+                {
+                    Assert.IsNull(error);
+                    Assert.IsFalse(File.Exists(a) || File.Exists(b));
+                    Assert.AreEqual("a", File.ReadAllText(first));
+                    Assert.AreEqual("b", File.ReadAllText(added));
+                }
+            }
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    /// <summary>跳过目录不能删除空来源或记住导入方式。成功导入空目录本身则属于一次有效操作。</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SkippedFoldersDoNotCountAsImportsAndRemainAtSource(bool empty)
+    {
+        string root = NewRoot();
+        try
+        {
+            var service = new ServiceFixture(root).Service;
+            var location = await service.LoadAsync();
+            string source = Directory.CreateDirectory(Path.Combine(root, "Folder")).FullName;
+            if (!empty) File.WriteAllText(Path.Combine(source, "file.txt"), "keep");
+            string target = Path.Combine(location.CurrentPath, "Folder");
+            File.WriteAllText(target, "existing");
+            var request = new WorkspaceDropRequest([source], location.CurrentPath, WorkspaceTransferMode.Move);
+            var skipped = await service.ImportDroppedAsync(request, WorkspaceConflictChoice.Skip);
+            Assert.IsTrue(skipped.Succeeded, skipped.Error);
+            Assert.IsFalse(skipped.Imported);
+            Assert.AreEqual(0, skipped.MovedOrCopied);
+            Assert.AreEqual(1, skipped.Skipped);
+            Assert.IsTrue(Directory.Exists(source));
+            if (!empty) Assert.AreEqual("keep", File.ReadAllText(Path.Combine(source, "file.txt")));
+            Assert.AreEqual("existing", File.ReadAllText(target));
+            var renamed = await service.ImportDroppedAsync(request, WorkspaceConflictChoice.Rename);
+            Assert.IsTrue(renamed.Imported, renamed.Error);
+            Assert.AreEqual(1, renamed.CreatedDirectories);
+            Assert.AreEqual(empty ? 0 : 1, renamed.MovedOrCopied);
+            Assert.IsTrue(Directory.Exists(Path.Combine(location.CurrentPath, "Folder (1)")));
+            Assert.IsFalse(Directory.Exists(source));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     [TestMethod]
     public void ExplorerArgumentsArePassedWithoutShellConcatenation()
     {

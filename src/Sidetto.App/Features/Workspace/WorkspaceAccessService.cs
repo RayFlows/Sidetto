@@ -50,21 +50,18 @@ internal sealed class WorkspaceAccessService
         _log = log;
     }
 
-    internal async Task<WorkspaceAccessReport> CheckAsync(string target, CancellationToken cancellationToken = default)
-    {
-        var snapshot = _snapshot();
-        return await Task.Run(() => CheckCore(target, snapshot, cancellationToken), cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>在同一个工作线程读取账户归属和目录权限，避免等待 Windows 查询时阻塞主窗口。</summary>
+    internal Task<WorkspaceAccessReport> CheckAsync(string target, CancellationToken cancellationToken = default) =>
+        Task.Run(() => CheckCore(target, _snapshot(), cancellationToken), cancellationToken);
 
     /// <summary>只为弹窗列出的目录和账户补齐缺少的权限；确认后身份或授权范围变化时重新询问。</summary>
-    internal async Task<WorkspaceGrantResult> GrantAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default)
-    {
-        string target = consent.TargetPath;
-        if (!_platform.IsAdministrator)
-            return new(false, UiText.LocalAdminRequired);
-        var snapshot = _snapshot();
-        return await Task.Run(() =>
+    internal Task<WorkspaceGrantResult> GrantAsync(WorkspaceAccessReport consent, CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
         {
+            string target = consent.TargetPath;
+            if (!_platform.IsAdministrator)
+                return new WorkspaceGrantResult(false, UiText.LocalAdminRequired);
+            var snapshot = _snapshot();
             cancellationToken.ThrowIfCancellationRequested();
             if (snapshot.Error != null) return new WorkspaceGrantResult(false, snapshot.Error);
             if (consent.Error != null || !snapshot.Accounts.SequenceEqual(consent.Accounts.Select(check => check.Account)))
@@ -78,16 +75,22 @@ internal sealed class WorkspaceAccessService
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                // 逐户检查目录可能耗时。提交前再核对身份及角色，不能沿用已变更的账户名单。
+                var latest = _snapshot();
+                cancellationToken.ThrowIfCancellationRequested();
+                if (latest.Error != null || !latest.Accounts.SequenceEqual(snapshot.Accounts))
+                    return new WorkspaceGrantResult(false, latest.Error ?? UiText.LocalChanged);
                 if (Path.GetPathRoot(WorkspacePaths.Normalize(target)) == WorkspacePaths.Normalize(target) ||
                     WorkspacePaths.IsWithinMetadata(target, WorkspacePaths.DefaultRoot(_platform.GetPublicFolder())))
                     return new WorkspaceGrantResult(false, UiText.WorkspacePathUnsupported);
                 for (var folder = new DirectoryInfo(target); folder != null; folder = folder.Parent)
                     if (_platform.IsReparsePoint(folder.FullName))
                         return new WorkspaceGrantResult(false, UiText.WorkspaceReparsePoint);
+                cancellationToken.ThrowIfCancellationRequested();
                 _security.GrantModify(target, live.Missing
                     .Select(item => item.Account.Account.Sid)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-                var report = CheckCore(target, snapshot, cancellationToken);
+                var report = CheckCore(target, latest, cancellationToken);
                 return report.AllAllowed
                     ? new WorkspaceGrantResult(true, null, report)
                     : new WorkspaceGrantResult(false, ReportMissing(report), report);
@@ -97,8 +100,7 @@ internal sealed class WorkspaceAccessService
                 _log(string.Format(UiText.WorkspaceGrantFailed, target, ex.Message), LogLevel.Error);
                 return new WorkspaceGrantResult(false, string.Format(UiText.WorkspaceGrantFailed, target, ex.Message));
             }
-        }, cancellationToken).ConfigureAwait(false);
-    }
+        }, cancellationToken);
 
     internal async Task<WorkspaceGrantResult> RecheckAsync(string target, CancellationToken cancellationToken = default)
     {
@@ -108,27 +110,37 @@ internal sealed class WorkspaceAccessService
             : new WorkspaceGrantResult(false, ReportMissing(report), report);
     }
 
-    internal async Task RemoveAccountAsync(string? currentWorkspace, string publicRoot, string sid,
-        CancellationToken cancellationToken = default)
+    /// <summary>只撤销已删除 SID 的显式规则。离线与访问失败返回调用方，不把漏清误报成已完成。</summary>
+    internal void RemoveAccountAccess(string directory, string publicRoot, string sid)
     {
-        if (!_platform.IsAdministrator || string.IsNullOrWhiteSpace(sid)) return;
-        await Task.Run(() =>
-        {
-            foreach (string directory in new[] { currentWorkspace, publicRoot }
-                         .Where(path => !string.IsNullOrWhiteSpace(path) && _platform.DirectoryExists(path!))
-                         .Select(path => WorkspacePaths.Normalize(path!))
-                         .Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    if (!_platform.IsReparsePoint(directory) && !WorkspacePaths.IsWithinMetadata(directory, publicRoot))
-                        _security.RemoveExplicitSid(directory, sid);
-                }
-                catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
-                { _log(string.Format(UiText.WorkspaceAclCleanupFailed, directory, ex.Message), LogLevel.Warning); }
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        if (!_platform.IsAdministrator) throw new InvalidOperationException(UiText.LocalAdminRequired);
+        if (string.IsNullOrWhiteSpace(sid) || sid == _platform.GetCurrentUserSid())
+            throw new InvalidOperationException(UiText.OwnerMismatch);
+        if (ValidateTarget(directory) is string error) throw new InvalidOperationException(error);
+        string target = WorkspacePaths.Normalize(directory);
+        if (Path.GetPathRoot(target) == target || WorkspacePaths.IsWithinMetadata(target, publicRoot) ||
+            (WorkspacePaths.ContainsFixedPublicRoot(target, publicRoot) && !WorkspacePaths.EqualsPath(target, publicRoot)))
+            throw new InvalidOperationException(UiText.WorkspacePathUnsupported);
+        for (var folder = new DirectoryInfo(target); folder != null; folder = folder.Parent)
+            if (_platform.IsReparsePoint(folder.FullName)) throw new InvalidOperationException(UiText.WorkspaceReparsePoint);
+        _security.RemoveExplicitSid(target, sid);
+        if (!_platform.DirectoryExists(target)) throw new InvalidOperationException(UiText.WorkspaceMissing);
     }
+
+    /// <summary>单个目录不可用时继续处理另一个目录，然后把待处理项交回上层。</summary>
+    internal Task RemoveAccountAsync(string? currentWorkspace, string publicRoot, string sid,
+        CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        List<string> errors = [];
+        foreach (string directory in new[] { currentWorkspace, publicRoot }.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { RemoveAccountAccess(directory, publicRoot, sid); }
+            catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
+            { errors.Add(string.Format(UiText.WorkspaceAclCleanupFailed, directory, ex.Message)); }
+        }
+        if (errors.Count != 0) throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+    }, cancellationToken);
 
     private WorkspaceAccessReport CheckCore(string target, WorkspaceAccountSnapshot snapshot, CancellationToken cancellationToken)
     {

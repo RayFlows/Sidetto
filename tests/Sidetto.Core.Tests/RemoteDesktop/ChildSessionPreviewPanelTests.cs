@@ -153,6 +153,18 @@ public sealed class ChildSessionPreviewPanelTests
         Assert.IsTrue(panel.PreviewControl.Visible);
         Assert.IsTrue(panel.PreviewControl.Enabled);
         Assert.IsFalse(emptyStatePanel.Visible);
+
+        panel.HoldInput("retry");
+        panel.SetPreviewState(RdpPreviewConnectionState.Connected, true, true, true);
+        Assert.IsTrue(panel.InputHeld && emptyStatePanel.Visible && !panel.PreviewControl.Enabled);
+        panel.ReleaseInputHold();
+        Assert.IsTrue(!panel.InputHeld && !emptyStatePanel.Visible && panel.PreviewControl.Enabled);
+        panel.HoldInput("retry");
+        panel.SetPreviewState(RdpPreviewConnectionState.Disconnected, true, true, false);
+        panel.ReleaseInputHold();
+        Assert.IsFalse(panel.InputHeld || panel.PreviewControl.Enabled);
+        Assert.IsTrue(emptyStatePanel.Visible);
+        Assert.IsFalse(panel.IsHandleCreated);
     }
 
     /// <summary>

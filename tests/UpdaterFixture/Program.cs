@@ -69,6 +69,20 @@ internal static class Program
     private static async Task<int> CheckMappedAsync(string dir, VerifiedUpdate update, string registration)
     {
         string cache = Path.Combine(Path.GetDirectoryName(update.FilePath)!, "Sidetto.Updater.exe");
+        // 前一轮取消只负责关闭管道。等更新器真正释放映像，避免把它的共享冲突算成本轮映射结果。
+        var deadline = Environment.TickCount64 + 10000;
+        while (true)
+        {
+            try
+            {
+                using var probe = File.Open(cache, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                break;
+            }
+            catch (IOException ex) when (ex.HResult == unchecked((int)0x80070020) && Environment.TickCount64 < deadline)
+            {
+                await Task.Delay(100);
+            }
+        }
         using var file = new FileStream(cache, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var mapping = MemoryMappedFile.CreateFromFile(file, null, 0, MemoryMappedFileAccess.Read,
             HandleInheritability.None, leaveOpen: true);
@@ -104,12 +118,11 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>从本次验收专属的注册表项读取权限偏好，报告最终窗口的真实权限，而非启动器的权限。</summary>
+    /// <summary>核对更新后新窗口的实际权限，取消时只登记取消，不创建普通窗口。</summary>
     private static int CheckRestart(string dir, string[] args)
     {
         string? runId = Directory.GetParent(Path.TrimEndingDirectorySeparator(dir))?.Name;
         if (!Guid.TryParseExact(runId, "D", out _)) return 2;
-        string key = $@"Software\Sidetto.Tests\{runId}";
         string registration = $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{{{runId}}}_is1";
         using var identity = WindowsIdentity.GetCurrent();
         if (args.Length == 0 && !StartupElevation.IsAdministrator() &&
@@ -123,8 +136,11 @@ internal static class Program
         }
         bool elevated = StartupElevation.IsAdministrator();
         var route = StartupElevation.Choose(args, elevated, identity.User!.Value,
-            () => StartupElevation.IsEnabled(key), (classic, sid) => StartupElevation.Request(classic, sid,
-                message => File.WriteAllText(Path.Combine(dir, "authorization.txt"), message)));
+            (classic, sid) => StartupElevation.Request(classic, sid, message =>
+            {
+                File.WriteAllText(Path.Combine(dir, "authorization.txt"), message);
+                if (message == UiText.ElevationCanceled) File.WriteAllText(Path.Combine(dir, "cancelled.txt"), "cancelled");
+            }));
         if (route == StartupRoute.DifferentAccount) return StartupElevation.DifferentAccountExitCode;
         if (route == StartupRoute.Home)
         {

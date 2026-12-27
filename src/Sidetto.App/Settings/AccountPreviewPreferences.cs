@@ -16,12 +16,13 @@ internal sealed class AccountPreviewPreferences(string keyPath)
     internal const string ValueName = "AccountPreviewPreferences";
     private sealed record SavedProfiles(int Version, bool Imported, ConnectionProfile Defaults,
         Dictionary<string, ConnectionProfile> Accounts);
-    private readonly string _mutexName = @"Local\Sidetto.AccountPreferences." +
+    internal string MutexName { get; } = @"Local\Sidetto.AccountPreferences." +
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyPath.ToUpperInvariant())));
 
     /// <summary>首次升级时保存所有已登记身份，主桌面沿用旧值，独立账户保留原先关闭的功能。</summary>
     internal void Initialize(string desktopSid, IEnumerable<string> registeredSids)
     {
+        if (ReadSnapshot().Imported) return;
         WithStore(state =>
         {
             if (state.Imported) return (state, false);
@@ -42,12 +43,14 @@ internal sealed class AccountPreviewPreferences(string keyPath)
     internal AccountConnectionPreferences ForAccount(string sid)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sid);
-        var state = WithStore(saved => (saved, saved.Accounts.TryAdd(sid, saved.Defaults)));
+        var state = ReadSnapshot();
+        if (!state.Accounts.ContainsKey(sid))
+            state = WithStore(saved => (saved, saved.Accounts.TryAdd(sid, saved.Defaults)));
         return new(state.Accounts[sid], update => UpdateAccount(sid, update));
     }
 
     /// <summary>读取供新账户复制的默认选项，不改变已有账户。</summary>
-    internal ConnectionProfile ReadDefaults() => WithStore(saved => (saved, false)).Defaults;
+    internal ConnectionProfile ReadDefaults() => ReadSnapshot().Defaults;
 
     /// <summary>通用设置页使用独立的编辑快照，逐项保存时同样保留其他窗口的改动。</summary>
     internal AccountConnectionPreferences EditDefaults() => new(ReadDefaults(), update =>
@@ -57,13 +60,18 @@ internal sealed class AccountPreviewPreferences(string keyPath)
     internal bool SaveDefaults(ConnectionProfile defaults) => TryChange(() =>
         WithStore(saved => (saved with { Defaults = defaults.Normalize() }, true)));
 
-    /// <summary>显式恢复指定账户，保留凭据、账户类型、全局快捷键和其他账户的配置。</summary>
+    /// <summary>只恢复确认框列出的画面、声音、剪贴板和游戏鼠标，不改变助手和启动项页的选择。</summary>
     internal bool RestoreDefaults(string sid)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sid);
         return TryChange(() => WithStore(saved =>
         {
-            saved.Accounts[sid] = saved.Defaults;
+            var current = saved.Accounts.GetValueOrDefault(sid) ?? saved.Defaults;
+            saved.Accounts[sid] = saved.Defaults with
+            {
+                AutomaticAssistant = current.AutomaticAssistant,
+                LoadStartupOnOpen = current.LoadStartupOnOpen
+            };
             return (saved, true);
         }));
     }
@@ -84,35 +92,59 @@ internal sealed class AccountPreviewPreferences(string keyPath)
         return state.Accounts[sid];
     }
 
+    /// <summary>所有账户连同版本号保存在单值内，读取已提交的快照无需等待其他进程写入。</summary>
+    private SavedProfiles ReadSnapshot()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(keyPath);
+        return Decode(key);
+    }
+
+    /// <summary>首次迁移和写前合并复用同一套默认值与格式校验。</summary>
+    private SavedProfiles Decode(RegistryKey? key)
+    {
+        object? value = key?.GetValue(ValueName);
+        SavedProfiles state;
+        if (value == null)
+        {
+            // 旧版共用的输入选项只代表主桌面。新账户仅继承画面和声音，除非用户另设通用默认值。
+            var defaults = ConnectionProfile.From(new PreviewPreferences(keyPath)) with
+            {
+                ShareClipboard = false,
+                GameMouse = false
+            };
+            state = new(1, false, defaults, []);
+        }
+        else
+        {
+            try
+            {
+                state = value is string json ? JsonSerializer.Deserialize<SavedProfiles>(json)! : null!;
+                if (state is not { Version: 1, Defaults: not null, Accounts: not null } ||
+                    state.Accounts.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
+                    throw new JsonException();
+            }
+            catch (JsonException ex) { throw new IOException(UiText.AccountPreferencesUnavailable, ex); }
+            state = state with
+            {
+                // 使用已保存密码加载启动项只能由本人逐账户选择，不能从通用默认值继承。
+                Defaults = state.Defaults.Normalize() with { LoadStartupOnOpen = false },
+                Accounts = state.Accounts.ToDictionary(pair => pair.Key, pair => pair.Value.Normalize())
+            };
+        }
+        return state;
+    }
+
     /// <summary>串行合并同一用户的多个窗口。单值提交同时包含迁移标记与全部账户快照。</summary>
     private SavedProfiles WithStore(Func<SavedProfiles, (SavedProfiles State, bool Changed)> change)
     {
-        using var mutex = new Mutex(false, _mutexName);
-        try { if (!mutex.WaitOne(3000)) throw new IOException(UiText.AccountPreferencesUnavailable); }
+        using var mutex = new Mutex(false, MutexName);
+        int timeout = Application.MessageLoop || SynchronizationContext.Current is WindowsFormsSynchronizationContext ? 0 : 3000;
+        try { if (!mutex.WaitOne(timeout)) throw new IOException(UiText.AccountPreferencesUnavailable); }
         catch (AbandonedMutexException) { }
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(keyPath);
-            object? value = key.GetValue(ValueName);
-            SavedProfiles state;
-            if (value == null)
-                state = new(1, false, ConnectionProfile.From(new PreviewPreferences(keyPath)), []);
-            else
-            {
-                try
-                {
-                    state = value is string json ? JsonSerializer.Deserialize<SavedProfiles>(json)! : null!;
-                    if (state is not { Version: 1, Defaults: not null, Accounts: not null } ||
-                        state.Accounts.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
-                        throw new JsonException();
-                }
-                catch (JsonException ex) { throw new IOException(UiText.AccountPreferencesUnavailable, ex); }
-                state = state with
-                {
-                    Defaults = state.Defaults.Normalize(),
-                    Accounts = state.Accounts.ToDictionary(pair => pair.Key, pair => pair.Value.Normalize())
-                };
-            }
+            var state = Decode(key);
             var result = change(state);
             if (result.Changed) key.SetValue(ValueName, JsonSerializer.Serialize(result.State));
             return result.State;
@@ -167,6 +199,12 @@ internal sealed class AccountConnectionPreferences(ConnectionProfile profile,
 
     /// <summary>只修改当前账户的游戏鼠标选择，能力是否支持仍由连接代码判断。</summary>
     public bool SaveGameMouse(bool enabled) => Change(current => current with { GameMouse = enabled }, keepTemporary: true);
+
+    /// <summary>独立账户单独保存助手开关，删除账户时随同一 SID 的偏好一并清理。</summary>
+    internal bool SaveAssistant(bool enabled) => Change(current => current with { AutomaticAssistant = enabled }, keepTemporary: true);
+
+    /// <summary>仅在当前独立账户上记住下次主动打开启动项页时是否使用保存项。</summary>
+    internal bool SaveStartupLoad(bool enabled) => Change(current => current with { LoadStartupOnOpen = enabled });
 
     /// <summary>保存失败时只保留允许当次生效的选择，临时对象不向其他账户回退保存。</summary>
     private bool Change(Func<ConnectionProfile, ConnectionProfile> update, bool keepTemporary = false)

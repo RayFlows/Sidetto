@@ -23,10 +23,22 @@ public sealed class StartupRuleTests
     private string Target => Path.Combine(Root, "fixture sort.exe");
     private string Output => Path.Combine(Root, "output.txt");
     private string Arguments => $"\"{Path.Combine(Root, "input.txt")}\" /o \"{Output}\"";
-    private StartupRegistrations Rules => new(Key, Gate, Folder, Path.Combine(Root, "common"));
+    private StartupRegistrations Rules => Registrations();
     private string Previous => Path.Combine(Root, "Previous");
     private string PreviousGate => Path.Combine(Previous, StartupRegistrations.LegacyGateName);
-    private StartupRegistrations Upgrade => new(Key, Gate, Folder, Path.Combine(Root, "common"), Previous);
+    private StartupRegistrations Upgrade => Registrations(Previous);
+    private bool _useRealTasks;
+
+    /// <summary>只有显式创建了真实测试任务的用例才允许枚举计划任务。</summary>
+    private StartupRegistrations Registrations(string? previous = null) =>
+        new(Key, Gate, Folder, Path.Combine(Root, "common"), previous, openTaskSurvey:
+            _useRealTasks ? null : static (_, _, _) => new EmptyTasks());
+
+    private sealed class EmptyTasks : IStartupTaskSurvey
+    {
+        public bool VisitManaged(Action<StartupEntry> restore, List<string> failures, bool legacy, HashSet<string>? confirmed) => true;
+        public void Dispose() { }
+    }
 
     /// <summary>构造旧版登记。只复用测试代理和原始数据格式，不读取用户的登录入口。</summary>
     private string SeedPreviousRun()
@@ -408,6 +420,7 @@ public sealed class StartupRuleTests
     [TestMethod]
     public void AdminOwnedPersonalTaskUsesProtectedBackup()
     {
+        _useRealTasks = true;
         if (!StartupElevation.IsAdministrator())
         {
             // 普通进程也验证它不能通过伪造缓存标志进入管理员操作。
@@ -465,6 +478,29 @@ public sealed class StartupRuleTests
         finally { Marshal.FinalReleaseComObject(service); }
     }
 
+    /// <summary>离线验证身份映射暂时失败或用户未确认时，原来的触发器不会被改写。</summary>
+    [TestMethod]
+    public void OfflineTriggerRepairRequiresUnmappedIdentityAndMatchingConsent()
+    {
+        var doc = XDocument.Parse("""
+            <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <Triggers><LogonTrigger><UserId>old</UserId><Delay>PT1M</Delay></LogonTrigger></Triggers>
+            </Task>
+            """);
+        var original = new XDocument(doc);
+        void Repair(string? confirmed, Action<string> resolve) =>
+            StartupTaskRules.ApplyTriggerRepair(doc, confirmed, "test-sid", "test-account", resolve);
+        static void Missing(string _) => throw new IdentityNotMappedException();
+        Repair("old", _ => { });
+        Assert.ThrowsExactly<IOException>(() => Repair("old", _ => throw new IOException()));
+        Assert.ThrowsExactly<StartupTriggerRepairRequired>(() => Repair(null, Missing));
+        Assert.ThrowsExactly<StartupTriggerRepairRequired>(() => Repair("different", Missing));
+        Assert.IsTrue(XNode.DeepEquals(original, doc));
+        Repair("old", Missing);
+        original.Descendants(original.Root!.Name.Namespace + "UserId").Single().Value = "test-sid";
+        Assert.IsTrue(XNode.DeepEquals(original, doc));
+    }
+
     /// <summary>复现无效登录名的任务定义，拒绝未确认或过期确认；同意后只有触发器的账户变为当前 SID。</summary>
     [TestMethod]
     public void RepairsOnlyTheConfirmedUnmappedTrigger()
@@ -501,6 +537,7 @@ public sealed class StartupRuleTests
     [DataRow(true)]
     public void PersonalTaskRoundTripsWithoutChangingTriggers(bool migrate)
     {
+        _useRealTasks = true;
         string name = "Sidetto-Test-" + _id;
         using var user = WindowsIdentity.GetCurrent();
         string sid = user.User!.Value;

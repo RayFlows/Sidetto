@@ -106,6 +106,22 @@ public sealed class WorkspaceLayoutTests
         Assert.IsFalse(dialog.IsHandleCreated);
     }
 
+    /// <summary>已存在的目标和批内同名同时出现时，整批不能选覆盖；保留跳过和重命名。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN")]
+    [DataRow("en-US")]
+    public void BatchConflictsDoNotOfferOverwrite(string language)
+    {
+        using var culture = new Language(language);
+        using var dialog = new WorkspaceConflictDialog([new("x.txt", WorkspaceConflictKind.Batch),
+            new("y.txt", WorkspaceConflictKind.FileExists)]);
+        Assert.IsFalse(dialog.OverwriteOption.Enabled);
+        Assert.IsTrue(dialog.SkipOption.Selected);
+        Assert.IsTrue(dialog.RenameOption.Enabled);
+        Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+        Assert.IsFalse(dialog.IsHandleCreated);
+    }
+
     [STATestMethod]
     [DataRow("zh-CN", false)]
     [DataRow("en-US", false)]
@@ -224,6 +240,11 @@ public sealed class WorkspaceLayoutTests
         Assert.IsTrue(paths.Length > 0, "工作区子页应显示完整路径");
         Assert.IsTrue(All(host).OfType<Button>().Any(button => button.Text == UiText.WorkspaceOpenFolder));
         Assert.IsTrue(All(host).OfType<Button>().Any(button => button.Text == UiText.WorkspaceChangeLocation));
+        Assert.IsTrue(All(host).OfType<Button>().Any(button => button.Text == UiText.WorkspacePickFiles && button.Enabled));
+        Assert.IsTrue(All(host).OfType<Button>().Any(button => button.Text == UiText.WorkspacePickFolders && button.Enabled));
+        var selector = All(host).OfType<PaperComboBox>().Single(box => box.AccessibleName == UiText.WorkspaceImportMode);
+        Assert.AreEqual(UiText.WorkspaceImportAsk, selector.ConfirmedItem);
+        Assert.IsTrue(selector.Enabled);
         var open = All(host).OfType<Button>().Single(button => button.Text == UiText.WorkspaceOpenFolder);
         open.PerformClick();
         Assert.AreEqual(workspace, fake.OpenedFolder);
@@ -289,6 +310,73 @@ public sealed class WorkspaceLayoutTests
         Assert.IsFalse(form.IsHandleCreated);
     }
 
+    /// <summary>对话框默认取消；选择器与导入提示按个人偏好同步，来自权限较低窗口的拖入仍需核对。</summary>
+    [STATestMethod]
+    [DataRow("zh-CN")]
+    [DataRow("en-US")]
+    public void ImportPreferencesAndConsentUseTheSameMethod(string language)
+    {
+        using var culture = new Language(language);
+        string key = @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var page = new TableLayoutPanel();
+            using var title = TheatreTypography.Create(11, FontStyle.Bold);
+            using var small = TheatreTypography.Create(9);
+            var preferences = new PreviewPreferences(key);
+            var controls = new WorkspaceImportControls(page, title, small, small, preferences, (_, message) => Assert.Fail(message));
+            controls.SetBusy(false);
+            var selector = All(page).OfType<PaperComboBox>().Single();
+            var box = All(page).OfType<WorkspaceDropBox>().Single();
+            const DragDropEffects both = DragDropEffects.Move | DragDropEffects.Copy;
+            string[] paths = [@"C:\Work\Code", @"C:\Work\two.txt"];
+            const string target = @"D:\Shared";
+            DialogResult Choose(PaperDialog dialog)
+            {
+                Assert.AreSame(dialog.CancelButton, dialog.AcceptButton);
+                Assert.AreSame(dialog.CancelButton, dialog.ActiveControl as IButtonControl);
+                string body = string.Join("\n", All(dialog).Where(c => c is Label or PaperTextView).Select(c => c.Text));
+                StringAssert.Contains(body, paths[0]);
+                StringAssert.Contains(body, paths[1]);
+                StringAssert.Contains(body, target);
+                Assert.IsTrue(All(dialog).OfType<Button>().Any(b => b.Text == UiText.WorkspaceImportCopy));
+                Assert.IsTrue(All(dialog).OfType<Button>().Any(b => b.Text == UiText.WorkspaceImportMove));
+                All(dialog).OfType<CheckBox>().Single().Checked = true;
+                return DialogResult.OK;
+            }
+            Assert.IsNull(controls.Confirm(paths, target, both, true, _ => DialogResult.Cancel, out bool remember));
+            Assert.IsFalse(remember);
+            var request = controls.Confirm(paths, target, both, true, Choose, out remember);
+            Assert.AreEqual(WorkspaceTransferMode.Copy, request!.Mode);
+            Assert.IsTrue(remember);
+            Assert.AreEqual(WorkspaceImportPreference.Ask, new PreviewPreferences(key).WorkspaceImport);
+            controls.Remember(request.Mode);
+            Assert.AreEqual(WorkspaceImportPreference.Copy, new PreviewPreferences(key).WorkspaceImport);
+            Assert.AreEqual(UiText.WorkspaceImportCopyHint, box.AccessibleDescription);
+            Assert.AreEqual(WorkspaceTransferMode.Copy,
+                controls.Confirm(paths, target, both, false, _ => throw new AssertFailedException(), out _)!.Mode);
+            selector.SelectedItem = UiText.WorkspaceImportMove;
+            Assert.AreEqual(WorkspaceImportPreference.Move, new PreviewPreferences(key).WorkspaceImport);
+            Assert.AreEqual(UiText.WorkspaceImportMoveHint, box.AccessibleDescription);
+            int prompts = 0;
+            var confirmed = controls.Confirm(paths, target, both, true, dialog =>
+            {
+                prompts++;
+                Assert.IsFalse(All(dialog).OfType<Button>().Any(b => b.Text == UiText.WorkspaceImportCopy));
+                Assert.IsTrue(All(dialog).OfType<Button>().Any(b => b.Text == UiText.WorkspaceImportMove));
+                return DialogResult.Yes;
+            }, out remember);
+            Assert.AreEqual(1, prompts);
+            Assert.AreEqual(WorkspaceTransferMode.Move, confirmed!.Mode);
+            Assert.IsFalse(remember);
+            Assert.IsNull(controls.Confirm(paths, target, DragDropEffects.Copy, true, _ => throw new AssertFailedException(), out _));
+            using var stored = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key, writable: true);
+            stored!.SetValue("WorkspaceImport", 42);
+            Assert.AreEqual(WorkspaceImportPreference.Ask, new PreviewPreferences(key).WorkspaceImport);
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(key, false); }
+    }
+
     [STATestMethod]
     [DataRow("zh-CN")]
     [DataRow("en-US")]
@@ -329,9 +417,16 @@ public sealed class WorkspaceLayoutTests
         Assert.AreEqual(@"C:\A Folder\one.txt", extracted[0]);
         Assert.IsEmpty(WorkspaceDropBox.ExtractPaths(new DataObject()));
         Assert.IsEmpty(WorkspaceDropBox.ExtractPaths(null));
-        Assert.AreEqual(DragDropEffects.Move, box.PreviewDragEffect(data, DragDropEffects.Copy | DragDropEffects.Move));
+        Assert.AreEqual(DragDropEffects.Copy, box.PreviewDragEffect(data, DragDropEffects.Copy | DragDropEffects.Move));
         Assert.IsTrue(box.Highlighted);
         Assert.AreEqual(DragDropEffects.Copy, box.PreviewDragEffect(data, DragDropEffects.Copy));
+        box.SetPreference(WorkspaceImportPreference.Move);
+        Assert.AreEqual(DragDropEffects.Move, box.PreviewDragEffect(data, DragDropEffects.Copy | DragDropEffects.Move));
+        Assert.AreEqual(DragDropEffects.None, box.PreviewDragEffect(data, DragDropEffects.Copy));
+        Assert.IsFalse(box.Highlighted);
+        box.SetPreference(WorkspaceImportPreference.Copy);
+        Assert.AreEqual(DragDropEffects.Copy, box.PreviewDragEffect(data, DragDropEffects.Copy | DragDropEffects.Move));
+        Assert.AreEqual(DragDropEffects.None, box.PreviewDragEffect(data, DragDropEffects.Move));
         Assert.AreEqual(DragDropEffects.None, box.PreviewDragEffect(new DataObject(), DragDropEffects.Move | DragDropEffects.Copy));
         box.SetBusy(true);
         Assert.AreEqual(DragDropEffects.None, box.PreviewDragEffect(data, DragDropEffects.Move));

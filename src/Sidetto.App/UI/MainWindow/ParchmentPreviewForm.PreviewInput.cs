@@ -2,13 +2,14 @@
  * 文件职责：把预览面板的可见性、焦点和已核验目标交给快捷键与游戏鼠标模块。
  * 操作边界：窗口只负责收集界面状态和呈现结果，不持有代理、管道或异步任务。
  */
+using Sidetto.Core.Processes;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private readonly ChildShortcutBinding _childShortcut = new();
+    private readonly ChildShortcutBinding _childShortcut;
     private readonly GameMouseController _gameMouse = new();
     private readonly System.Windows.Forms.Timer _inputTimer = new() { Interval = 35 };
     private bool _returnFocusPending;
@@ -27,10 +28,7 @@ internal sealed partial class ParchmentPreviewForm
         _previewPanel.PreviewControl.SizeChanged += (_, _) => PositionWatchSurface();
         _previewPanel.PreviewControl.LocationChanged += (_, _) => PositionWatchSurface();
         _workspace.Resize += (_, _) => PositionWatchSurface();
-        _childShortcut.Pressed += key =>
-        {
-            if (HasPreviewFocus()) InvokeShortcut(_shortcuts.FirstOrDefault(item => item.Active == key));
-        };
+        _childShortcut.Pressed += key => InvokeShortcut(_shortcuts.FirstOrDefault(item => item.Active == key));
         _childShortcut.ErrorChanged += () =>
         {
             if (Disposing || IsDisposed) return;
@@ -53,9 +51,21 @@ internal sealed partial class ParchmentPreviewForm
                 try { _relativeMouseToggle.Checked = false; }
                 finally { _relativeMouseToggle.CheckedChanged += ChangeRelativeMouse; }
             }
-            AppendLog(string.Format(UiText.MouseStopped, error.GetBaseException().Message), LogLevel.Warning);
+            // 子会话的显示语言可与主桌面不同，按失败阶段在本机翻译。
+            string? hint = error switch
+            {
+                ChildProcessLaunchException { Stage: "IndependentMouseLimited" } => UiText.IndependentMouseLimited,
+                ChildProcessLaunchException { Stage: "IndependentAgentInstall" } => UiText.IndependentMouseInstall,
+                _ => null
+            };
+            AppendLog(string.Format(UiText.MouseStopped, hint ?? error.GetBaseException().Message), LogLevel.Warning);
             _mouseFeedback = null;
-            ShowShortcutResult(UiText.GameMouseStopped, ShortcutIcon.Warning);
+            ShowShortcutResult(hint ?? UiText.GameMouseStopped, ShortcutIcon.Warning);
+        };
+        _connection.Changed += state =>
+        {
+            if (state.Phase != ConnectionPhase.Ready) _childShortcut.Stop();
+            if (state.Phase != ConnectionPhase.Ready || state.WatchRequested || state.Watching) _gameMouse.Stop();
         };
         _inputTimer.Tick += (_, _) => SyncPreviewInput();
         _inputTimer.Enabled = _keepPreviewRunning;
@@ -90,12 +100,22 @@ internal sealed partial class ParchmentPreviewForm
         _previewPanel.PreviewControl.Focus();
     }
 
+    /// <summary>两种输入代理共用本次核验结果。观看时保留注册，避免恢复控制后第一组按键丢失。</summary>
+    private SessionInputTarget? CurrentInputTarget(bool subscriptionOnly = false)
+    {
+        var preview = _previewPanel.PreviewControl;
+        if (_accountHome && !_showingPreview || !_desktopReady || !_access.Verified || _access != _accounts.Access ||
+            !preview.LoginCompleted || preview.DisconnectPending || !subscriptionOnly && (_watchGuard || !preview.Enabled)) return null;
+        return SessionInputTarget.Resolve(_connection, _accounts, _connectingAccount,
+            preview.VerifiedConnectionTarget, _independentAgentInstalled, subscriptionOnly);
+    }
+
     /// <summary>在相同的连接快照下更新快捷键订阅和指针范围；不因临时失焦撤销快捷键。</summary>
     private void SyncPreviewInput()
     {
         CompleteFocusReturn();
         var preview = _previewPanel.PreviewControl;
-        _childShortcut.Sync((!_accountHome || _showingPreview) && !_restricted && _desktopReady && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null,
+        _childShortcut.Sync(CurrentInputTarget(subscriptionOnly: true),
             _shortcuts[0].Active, _shortcuts[1].Active, _shortcuts[2].Active);
         if (_gameMouse.Channel != null) _gameMouse.SyncCapture(PreviewOwner, preview, CanCaptureGameMouse());
     }
@@ -104,13 +124,12 @@ internal sealed partial class ParchmentPreviewForm
     private void SyncGameMouse()
     {
         var preview = _previewPanel.PreviewControl;
-        bool requested = (!_accountHome || _showingPreview) && !_restricted && !_watchGuard && _desktopReady && _relativeMouseToggle?.Checked == true && preview.LoginCompleted && preview.Enabled &&
-            preview.GetConnectionState() == RdpPreviewConnectionState.Connected;
-        _gameMouse.Sync(requested ? preview.VerifiedConnectionTarget : null);
+        var target = _relativeMouseToggle?.Checked == true ? CurrentInputTarget() : null;
+        _gameMouse.Sync(target.HasValue && preview.GetConnectionState() == RdpPreviewConnectionState.Connected ? target : null);
     }
 
     /// <summary>切出窗口或打开侧栏时立即归还光标，不等待下一次焦点轮询。</summary>
-    internal void ReleasePreviewInput()
+    public void ReleasePreviewInput()
     {
         _returnFocusPending = false;
         _gameMouse.Channel?.Release();

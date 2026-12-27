@@ -34,7 +34,7 @@ internal sealed partial class ParchmentPreviewForm
         {
             var account = _displayAccount;
             e.Cancel = !PreviewClose.Confirm(ReadCloseState, AskClose, id =>
-                SignOutVerified(account ?? throw new InvalidOperationException(UiText.OwnerMismatch), id), AskKeepChild);
+                SignOutVerified(account ?? throw new InvalidOperationException(UiText.OwnerMismatch), id));
             if (!e.Cancel) CancelRemoteControl();
         }
         catch (Exception ex) when (IsDisplayable(ex))
@@ -46,50 +46,68 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>读取此窗口的连接状态和绑定目标，检查子会话仍归属于当前主桌面。</summary>
-    private (bool Active, SessionId? Target) ReadCloseState()
+    private CloseTarget ReadCloseState()
     {
         var control = _previewPanel.PreviewControl;
         var state = control.GetConnectionState();
-        if (state == RdpPreviewConnectionState.Disconnected)
-            return (false, _centerCard?.Visible == true ? ReadBackgroundChild() : null);
+        if (state == RdpPreviewConnectionState.Disconnected) return ReadBackgroundChild();
         if (state == RdpPreviewConnectionState.Connected && control.VerifiedConnectionTarget == null)
         {
             try { control.VerifyConnectedChildSession(); }
             catch (InvalidOperationException) { control.CanPresentChildSignIn(); }
         }
-        if (control.VerifiedConnectionTarget is not { } bound) return (true, null);
+        if (state != RdpPreviewConnectionState.Connected || control.DisconnectPending ||
+            control.VerifiedConnectionTarget is not { } bound || _displayAccount != _connectingAccount)
+            return new(true, null);
         var child = _sessionInspector.TryGetChildSession();
-        if (_accounts.Problem != null || _displayAccount != _connectingAccount) return (true, null);
-        return (true, SessionStatus.MatchesChild(child, bound, _sessionInspector.GetCurrentSession) ? bound : null);
+        return new(true, bound, VerifiedForExit(child, bound));
     }
 
-    /// <summary>关窗时重新读取，避免两次轮询之间子会话已注销或新建。查询失败时仍可退出首页。</summary>
-    private SessionId? ReadBackgroundChild()
+    /// <summary>只允许注销首页显示的原账户、原子会话，最后提交仍由 SignOutVerified 再读 Windows 身份。</summary>
+    private bool VerifiedForExit(SessionSnapshot? child, SessionId id) =>
+        _canLogoff && _displayAccount != null && _displayAccount == _accounts.Selected &&
+        _accounts.Problem == null && _displaySession == id && _accounts.Existing == id &&
+        SessionStatus.MatchesChild(child, id, _sessionInspector.GetCurrentSession);
+
+    /// <summary>已断开的会话也能从退出框选择注销。归属未确认时仅提供保留。</summary>
+    private CloseTarget ReadBackgroundChild()
     {
         try
         {
             var child = _sessionInspector.TryGetChildSession();
-            return child == null ? null : SessionStatus.ExistingChildId(child, _sessionInspector.GetCurrentSession().Id);
+            var target = child == null ? null : SessionStatus.ExistingChildId(child, _sessionInspector.GetCurrentSession().Id);
+            return new(false, target, target is { } id && VerifiedForExit(child, id));
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             AppendLog(string.Format(UiText.CloseStatusError, ex.Message), LogLevel.Warning);
-            return null;
+            return new(false, _displaySession);
         }
     }
 
-    /// <summary>从环境检查页退出只关闭本窗口，保留子会话和其中的程序。</summary>
-    private bool AskKeepChild(SessionId child) =>
-        PaperDialog.Confirm(this, string.Format(UiText.StillSignedIn, child.Value),
-            string.Format(UiText.CloseOnlyBody, Program.DisplayName),
-            UiText.CloseOnly);
-
-    /// <summary>默认选择取消，告知用户注销的确切目标和未保存工作的后果。</summary>
-    private bool AskClose(SessionId? target)
+    /// <summary>回车保留子会话，Esc 或关闭确认框取消退出。只有明确点击注销才结束程序。</summary>
+    private ExitChoice AskClose(CloseTarget target)
     {
-        string message = target is { } id
-            ? string.Format(UiText.SignOutId, id.Value) + "\n\n" + string.Format(UiText.AccountSignOut, _accounts.Selected.Name)
-            : UiText.CloseUnverified;
-        return PaperDialog.Confirm(this, string.Format(UiText.CloseTitle, Program.DisplayName), message, target.HasValue ? UiText.SignOutClose : UiText.DisconnectClose);
+        using var dialog = ExitDialog(target, _displayAccount?.Name ?? "");
+        return _showAccountDialog(dialog) switch
+        {
+            DialogResult.OK => ExitChoice.Keep,
+            DialogResult.Yes when target.CanSignOut => ExitChoice.SignOut,
+            _ => ExitChoice.Cancel
+        };
+    }
+
+    /// <summary>三项操作放在同一排，保留为默认操作；未核实时不显示注销按钮。</summary>
+    internal static PaperDialog ExitDialog(CloseTarget target, string account)
+    {
+        string body = target.CanSignOut ? string.Format(UiText.ExitChoiceDetails, account, target.Child!.Value.Value)
+            : target.Active ? UiText.CloseUnverified : string.Format(UiText.CloseOnlyBody, Program.DisplayName);
+        var dialog = new PaperDialog(Program.DisplayName, string.Format(UiText.CloseTitle, Program.DisplayName), body, width: 490);
+        var keep = dialog.AddAction(UiText.KeepSessionExit, DialogResult.OK, accent: true);
+        if (target.CanSignOut) dialog.AddAction(UiText.SignOutClose, DialogResult.Yes);
+        dialog.CancelButton = dialog.AddAction(UiText.Cancel, DialogResult.Cancel);
+        dialog.AcceptButton = keep;
+        dialog.ActiveControl = keep;
+        return dialog;
     }
 }

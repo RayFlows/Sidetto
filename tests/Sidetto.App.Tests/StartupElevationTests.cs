@@ -1,10 +1,9 @@
 /*
  * 文件名称：StartupElevationTests.cs
- * 文件职责：验证启动偏好、单次授权、账户一致性和启动器交接。
+ * 文件职责：验证启动权限、单次授权、账户一致性和启动器交接。
  * 验收边界：只使用随机注册表子项和模拟授权进程，不触发系统 UAC。
  */
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Microsoft.Win32;
 
 namespace Sidetto.App.Tests;
 
@@ -47,45 +46,37 @@ public sealed class StartupElevationTests
         Assert.IsFalse(current.HasExited);
     }
 
-    /// <summary>验证新用户默认请求管理员权限，关闭与重新开启可由另一次启动读取。</summary>
+    /// <summary>旧的普通入口也必须交给同一用户授权。取消、授权失败或其他账户均不可退回普通窗口。</summary>
     [TestMethod]
-    public void PreferenceSurvivesRestart()
+    [DataRow(null, 0)]
+    [DataRow("--standard", 1223)]
+    [DataRow("--classic", StartupElevation.DifferentAccountExitCode)]
+    [DataRow(null, 5)]
+    public void InitialLaunchAlwaysLeavesWindowToAuthorizedProcess(string? arg, int exit)
     {
-        string path = $@"Software\Sidetto.Tests\{Guid.NewGuid():N}";
-        try
+        int calls = 0;
+        var route = StartupElevation.Choose(arg == null ? [] : [arg], false, User, (classic, sid) =>
         {
-            Assert.IsTrue(StartupElevation.IsEnabled(path));
-            StartupElevation.SetEnabled(path, false);
-            Assert.IsFalse(StartupElevation.IsEnabled(path));
-            StartupElevation.SetEnabled(path, true);
-            Assert.IsTrue(StartupElevation.IsEnabled(path));
-        }
-        finally { Registry.CurrentUser.DeleteSubKey(path, false); }
+            calls++;
+            Assert.AreEqual(arg == "--classic", classic);
+            Assert.AreEqual(User, sid);
+            return exit;
+        });
+        Assert.AreEqual(1, calls);
+        Assert.AreEqual(StartupRoute.Exit, route);
     }
 
-    /// <summary>取消授权时继续普通启动，交接成功后启动器退出。</summary>
+    /// <summary>伪造或残缺的交接参数不允许进入首页，也不能重复申请授权。</summary>
     [TestMethod]
-    public void InitialLaunchAsksOnceAndRoutesChildExit()
+    public void OnlySameAccountAdministratorCanOpenHome()
     {
-        var calls = new List<bool>();
-        StartupRoute Run(bool classic, int exit) => StartupElevation.Choose(classic ? ["--classic"] : [], false, User,
-            () => true, (mode, sid) => { calls.Add(mode); Assert.AreEqual(User, sid); return exit; });
-        Assert.AreEqual(StartupRoute.Home, Run(false, StartupElevation.DifferentAccountExitCode));
-        Assert.AreEqual(StartupRoute.Exit, Run(true, 0));
-        Assert.AreEqual(StartupRoute.Exit, Run(false, 0));
-        CollectionAssert.AreEqual(new[] { false, true, false }, calls);
-    }
-
-    /// <summary>免授权入口和已处理过授权的进程不二次弹窗，换账户授权时退回原窗口。</summary>
-    [TestMethod]
-    public void OptOutAndGrantedLaunchDoNotPromptAgain()
-    {
-        StartupRoute Run(string[] args, bool elevated, bool enabled = true) =>
-            StartupElevation.Choose(args, elevated, User, () => enabled, (_, _) => throw new AssertFailedException());
-        Assert.AreEqual(StartupRoute.Home, Run([], false, false));
+        StartupRoute Run(string[] args, bool elevated) =>
+            StartupElevation.Choose(args, elevated, User, (_, _) => throw new AssertFailedException());
         Assert.AreEqual(StartupRoute.Home, Run([], true));
-        Assert.AreEqual(StartupRoute.Home, Run(["--standard"], false));
+        Assert.AreEqual(StartupRoute.Home, Run(["--classic"], true));
+        Assert.AreEqual(StartupRoute.Exit, Run(["--unknown"], false));
         Assert.AreEqual(StartupRoute.Home, Run(["--authorized-window", User], true));
+        Assert.AreEqual(StartupRoute.DifferentAccount, Run(["--authorized-window"], true));
         Assert.AreEqual(StartupRoute.DifferentAccount, Run(["--authorized-window", User], false));
         Assert.AreEqual(StartupRoute.DifferentAccount, Run(["--authorized-window", User + "1"], true));
     }

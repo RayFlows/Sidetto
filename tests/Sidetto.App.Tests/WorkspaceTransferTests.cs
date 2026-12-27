@@ -5,7 +5,7 @@ using Sidetto.Windows.Platform.Workspace;
 namespace Sidetto.App.Tests;
 
 [TestClass]
-public sealed class WorkspaceTransferTests
+public sealed partial class WorkspaceTransferTests
 {
     private sealed class Fixture : IDisposable
     {
@@ -51,12 +51,17 @@ public sealed class WorkspaceTransferTests
         internal static bool Exists(string root, string relative) => File.Exists(Path.Combine(root, relative));
         internal static bool DirExists(string root, string relative) => Directory.Exists(Path.Combine(root, relative));
 
+        /// <summary>与界面一样，覆盖只同意当次预检看见的冲突。</summary>
         internal WorkspaceTransferResult Move(WorkspaceConflictChoice choice, Action? commit = null,
             bool sourceContainsMetadata = false, bool targetIsPublic = false,
-            IProgress<WorkspaceProgress>? progress = null, CancellationToken ct = default) =>
-            Engine.ExecuteCore(new WorkspaceTransferRequest(Source, Target, WorkspaceTransferMode.Move, choice,
-                SourceContainsMetadata: sourceContainsMetadata, TargetIsPublicRoot: targetIsPublic, CommitConfig: commit),
-                progress, ct);
+            IProgress<WorkspaceProgress>? progress = null, CancellationToken ct = default)
+        {
+            var request = new WorkspaceTransferRequest(Source, Target, WorkspaceTransferMode.Move, choice,
+                SourceContainsMetadata: sourceContainsMetadata, TargetIsPublicRoot: targetIsPublic, CommitConfig: commit);
+            if (choice == WorkspaceConflictChoice.Overwrite)
+                request = request with { ApprovedOverwrites = Engine.PlanCore(request, ct).Conflicts.ToHashSet() };
+            return Engine.ExecuteCore(request, progress, ct);
+        }
 
         public void Dispose()
         {
@@ -323,9 +328,9 @@ public sealed class WorkspaceTransferTests
         var drop = new WorkspaceDropService(f.Platform, f.Engine);
         string sourceFile = Path.Combine(f.Source, "locked.txt");
         var selection = drop.Prepare([sourceFile], f.Target);
-        var plan = drop.Plan(selection, f.Target, false);
+        var plan = drop.Plan(selection, f.Target, false, WorkspaceTransferMode.Move);
         Assert.AreEqual(1, plan.LockedFiles.Count);
-        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceConflictChoice.Skip, null).GetAwaiter().GetResult();
+        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceTransferMode.Move, WorkspaceConflictChoice.Skip, null).GetAwaiter().GetResult();
         Assert.AreEqual(WorkspaceTransferOutcome.Failed, result.Outcome);
         Assert.AreEqual(1, result.LockedFiles.Count);
         Assert.AreEqual("L", Fixture.Read(f.Source, "locked.txt"));
@@ -345,6 +350,46 @@ public sealed class WorkspaceTransferTests
         Assert.AreEqual("B", Fixture.Read(f.Source, "b.txt"));
         Assert.IsFalse(Fixture.Exists(f.Target, "a.txt"));
         Assert.IsFalse(Fixture.Exists(f.Target, "b.txt"));
+    }
+
+    /// <summary>单件能放下但整批超出空间或磁盘已满时，第一项也不能先移走。</summary>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(6)]
+    public async Task DropChecksSpaceForAllCrossVolumeItemsBeforeMoving(int free)
+    {
+        using var f = new Fixture(crossVolume: true);
+        f.Platform.FreeSpace = free;
+        f.Write(f.Source, "one", "1234");
+        f.Write(f.Source, "two", "5678");
+        var drop = new WorkspaceDropService(f.Platform, f.Engine);
+        var selected = drop.Prepare([Path.Combine(f.Source, "one"), Path.Combine(f.Source, "two")], f.Target);
+        var result = await drop.ExecuteAsync(selected, f.Target, false, WorkspaceTransferMode.Move, WorkspaceConflictChoice.Skip, null);
+        Assert.AreEqual(WorkspaceTransferOutcome.Failed, result.Outcome);
+        StringAssert.Contains(result.Error!, f.Target);
+        Assert.AreEqual("1234", Fixture.Read(f.Source, "one"));
+        Assert.AreEqual("5678", Fixture.Read(f.Source, "two"));
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(f.Target));
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(f.JournalRoot));
+    }
+
+    /// <summary>同卷移动无需副本；同一批文件以复制方式导入时必须先为整批副本留够空间。</summary>
+    [TestMethod]
+    public async Task CopyChecksCombinedSpaceEvenWhenSourceAndDestinationShareAVolume()
+    {
+        using var f = new Fixture();
+        f.Platform.FreeSpace = 6;
+        f.Write(f.Source, "one", "1234");
+        f.Write(f.Source, "two", "5678");
+        var drop = new WorkspaceDropService(f.Platform, f.Engine);
+        var selection = drop.Prepare([Path.Combine(f.Source, "one"), Path.Combine(f.Source, "two")], f.Target);
+        Assert.IsNull(drop.Plan(selection, f.Target, false, WorkspaceTransferMode.Move).Error);
+        var copy = await drop.ExecuteAsync(selection, f.Target, false, WorkspaceTransferMode.Copy, WorkspaceConflictChoice.Skip, null);
+        Assert.AreEqual(WorkspaceTransferOutcome.Failed, copy.Outcome);
+        StringAssert.Contains(copy.Error!, f.Target);
+        Assert.AreEqual("1234", Fixture.Read(f.Source, "one"));
+        Assert.AreEqual("5678", Fixture.Read(f.Source, "two"));
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(f.Target));
     }
 
     [TestMethod]
@@ -378,6 +423,8 @@ public sealed class WorkspaceTransferTests
         f.Write(f.Source, "folder/inner/a.txt", "A");
         f.Write(f.Source, "x.txt", "X");
         var drop = new WorkspaceDropService(f.Platform, f.Engine);
+        var drive = drop.Prepare([Path.GetPathRoot(f.Source)!], f.Target);
+        Assert.AreEqual(UiText.WorkspaceImportDriveError, drive.Error);
         var inside = drop.Prepare([Path.Combine(f.Target, "already.txt")], f.Target);
         Assert.IsTrue(inside.Ignored);
         var containing = drop.Prepare([f.Root], f.Target);
@@ -393,6 +440,31 @@ public sealed class WorkspaceTransferTests
         Assert.IsNotNull(publicAncestor.Error);
     }
 
+    /// <summary>现有的目标目录链接和预检后出现的链接都不能把新项目导向工作区之外。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ImportWillNotMergeIntoRedirectedSubdirectory(bool redirectAfterCopy)
+    {
+        using var f = new Fixture();
+        f.Write(f.Source, "folder/sub/file.txt", "keep");
+        string nested = Directory.CreateDirectory(Path.Combine(f.Target, "folder", "sub")).FullName;
+        var drop = new WorkspaceDropService(f.Platform, f.Engine);
+        var selection = drop.Prepare([Path.Combine(f.Source, "folder")], f.Target);
+        if (redirectAfterCopy)
+            f.Engine.FaultInjector = (phase, _) =>
+            {
+                if (phase == "after-copy") f.Platform.Links.Add(nested);
+                return null;
+            };
+        else f.Platform.Links.Add(nested);
+        var result = await drop.ExecuteAsync(selection, f.Target, false, WorkspaceTransferMode.Copy,
+            WorkspaceConflictChoice.Overwrite, null);
+        Assert.AreNotEqual(WorkspaceTransferOutcome.Succeeded, result.Outcome);
+        Assert.AreEqual("keep", Fixture.Read(f.Source, "folder/sub/file.txt"));
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(nested));
+    }
+
     [TestMethod]
     public void DropMovesFolderRecursivelyAndResolvesConflict()
     {
@@ -402,7 +474,7 @@ public sealed class WorkspaceTransferTests
         f.Write(f.Target, "folder/a.txt", "dst-a");
         var drop = new WorkspaceDropService(f.Platform, f.Engine);
         var selection = drop.Prepare([Path.Combine(f.Source, "folder")], f.Target);
-        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceConflictChoice.Rename, null).GetAwaiter().GetResult();
+        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceTransferMode.Move, WorkspaceConflictChoice.Rename, null).GetAwaiter().GetResult();
         Assert.AreEqual(WorkspaceTransferOutcome.Succeeded, result.Outcome, result.Error);
         Assert.AreEqual("dst-a", Fixture.Read(f.Target, "folder/a.txt"));
         Assert.AreEqual("src-a", Fixture.Read(f.Target, "folder/a (1).txt"));
@@ -420,7 +492,7 @@ public sealed class WorkspaceTransferTests
             ? new IOException("injected undo") : null;
         var drop = new WorkspaceDropService(f.Platform, f.Engine);
         var selection = drop.Prepare([Path.Combine(f.Source, "drop.txt")], f.Target);
-        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceConflictChoice.Skip, null).GetAwaiter().GetResult();
+        var result = drop.ExecuteAsync(selection, f.Target, false, WorkspaceTransferMode.Move, WorkspaceConflictChoice.Skip, null).GetAwaiter().GetResult();
         Assert.IsTrue(result.Outcome is WorkspaceTransferOutcome.RolledBack or WorkspaceTransferOutcome.Failed, result.Outcome + ": " + result.Error);
         Assert.AreEqual("DROP", Fixture.Read(f.Source, "drop.txt"));
         Assert.IsFalse(Fixture.Exists(f.Target, "drop.txt"));
@@ -438,7 +510,7 @@ public sealed class WorkspaceTransferTests
         var drop = new WorkspaceDropService(f.Platform, f.Engine);
         var selection = drop.Prepare([sourceReserved], f.PublicRoot);
         Assert.IsNull(selection.Error);
-        var result = drop.ExecuteAsync(selection, f.PublicRoot, targetIsPublicRoot: true,
+        var result = drop.ExecuteAsync(selection, f.PublicRoot, targetIsPublicRoot: true, WorkspaceTransferMode.Move,
             WorkspaceConflictChoice.Overwrite, null).GetAwaiter().GetResult();
         Assert.AreEqual(WorkspaceTransferOutcome.Succeeded, result.Outcome, result.Error);
         Assert.AreEqual("good", Fixture.Read(f.PublicRoot, ".sidetto/workspace.json"));
@@ -453,18 +525,19 @@ public sealed class WorkspaceTransferTests
             string sourceFile = Path.Combine(f.Source, "a.txt");
             string targetFile = Path.Combine(f.Target, "a.txt");
             File.WriteAllText(targetFile, "A");
-            string txn = Path.Combine(f.Target, ".sidetto-txn-recover");
+            string id = Guid.NewGuid().ToString("N");
+            string txn = Path.Combine(f.Target, WorkspacePaths.TransactionPrefix + id);
             Directory.CreateDirectory(Path.Combine(txn, "rollback"));
             var journal = new WorkspaceTransferEngine.WorkspaceJournal
             {
-                Id = "recover", SourceRoot = f.Source, TargetRoot = f.Target,
+                Id = id, SourceRoot = f.Source, TargetRoot = f.Target,
                 RollbackDirectory = Path.Combine(txn, "rollback"),
                 Operations = [new WorkspaceTransferEngine.JournalOperation
                 {
                     Kind = "source-moved-target", SourcePath = sourceFile, TargetPath = targetFile,
                 }],
             };
-            string journalPath = Path.Combine(f.JournalRoot, "recover.json");
+            string journalPath = f.Engine.JournalPath(id)!;
             File.WriteAllText(journalPath, JsonSerializer.Serialize(journal));
             f.Engine.RecoverPending();
             Assert.AreEqual("A", Fixture.Read(f.Source, "a.txt"));
@@ -474,18 +547,23 @@ public sealed class WorkspaceTransferTests
         }
         using (var f = new Fixture())
         {
-            string txn = Path.Combine(f.Target, ".sidetto-txn-done");
+            string id = Guid.NewGuid().ToString("N");
+            string txn = Path.Combine(f.Target, WorkspacePaths.TransactionPrefix + id);
             Directory.CreateDirectory(Path.Combine(txn, "rollback"));
-            File.WriteAllText(Path.Combine(txn, "leftover.txt"), "x");
+            File.WriteAllText(Path.Combine(txn, "rollback", "leftover.txt"), "x");
+            f.Write(f.Target, "leftover.txt", "replacement");
             var journal = new WorkspaceTransferEngine.WorkspaceJournal
             {
-                Id = "done", SourceRoot = f.Source, TargetRoot = f.Target, Committed = true,
+                Id = id, SourceRoot = f.Source, TargetRoot = f.Target, Committed = true,
                 RollbackDirectory = Path.Combine(txn, "rollback"),
+                Operations = [new() { Kind = "target-backed-up", TargetPath = Path.Combine(f.Target, "leftover.txt"),
+                    BackupPath = Path.Combine(txn, "rollback", "leftover.txt") }],
             };
-            string journalPath = Path.Combine(f.JournalRoot, "done.json");
+            string journalPath = f.Engine.JournalPath(id)!;
             File.WriteAllText(journalPath, JsonSerializer.Serialize(journal));
             f.Engine.RecoverPending();
             Assert.IsFalse(File.Exists(journalPath));
+            Assert.AreEqual("replacement", Fixture.Read(f.Target, "leftover.txt"));
             Assert.IsFalse(Directory.Exists(txn));
         }
     }

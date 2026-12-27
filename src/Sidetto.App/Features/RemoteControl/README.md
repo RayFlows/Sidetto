@@ -4,7 +4,7 @@
 
 ## 什么时候会断开 Sidetto？
 
-打开「高级设置」，在 Sidetto 栏目里点「远程连接与主桌面」就能找到「UU 远程」。[这里的两个开关](../../UI/MainWindow/ParchmentPreviewForm.RemoteControl.cs)默认都关闭。第一项关闭时，第二项保留在页面上，暂时无法打开。[使用说明](../../../../docs/remote-desktop.md#uu-远程)里列了三种选择。打开「保持 UU 远程连接主桌面」后，[RemoteControlCoordinator.cs](./RemoteControlCoordinator.cs) 会按下面的顺序检查。
+在首页选中主桌面账户，点「账户设置 → 助手」就能找到「UU 远程」。独立账户不提供远控恢复。[这里的两个开关](../../UI/MainWindow/ParchmentPreviewForm.RemoteControl.cs)默认都关闭。第一项关闭时，第二项保留在页面上，暂时无法打开。[使用说明](../../../../docs/remote-desktop.md#uu-远程)里列了三种选择。打开「保持 UU 远程连接主桌面」后，[RemoteControlCoordinator.cs](./RemoteControlCoordinator.cs) 会按下面的顺序检查。
 
 | 您刚才做了什么 | 如果 UU 串流在这个子会话里 |
 | --- | --- |

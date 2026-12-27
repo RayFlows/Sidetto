@@ -88,10 +88,7 @@
     <value>{0} 正以管理员身份运行。会话恢复仍需本机控制台空闲。</value>
   </data>
   <data name="AdminCheckFailed" xml:space="preserve">
-    <value>无法确认管理员权限，本次已停用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。</value>
-  </data>
-  <data name="AdminHint" xml:space="preserve">
-    <value>建议以管理员权限启动，方便管理子会话启动项和使用远控恢复。</value>
+    <value>无法确认管理员权限。请以管理员身份重新打开 Sidetto。</value>
   </data>
   <data name="AdminNoAccess" xml:space="preserve">
     <value>任务权限不允许当前管理员写入</value>
@@ -285,9 +282,6 @@
   <data name="BadCredentials" xml:space="preserve">
     <value>账户名或密码有误。请检查账户名和密码的大小写。如果您刚才填的是 PIN，请改用 Windows 账户密码。</value>
   </data>
-  <data name="BadElevationPreference" xml:space="preserve">
-    <value>启动权限设置值无效，本次以普通权限运行。</value>
-  </data>
   <data name="BatchSummary" xml:space="preserve">
     <value>{0}：成功 {1} 项，跳过 {2} 项，失败 {3} 项。</value>
   </data>
@@ -298,7 +292,7 @@
     <value>接收测试版更新</value>
   </data>
   <data name="BlockBatch" xml:space="preserve">
-    <value>下次登录子会话时将跳过 {0} 项，其余 {1} 项保持原样。主桌面的启动设置不变。</value>
+    <value>下次新建子会话时将跳过 {0} 项，其余 {1} 项保持原样。单独登录 Windows 时照常启动。</value>
   </data>
   <data name="BrassGear" xml:space="preserve">
     <value>黄铜齿轮</value>
@@ -461,6 +455,50 @@
   <data name="CloseStatusError" xml:space="preserve">
     <value>关闭窗口时无法确认子会话状态。{0}</value>
   </data>
+  <data name="KeepSessionExit" xml:space="preserve">
+    <value>保留子会话并退出</value>
+  </data>
+  <data name="SessionCloseTitle" xml:space="preserve">
+    <value>关闭连接窗口时，您想怎么做？</value>
+  </data>
+  <data name="SessionCloseSetting" xml:space="preserve">
+    <value>关闭连接窗口时</value>
+  </data>
+  <data name="SessionAsk" xml:space="preserve">
+    <value>每次询问</value>
+  </data>
+  <data name="SessionHide" xml:space="preserve">
+    <value>隐藏窗口</value>
+  </data>
+  <data name="SessionMinimize" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="SessionHideHint" xml:space="preserve">
+    <value>隐藏窗口：保持连接，随时可以从首页回到这个桌面。</value>
+  </data>
+  <data name="SessionMinimizeHint" xml:space="preserve">
+    <value>桌面还没准备好。最小化后，可以从任务栏回到连接窗口。</value>
+  </data>
+  <data name="SessionDisconnectHint" xml:space="preserve">
+    <value>断开连接：保留子会话和里面的程序。重新连接后可以继续使用。</value>
+  </data>
+  <data name="SessionSignOutHint" xml:space="preserve">
+    <value>注销子会话：关闭「{0}」子会话里的所有程序。未保存的内容会丢失。</value>
+  </data>
+  <data name="SessionCloseRemember" xml:space="preserve">
+    <value>记住这次选择，所有账户都用这个设置</value>
+  </data>
+  <data name="SessionAlwaysSignOut" xml:space="preserve">
+    <value>以后关闭连接窗口时，Sidetto 会直接注销正在使用的子会话。里面的程序都会关闭，未保存的内容会丢失。这个设置对所有账户生效。</value>
+  </data>
+  <data name="SessionCloseSaveError" xml:space="preserve">
+    <value>未能保存选择，下次关闭窗口时仍沿用原来的设置。</value>
+  </data>
+  <data name="ExitChoiceDetails" xml:space="preserve">
+    <value>「{0}」的子会话 {1} 仍在运行。保留后可以重新连接，继续使用里面的程序。
+
+注销会关闭子会话里的所有程序，未保存的内容会丢失。</value>
+  </data>
   <data name="CloseTitle" xml:space="preserve">
     <value>关闭 {0}</value>
   </data>
@@ -557,7 +595,7 @@
     <value>已恢复控制。</value>
   </data>
   <data name="ControlUnknown" xml:space="preserve">
-    <value>恢复控制（状态未确认）</value>
+    <value>重试切换输入模式</value>
   </data>
   <data name="ControllingChild" xml:space="preserve">
     <value>已连入子会话</value>
@@ -812,25 +850,19 @@
     <value>管理员权限任务</value>
   </data>
   <data name="ElevationCanceled" xml:space="preserve">
-    <value>已取消 Windows 管理员授权，本次以普通权限运行。</value>
+    <value>已取消 Windows 管理员授权。</value>
   </data>
   <data name="ElevationFailed" xml:space="preserve">
     <value>未能启动 Windows 授权窗口。</value>
   </data>
   <data name="ElevationMissing" xml:space="preserve">
-    <value>Windows 没有返回管理员窗口进程，本次以普通权限运行。</value>
-  </data>
-  <data name="ElevationReadError" xml:space="preserve">
-    <value>无法读取启动权限设置，本次以普通权限运行。{0}</value>
-  </data>
-  <data name="ElevationSaveError" xml:space="preserve">
-    <value>无法保存启动权限设置</value>
+    <value>Windows 未能以管理员身份启动 Sidetto。</value>
   </data>
   <data name="ElevationStartError" xml:space="preserve">
-    <value>Windows 未能启动管理员窗口（错误 {0}）：{1}。本次以普通权限运行。</value>
+    <value>Windows 未能以管理员身份启动 Sidetto（错误 {0}）：{1}</value>
   </data>
   <data name="ElevationWrongUser" xml:space="preserve">
-    <value>授权窗口未取得当前用户的管理员权限，本次以普通权限运行。</value>
+    <value>请使用当前主桌面账户授权。Sidetto 无法使用其他账户的管理员权限打开主桌面。</value>
   </data>
   <data name="EmptyProcess" xml:space="preserve">
     <value>Windows 启动后端返回了空进程对象。</value>
@@ -1986,7 +2018,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>远程断开后接回主桌面</value>
   </data>
   <data name="RestoreBatch" xml:space="preserve">
-    <value>将撤销 {0} 项子会话跳过规则，沿用 Windows 的启动设置。其余 {1} 项保持原样。</value>
+    <value>下次新建子会话时，列表中这 {0} 项会按 Windows 设置启动。其余 {1} 项保持原样。</value>
   </data>
   <data name="RestoreDesktop" xml:space="preserve">
     <value>恢复主桌面…</value>
@@ -2022,9 +2054,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="RetryOnce" xml:space="preserve">
     <value>稍后将重试一次。</value>
-  </data>
-  <data name="RunAsAdmin" xml:space="preserve">
-    <value>启动时请求管理员权限</value>
   </data>
   <data name="RunPathLimit" xml:space="preserve">
     <value>登录入口路径超过 Windows Run 长度限制。</value>
@@ -2321,7 +2350,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>注销子会话</value>
   </data>
   <data name="SignOutClose" xml:space="preserve">
-    <value>注销并关闭</value>
+    <value>注销并退出</value>
   </data>
   <data name="SignOutDetail" xml:space="preserve">
     <value>子会话中的程序将全部结束，未保存的工作会丢失。</value>
@@ -2375,7 +2404,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>下载中断，已切换至 {0}。</value>
   </data>
   <data name="StandardActive" xml:space="preserve">
-    <value>可正常连接子会话。请以管理员身份运行，以启用子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复。</value>
+    <value>请以管理员身份运行 Sidetto 后再连接子会话。</value>
   </data>
   <data name="StandardIcon" xml:space="preserve">
     <value>通用图标</value>
@@ -2511,6 +2540,9 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="TargetChanged" xml:space="preserve">
     <value>连接的子会话已变化，请重新核对。</value>
   </data>
+  <data name="ChildDesktopReady" xml:space="preserve">
+    <value>子会话 {0} 的 Windows 桌面已就绪。</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>已核验目标子会话 {0}</value>
   </data>
@@ -2638,7 +2670,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="TryControl" xml:space="preserve">
     <value>{0}
-请在「当前会话」中重试恢复控制。</value>
+请在「当前会话」点「重试切换输入模式」。</value>
   </data>
   <data name="Unassigned" xml:space="preserve">
     <value>未设置</value>
@@ -3252,7 +3284,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>已有子会话或正在连接。请先保存工作，注销原子会话后再更改。</value>
   </data>
   <data name="CrossUnavailable" xml:space="preserve">
-    <value>助手、游戏鼠标、启动项管理、远控恢复和剪贴板共享暂时只支持主桌面账户。</value>
+    <value>请在新版首页管理独立账户的设置。远控恢复仅支持主桌面账户。</value>
   </data>
   <data name="LocalCreated" xml:space="preserve">
     <value>已创建「{0}」。</value>
@@ -3613,6 +3645,34 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="WorkspaceConflictBody" xml:space="preserve">
     <value>新工作区中已存在以下冲突项，请选择处理方式：</value>
   </data>
+  <data name="WorkspaceBatchConflictBody" xml:space="preserve">
+    <value>这批项目里有同名文件或工作区保留的名称。请选择「重命名」保留两份，或「跳过」将冲突项留在原处。</value>
+  </data>
+  <data name="WorkspaceConflictKindBatch" xml:space="preserve">
+    <value>多个来源同名</value>
+  </data>
+  <data name="WorkspaceConflictKindReserved" xml:space="preserve">
+    <value>工作区保留名称</value>
+  </data>
+  <data name="WorkspaceConflictChanged" xml:space="preserve">
+    <value>需要覆盖的项目有变化。请重新选择文件或目录，核对重名项后再继续。</value>
+  </data>
+  <data name="WorkspaceDropPartial" xml:space="preserve">
+    <value>本次导入未完成。已导入的 {0} 个文件和新建的 {1} 个文件夹仍在工作区：
+{2}
+
+未完成的项目：{3}
+{4}</value>
+  </data>
+  <data name="WorkspaceDropCanceled" xml:space="preserve">
+    <value>已取消导入。</value>
+  </data>
+  <data name="WorkspaceDropUnchanged" xml:space="preserve">
+    <value>没有导入新的文件或文件夹。</value>
+  </data>
+  <data name="WorkspaceDropSummary" xml:space="preserve">
+    <value>已导入 {0} 个文件，新建 {1} 个文件夹，跳过 {2} 项。</value>
+  </data>
   <data name="WorkspaceConflictSkip" xml:space="preserve">
     <value>跳过（保留源文件）</value>
   </data>
@@ -3672,7 +3732,10 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>正在取消并回滚…</value>
   </data>
   <data name="WorkspaceMoveSuccess" xml:space="preserve">
-    <value>已移动或复制 {0} 个文件到工作区。</value>
+    <value>已将 {0} 个文件移动到工作区。</value>
+  </data>
+  <data name="WorkspaceCopySuccess" xml:space="preserve">
+    <value>已将 {0} 个文件复制到工作区。</value>
   </data>
   <data name="WorkspaceSwitchSuccess" xml:space="preserve">
     <value>工作区已切换到 {0}。</value>
@@ -3692,6 +3755,12 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="WorkspaceRollbackOperationFailed" xml:space="preserve">
     <value>回滚操作 {0} 失败：{1}</value>
+  </data>
+  <data name="WorkspaceCleanupPending" xml:space="preserve">
+    <value>文件已转入工作区。以下位置可能还留有原件或备份，请核对后再清理：
+{0}
+
+{1}</value>
   </data>
   <data name="WorkspaceCleanupWarning" xml:space="preserve">
     <value>清理工作区临时目录失败（{0}）：{1}</value>
@@ -3727,22 +3796,64 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>将文件或文件夹拖到这里</value>
   </data>
   <data name="WorkspaceDropBoxHint" xml:space="preserve">
-    <value>松开后按剪切方式移动到当前工作区；支持多个文件和文件夹</value>
+    <value>导入前选择复制或移动。</value>
   </data>
   <data name="WorkspaceDropBoxActiveTitle" xml:space="preserve">
-    <value>松开以移动到工作区</value>
+    <value>松开以导入工作区</value>
   </data>
-  <data name="WorkspaceDropBoxActiveHint" xml:space="preserve">
-    <value>文件将按剪切方式移动到当前工作区</value>
+  <data name="WorkspaceImportMode" xml:space="preserve">
+    <value>导入方式</value>
+  </data>
+  <data name="WorkspaceImportDriveError" xml:space="preserve">
+    <value>请选择要导入的文件或文件夹，不能导入整个磁盘。</value>
+  </data>
+  <data name="WorkspaceImportAsk" xml:space="preserve">
+    <value>每次询问</value>
+  </data>
+  <data name="WorkspaceImportCopy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="WorkspaceImportMove" xml:space="preserve">
+    <value>移动</value>
+  </data>
+  <data name="WorkspaceImportCopyHint" xml:space="preserve">
+    <value>复制到工作区，原件留在原处。</value>
+  </data>
+  <data name="WorkspaceImportMoveHint" xml:space="preserve">
+    <value>移动到工作区，原位置不再保留这些文件。</value>
+  </data>
+  <data name="WorkspacePickFiles" xml:space="preserve">
+    <value>选择文件…</value>
+  </data>
+  <data name="WorkspacePickFolders" xml:space="preserve">
+    <value>选择文件夹…</value>
+  </data>
+  <data name="WorkspaceImportTitle" xml:space="preserve">
+    <value>导入共享工作区</value>
+  </data>
+  <data name="WorkspaceImportExplanation" xml:space="preserve">
+    <value>复制会保留原件，移动后原位置不再保留这些文件。</value>
+  </data>
+  <data name="WorkspaceImportBody" xml:space="preserve">
+    <value>{0}
+
+导入到：
+{1}
+
+文件和文件夹：
+{2}</value>
+  </data>
+  <data name="WorkspaceImportRemember" xml:space="preserve">
+    <value>记住这次选择</value>
   </data>
   <data name="WorkspaceDropBoxBusy" xml:space="preserve">
-    <value>正在处理拖入内容…</value>
+    <value>正在处理…</value>
   </data>
   <data name="WorkspaceDropBoxBusyHint" xml:space="preserve">
     <value>完成前请保持窗口打开</value>
   </data>
   <data name="WorkspaceDropIgnored" xml:space="preserve">
-    <value>拖入项已在工作区内，未执行操作。</value>
+    <value>没有需要导入的文件或文件夹。</value>
   </data>
   <data name="WorkspaceDropContainsWorkspace" xml:space="preserve">
     <value>不能把包含当前工作区的文件夹拖入工作区：{0}（工作区：{1}）</value>
@@ -3837,9 +3948,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="HomeMore" xml:space="preserve">
     <value>更多</value>
   </data>
-  <data name="HomePermissions" xml:space="preserve">
-    <value>启动与权限</value>
-  </data>
   <data name="HomePreferences" xml:space="preserve">
     <value>使用偏好</value>
   </data>
@@ -3856,7 +3964,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>启动项管理暂时只支持主桌面账户。</value>
   </data>
   <data name="HomeAssistantUnavailable" xml:space="preserve">
-    <value>助手和远控恢复暂时只支持主桌面账户。</value>
+    <value>请从安装目录打开 Sidetto，即可设置连接时自动启动助手。也可以在子会话里手动打开 Sidetto。</value>
   </data>
   <data name="HomeClipboardHint" xml:space="preserve">
     <value>共享剪贴板的更改将在下次连接时生效。</value>
@@ -3922,25 +4030,19 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>设置</value>
   </data>
   <data name="HomeRights" xml:space="preserve">
-    <value>Sidetto 正以普通权限运行</value>
-  </data>
-  <data name="HomeRightsHint" xml:space="preserve">
-    <value>当前可能无法确认子会话属于哪个账户，部分功能也不可用。可以继续连接，或取消后以管理员身份重新打开 Sidetto。</value>
-  </data>
-  <data name="HomeContinue" xml:space="preserve">
-    <value>继续连接</value>
-  </data>
-  <data name="HomeSilence" xml:space="preserve">
-    <value>不再提醒</value>
-  </data>
-  <data name="HomeRemind" xml:space="preserve">
-    <value>以普通权限连接时提醒我</value>
+    <value>Sidetto 需要管理员权限</value>
   </data>
   <data name="HomeFailure" xml:space="preserve">
     <value>连接未完成。请在「活动日志」中查看详情。</value>
   </data>
   <data name="HomeDenied" xml:space="preserve">
     <value>Windows 拒绝了独立账户的连接。请尝试主桌面账户，或检查 Windows 更新。</value>
+  </data>
+  <data name="HomeInitializationFailed" xml:space="preserve">
+    <value>Windows 没能启动子会话。如果多次连接都失败，请保存工作后重启电脑再试。</value>
+  </data>
+  <data name="ChildInitializationFailed" xml:space="preserve">
+    <value>Windows 已接受连接，但子会话初始化失败（PreCreate，CsrConnected → EvCsrInitialized，0x80070016）。</value>
   </data>
   <data name="HomeLogAll" xml:space="preserve">
     <value>全部</value>
@@ -3959,5 +4061,198 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="HomeAssistant" xml:space="preserve">
     <value>助手</value>
+  </data>
+  <data name="IndependentStartupHint" xml:space="preserve">
+    <value>输入这个独立账户的 Windows 密码即可读取启动项，无需连接子会话。本次输入的密码不会保存。</value>
+  </data>
+  <data name="IndependentStartupScope" xml:space="preserve">
+    <value>关闭的启动项只在新建子会话时跳过，单独登录 Windows 时照常启动。展开「只读项目」可查看其他启动项和限制原因。</value>
+  </data>
+  <data name="IndependentTaskReadOnly" xml:space="preserve">
+    <value>只能调整此账户自己的普通登录任务</value>
+  </data>
+  <data name="IndependentStartupUnavailable" xml:space="preserve">
+    <value>此处只能恢复原来的启动项。要调整开关，请在主桌面打开 Sidetto，选择这个账户的「启动项」。</value>
+  </data>
+  <data name="StartupToolAsUser" xml:space="preserve">
+    <value>请在子会话里直接打开 Sidetto，无需以管理员身份运行。</value>
+  </data>
+  <data name="RestoreAllStartupApps" xml:space="preserve">
+    <value>恢复原样</value>
+  </data>
+  <data name="RestoreAllStartupDetails" xml:space="preserve">
+    <value>将撤销 Sidetto 为这个账户设置的所有跳过规则，还原原来的启动命令和快捷方式。Windows 中已禁用的启动项仍保持禁用。正在运行的程序不受影响。</value>
+  </data>
+  <data name="RestoringStartupApps" xml:space="preserve">
+    <value>正在恢复原来的启动项…</value>
+  </data>
+  <data name="StartupAppsRestored" xml:space="preserve">
+    <value>启动项已恢复原样。</value>
+  </data>
+  <data name="StartupRestoreFailed" xml:space="preserve">
+    <value>部分启动项未能恢复。请查看 {0}，处理后可以重试。</value>
+  </data>
+  <data name="AssistantLaunchFailed" xml:space="preserve">
+    <value>未能打开子会话助手。请检查 Sidetto 的安装文件。</value>
+  </data>
+  <data name="AssistantLinkLost" xml:space="preserve">
+    <value>暂时无法确认与主桌面的连接。重新连接后再试。</value>
+  </data>
+  <data name="AssistantScreen" xml:space="preserve">
+    <value>{0}  ·  {1} × {2}</value>
+  </data>
+  <data name="AssistantSameAccount" xml:space="preserve">
+    <value>要管理启动项，请在主桌面的 Sidetto 中选择当前账户，打开「启动项」。</value>
+  </data>
+  <data name="CredentialReadbackFailed" xml:space="preserve">
+    <value>无法确认刚才的密码是否保存成功。请重新输入后保存，或选择「仅本次连接」。</value>
+  </data>
+  <data name="CleanupWallpaperFailed" xml:space="preserve">
+    <value>未能清除该账户的壁纸记录。</value>
+  </data>
+  <data name="CleanupSaveFailed" xml:space="preserve">
+    <value>无法保存清理进度。请检查下方未完成的项目。</value>
+  </data>
+  <data name="UninstallAppRunning" xml:space="preserve">
+    <value>请先退出 Sidetto，再重新卸载。</value>
+  </data>
+  <data name="UninstallCleanupWarning" xml:space="preserve">
+    <value>上次删除独立账户后，以下项目仍未清理：
+
+{0}
+
+仍要继续卸载吗？选「否」停止卸载，处理上述问题后可重试。</value>
+  </data>
+  <data name="UninstallDeleteAccounts" xml:space="preserve">
+    <value>卸载时也删除以下由您在 Sidetto 中创建的 Windows 独立账户吗？
+
+{0}
+
+删除后不能再用这些账户登录。个人文件夹会保留，但加密文件可能无法再打开。
+
+选「否」保留账户，选「取消」停止卸载。</value>
+  </data>
+  <data name="UninstallRemoved" xml:space="preserve">
+    <value>已删除：
+{0}</value>
+  </data>
+  <data name="UninstallRemaining" xml:space="preserve">
+    <value>未执行删除：
+{0}</value>
+  </data>
+  <data name="UninstallManualRemoval" xml:space="preserve">
+    <value>卸载已停止。仍要自己删除账户吗？
+
+选「是」打开 Windows 设置 → 账户 → 其他用户。请先核对账户并备份文件，Windows 删除账户时也可能删除个人文件。
+
+选「否」返回。稍后重新卸载时，您也可以选择保留账户。</value>
+  </data>
+  <data name="IndependentMouse" xml:space="preserve">
+    <value>独立账户使用 Windows 远程桌面的相对鼠标。连接前设置，剪贴板和鼠标的更改下次连接生效。</value>
+  </data>
+  <data name="RemoteLogon" xml:space="preserve">
+    <value>允许远程桌面登录</value>
+  </data>
+  <data name="RemoteLogonHint" xml:space="preserve">
+    <value>有些电脑需要这项权限才能重新连接。开启后，此账户也可能通过 Windows 远程桌面登录这台电脑。</value>
+  </data>
+  <data name="RemoteLogonScope" xml:space="preserve">
+    <value>将此标准账户加入本机的“远程桌面用户”组。如果这台电脑允许远程桌面连接，此账户也可能用它登录。账户仍是标准账户。</value>
+  </data>
+  <data name="RemoteLogonAdd" xml:space="preserve">
+    <value>允许“{0}”使用远程桌面登录？</value>
+  </data>
+  <data name="RemoteLogonRemove" xml:space="preserve">
+    <value>将“{0}”移出本机的“远程桌面用户”组？</value>
+  </data>
+  <data name="RemoteLogonRemoveHint" xml:space="preserve">
+    <value>当前子会话会保留。断开连接后，此账户可能无法再次解锁子会话。</value>
+  </data>
+  <data name="RemoteLogonAllow" xml:space="preserve">
+    <value>允许登录</value>
+  </data>
+  <data name="RemoteLogonRevoke" xml:space="preserve">
+    <value>移出用户组</value>
+  </data>
+  <data name="RemoteLogonDenied" xml:space="preserve">
+    <value>Windows 拒绝了“{0}”解锁子会话所需的登录类型。允许远程桌面登录可能解决这个问题。</value>
+  </data>
+  <data name="RemoteLogonPolicy" xml:space="preserve">
+    <value>“{0}”已属于“远程桌面用户”组，Windows 仍拒绝解锁。请让管理员检查这台电脑允许和拒绝远程桌面登录的策略。</value>
+  </data>
+  <data name="RemoteLogonRetry" xml:space="preserve">
+    <value>已加入“远程桌面用户”组。请先断开连接，再用同一账户重新连接。子会话里的程序会继续运行。</value>
+  </data>
+  <data name="RemoteLogonExternal" xml:space="preserve">
+    <value>此账户已由 Windows 或其他管理员加入远程桌面用户组。请在 Windows 中管理这项权限。</value>
+  </data>
+  <data name="RemoteLogonPartial" xml:space="preserve">
+    <value>用户组已变更，但未能核实或保存结果。请在 Windows 中检查“远程桌面用户”组。</value>
+  </data>
+  <data name="RemoteLogonUnavailable" xml:space="preserve">
+    <value>未能核实远程桌面登录权限。请重新打开此页再试。</value>
+  </data>
+  <data name="RemoteLogonCreated" xml:space="preserve">
+    <value>标准账户已创建。未能确认远程桌面登录权限，请在“登录与账户”中核对。</value>
+  </data>
+  <data name="IndependentMouseInstall" xml:space="preserve">
+    <value>为所有用户安装 Sidetto 后，可以在连接中切换游戏鼠标。</value>
+  </data>
+  <data name="IndependentMouseLimited" xml:space="preserve">
+    <value>独立账户的游戏鼠标只能控制普通权限的应用。请用普通方式启动游戏，再打开游戏鼠标。</value>
+  </data>
+  <data name="IndependentMouseLive" xml:space="preserve">
+    <value>游戏鼠标可以随时切换。共享剪贴板的更改将在下次连接时生效。</value>
+  </data>
+  <data name="IndependentAgentInstall" xml:space="preserve">
+    <value>请从安装目录打开 Sidetto，以便在独立账户里使用子会话快捷键和自动启动助手。</value>
+  </data>
+  <data name="IndependentStartupLoad" xml:space="preserve">
+    <value>加载启动项</value>
+  </data>
+  <data name="IndependentStartupInstall" xml:space="preserve">
+    <value>请从安装目录打开 Sidetto，再从主桌面管理独立账户的启动项。</value>
+  </data>
+  <data name="IndependentStartupPassword" xml:space="preserve">
+    <value>输入这个账户的 Windows 密码，仅用于本次加载。</value>
+  </data>
+  <data name="IndependentStartupSaved" xml:space="preserve">
+    <value>点「加载启动项」会使用这个账户已保存的密码，无需连接子会话。</value>
+  </data>
+  <data name="StartupUseOnce" xml:space="preserve">
+    <value>本次手动输入密码</value>
+  </data>
+  <data name="StartupUseSaved" xml:space="preserve">
+    <value>改用已保存的密码</value>
+  </data>
+  <data name="IndependentStartupRetry" xml:space="preserve">
+    <value>请重新加载启动项。</value>
+  </data>
+  <data name="IndependentStartupRestoreFailed" xml:space="preserve">
+    <value>部分启动项未能恢复。请在此账户的助手中重试。</value>
+  </data>
+  <data name="IndependentStartupNoProfile" xml:space="preserve">
+    <value>Windows 尚未为这个账户创建个人配置，暂时没有个人启动项。首次登录后，回到这里就能管理。</value>
+  </data>
+  <data name="IndependentAssistantHint" xml:space="preserve">
+    <value>连接这个账户时，助手会在子会话右下角展开。最小化后可以从托盘重新打开。</value>
+  </data>
+  <data name="AssistantReused" xml:space="preserve">
+    <value>已通知子会话 {0} 中打开的助手。</value>
+  </data>
+  <data name="IndependentStartupLogonService" xml:space="preserve">
+    <value>Windows 的「Secondary Logon」服务不可用，暂时无法加载这个账户的启动项。</value>
+  </data>
+  <data name="IndependentStartupLogonDenied" xml:space="preserve">
+    <value>Windows 不允许这个账户在本机登录，暂时无法从主桌面管理它的启动项。</value>
+  </data>
+  <data name="LoadStartupOnOpen" xml:space="preserve">
+    <value>打开此页时用已保存的密码自动加载</value>
+  </data>
+  <data name="StartupAutoStopped" xml:space="preserve">
+    <value>自动加载已关闭。用已保存的密码加载成功后，可以重新开启。</value>
+  </data>
+  <data name="StartupPasswordUnavailable" xml:space="preserve">
+    <value>无法读取这个账户已保存的密码。请在这里输入本次要用的密码，或到「登录与账户」重新保存。</value>
   </data>
 </root>

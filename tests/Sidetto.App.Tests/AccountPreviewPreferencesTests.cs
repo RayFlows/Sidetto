@@ -18,6 +18,46 @@ public sealed class AccountPreviewPreferencesTests
     [TestCleanup]
     public void CleanUp() => Registry.CurrentUser.DeleteSubKey(_key, false);
 
+    /// <summary>另一个窗口正在写入时，界面仍可读取已提交值，写入返回失败，稍后可重试。</summary>
+    [STATestMethod]
+    public void BusyWriterDoesNotBlockUiOrLoseCommittedValues()
+    {
+        var store = Store;
+        store.Initialize("desktop", []);
+        var original = store.ForAccount("desktop").Profile;
+        using var locked = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = Task.Run(() =>
+        {
+            using var mutex = new Mutex(false, store.MutexName);
+            mutex.WaitOne();
+            try { locked.Set(); release.Wait(TimeSpan.FromSeconds(8)); }
+            finally { mutex.ReleaseMutex(); }
+        });
+        var previous = SynchronizationContext.Current;
+        using var ui = new WindowsFormsSynchronizationContext();
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(ui);
+            Assert.IsTrue(locked.Wait(TimeSpan.FromSeconds(5)));
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            store.Initialize("desktop", []);
+            var account = store.ForAccount("desktop");
+            Assert.AreEqual(original, account.Profile);
+            Assert.IsFalse(account.SaveClipboard(!original.ShareClipboard));
+            Assert.AreEqual(original, account.Profile);
+            Assert.IsTrue(timer.Elapsed < TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+            release.Set();
+            writer.GetAwaiter().GetResult();
+        }
+        Assert.IsTrue(store.ForAccount("desktop").SaveClipboard(!original.ShareClipboard));
+        Assert.AreEqual(!original.ShareClipboard, store.ForAccount("desktop").ShareClipboard);
+    }
+
     /// <summary>旧版共用画面和声音迁入每个已有账户，原来的独立输入选择也保留。</summary>
     [TestMethod]
     public void UpgradeKeepsEachExistingAccountsEffectiveSettings()
@@ -47,6 +87,62 @@ public sealed class AccountPreviewPreferencesTests
         Assert.IsTrue(standard.ShareClipboard && standard.GameMouse);
         Assert.AreEqual(Keys.F9, new PreviewPreferences(_key).OpenSettingsKey);
         Assert.IsTrue(new PreviewPreferences(_key).GameMouse);
+    }
+
+    /// <summary>新装时主桌面默认共享剪贴板，升级时还可能启用了游戏鼠标；两者都不能默认带给新账户。</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NewIndependentAccountDoesNotInheritDesktopInput(bool upgrade)
+    {
+        var desktop = new PreviewPreferences(_key);
+        if (upgrade)
+        {
+            Assert.IsTrue(desktop.SaveClipboard(true));
+            Assert.IsTrue(desktop.SaveGameMouse(true));
+            Assert.IsTrue(desktop.SaveMuted(false));
+            Assert.IsTrue(desktop.SaveDisplay(new(new(1728, 972), PreviewScalingMode.OneToOne, false), true));
+        }
+        var original = ConnectionProfile.From(desktop);
+        var expected = original with { ShareClipboard = false, GameMouse = false };
+        Store.Initialize("desktop", []);
+        Assert.AreEqual(original, Store.ForAccount("desktop").Profile);
+        Assert.AreEqual(expected, Store.ReadDefaults());
+        Assert.AreEqual(expected, Store.ForAccount("new").Profile);
+
+        // 旧设置以后再变，已经迁移的主桌面和通用默认值都不跟着变。
+        Assert.IsTrue(desktop.SaveClipboard(false));
+        Assert.IsTrue(desktop.SaveMuted(!desktop.Muted));
+        Store.Initialize("desktop", ["new"]);
+        Assert.AreEqual(original, Store.ForAccount("desktop").Profile);
+        Assert.AreEqual(expected, Store.ForAccount("later").Profile);
+    }
+
+    /// <summary>旧 SID 按功能独立迁移。通用设置显式开启后仅影响后来创建和主动恢复的账户。</summary>
+    [TestMethod]
+    public void ExplicitDefaultsAndOldSidChoicesSurviveReopening()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(_key);
+        key.SetValue("ShareClipboard.old", 1);
+        key.SetValue("NativeMouse.old", 0);
+        Store.Initialize("desktop", ["old"]);
+        var defaults = Store.EditDefaults();
+        Assert.IsTrue(defaults.SaveGameMouse(true));
+        var first = Store.ForAccount("first");
+        Assert.IsFalse(first.ShareClipboard);
+        Assert.IsTrue(first.GameMouse);
+        Assert.IsTrue(defaults.SaveClipboard(true));
+        key.SetValue("ShareClipboard.old", 0);
+        key.SetValue("NativeMouse.old", 1);
+        Store.Initialize("desktop", ["old", "first"]);
+        Assert.IsTrue(Store.ForAccount("old").ShareClipboard);
+        Assert.IsFalse(Store.ForAccount("old").GameMouse);
+        Assert.AreEqual(first.Profile, Store.ForAccount("first").Profile);
+        var next = Store.ForAccount("next");
+        Assert.IsTrue(next.ShareClipboard && next.GameMouse);
+        Assert.IsTrue(Store.RestoreDefaults("first"));
+        Assert.AreEqual(next.Profile, Store.ForAccount("first").Profile);
+        Assert.IsFalse(Store.ForAccount("old").GameMouse);
     }
 
     /// <summary>默认值只影响后来创建的身份，已有主桌面、管理员和标准账户各自保留选择。</summary>
@@ -150,13 +246,23 @@ public sealed class AccountPreviewPreferencesTests
         Store.Initialize("desktop", ["admin", "standard"]);
         var legacy = new PreviewPreferences(_key);
         Assert.IsTrue(legacy.SaveOpenSettingsKey(Keys.F8));
+        Assert.IsTrue(legacy.SaveWatchModeKey(Keys.F9));
+        Assert.IsTrue(legacy.SaveGameMouseKey(Keys.F10));
+        using var oldKey = Registry.CurrentUser.CreateSubKey(_key);
+        oldKey.SetValue("WatchMode", 1);
+        Assert.IsTrue(legacy.SuppressReminder(mousePause: false));
+        var desktop = Store.ForAccount("desktop").Profile;
         Assert.IsTrue(Store.ForAccount("standard").SaveMuted(false));
         var defaults = Store.ReadDefaults() with { Width = 1280, Height = 800, GameMouse = true };
         Assert.IsTrue(Store.SaveDefaults(defaults));
         Assert.IsTrue(Store.RestoreDefaults("admin"));
         Assert.AreEqual(defaults, Store.ForAccount("admin").Profile);
         Assert.IsFalse(Store.ForAccount("standard").Muted);
-        Assert.AreEqual(Keys.F8, new PreviewPreferences(_key).OpenSettingsKey);
+        Assert.AreEqual(desktop, Store.ForAccount("desktop").Profile);
+        var global = new PreviewPreferences(_key);
+        Assert.AreEqual((Keys.F8, Keys.F9, Keys.F10), (global.OpenSettingsKey, global.WatchModeKey, global.GameMouseKey));
+        Assert.AreEqual(1, oldKey.GetValue("WatchMode"));
+        Assert.IsTrue(global.HideWatchClickReminder);
         Assert.IsTrue(Store.RemoveAccount("standard"));
         Assert.AreEqual(defaults, Store.ForAccount("new-standard-sid").Profile);
         Store.Initialize("desktop", ["admin"]);

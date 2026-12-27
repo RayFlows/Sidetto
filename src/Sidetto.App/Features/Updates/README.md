@@ -4,7 +4,7 @@
 
 ## 假如 Sidetto 打不开了呢？
 
-在开始菜单里搜「Sidetto 修复工具」，或者直接双击安装目录里的 `Sidetto.Updater.exe`。假如丢的是这个文件，您还可以在 Sidetto 的「高级设置」里点「检查并修复」。这两个入口打开的是[同一个窗口](./RepairWindow.cs)，用的是 Windows 自带的字体。
+在开始菜单里搜「Sidetto 修复工具」，或者直接双击安装目录里的 `Sidetto.Updater.exe`。假如丢的是这个文件，您还可以在 Sidetto 的「通用设置」里点「检查并修复」。这两个入口打开的是[同一个窗口](./RepairWindow.cs)，用的是 Windows 自带的字体。
 
 [InstallationRepair.cs](./InstallationRepair.cs) 会根据当前版本去取[安装文件清单](../../../../packaging/feed/README.md#安装文件清单怎么留)，验签后逐个核对程序、字体和许可文件。连不上服务器或者有文件读不了时，会提示检查未完成。检查通过就可以关掉窗口了。
 
@@ -24,7 +24,7 @@
 2. [ReleaseUpdateWindow.cs](./ReleaseUpdateWindow.cs) 显示更新内容和下载来源。选好来源以后，[UpdateDownload.cs](./UpdateDownload.cs) 会检查发布清单的签名，再核对下载下来的安装包和清单里的 SHA-256 是否一致。
 3. **下载完成之后，您还可以继续用 Sidetto。** 点了安装，主窗口才会通过 [UpdateHandoff.cs](./UpdateHandoff.cs) 核对当前安装位置、目录权限和文件占用，再启动更新器。如果这个窗口还连着子会话，会先问您要不要「断开连接并更新」。
 4. 确认之后，[UpdateDisconnect.cs](./UpdateDisconnect.cs) 取消待处理的音频重连，等 RDP 断开。主窗口关闭后，更新器收到安装通知，等原进程退出，再调用[安装程序](../../../../packaging/windows/Sidetto.iss)。子会话会保留。
-5. 更新器重新读取 [Windows 的安装记录](./DesktopRestart.cs)，核对版本和启动位置。个人版迁到全机目录后，会从新的目录打开 Sidetto。如果您想自己换位置，可以直接双击安装包。
+5. 首次从个人安装迁到全机安装时，可以在向导中选择新位置。更新器重新读取 [Windows 的安装记录](./DesktopRestart.cs)，核对版本后从新位置打开 Sidetto。后续应用内更新会沿用这个位置。以后还想换位置时，可以直接双击安装包。
 
 假如您安装时选了「继续使用这个位置」，安装成功后会把这次确认记在全机安装记录里。更新和修复会重新[检查目录](../../../../packaging/windows/DirectoryGuard.cs)。位置和相关上级文件夹的权限没变，就不用再选一次。需要重新确认时，请双击安装包。详见[安装到哪里](../../../../packaging/windows/README.md#安装到哪里)。
 

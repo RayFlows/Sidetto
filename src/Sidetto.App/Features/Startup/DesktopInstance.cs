@@ -33,11 +33,17 @@ internal sealed class DesktopInstance : IDisposable
     }
 
     /// <summary>由最终显示窗口的进程创建。用同一账户的普通权限登记，桌面快捷方式也能发出唤回信号。</summary>
-    internal static DesktopInstance? TryAcquire(string name) => StartupUserAccess.AsUser(() =>
+    internal static DesktopInstance? TryAcquire(string name) => Acquire(name, activate: true);
+
+    /// <summary>卸载只检查是否运行，不唤回已有窗口。</summary>
+    internal static DesktopInstance? TryAcquireQuietly(string name) => Acquire(name, activate: false);
+
+    /// <summary>在同一事件的创建操作中判断当前进程是否可以接管。</summary>
+    private static DesktopInstance? Acquire(string name, bool activate) => StartupUserAccess.AsUser(() =>
     {
         var activation = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool first);
         if (first) return new DesktopInstance(activation);
-        using (activation) activation.Set();
+        using (activation) { if (activate) activation.Set(); }
         return null;
     });
 

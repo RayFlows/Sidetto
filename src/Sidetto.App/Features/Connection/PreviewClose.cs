@@ -6,19 +6,29 @@ using Sidetto.Core.Sessions;
 
 namespace Sidetto.App;
 
-/// <summary>决定关闭预览时是否允许注销当前目标。</summary>
+internal enum ExitChoice { Cancel, Keep, SignOut }
+
+/// <summary>子会话编号可以用来提示，但不能单独作为注销授权。</summary>
+internal readonly record struct CloseTarget(bool Active, SessionId? Child, bool Verified = false)
+{
+    internal bool CanSignOut => Verified && Child is { Value: > 0 };
+}
+
 internal static class PreviewClose
 {
-    /// <summary>首页只提醒保留的子会话。已连接的窗口在确认注销前后还需核对同一个目标。</summary>
-    internal static bool Confirm(Func<(bool Active, SessionId? Target)> read,
-        Func<SessionId?, bool> ask, Action<SessionId> logoff, Func<SessionId, bool> askKeep)
+    /// <summary>保留时只关闭应用。只有明确选择注销、而且弹窗前后目标和状态都一致才提交注销。</summary>
+    internal static bool Confirm(Func<CloseTarget> read, Func<CloseTarget, ExitChoice> ask, Action<SessionId> logoff)
     {
         var before = read();
-        if (!before.Active) return before.Target is not { } background || askKeep(background);
-        if (!ask(before.Target)) return false;
-        if (before.Target is not { } id) return true;
-        if (read() != before) throw new InvalidOperationException(UiText.CloseStateChanged);
-        logoff(id);
-        return true;
+        if (!before.Active && before.Child == null) return true;
+        switch (ask(before))
+        {
+            case ExitChoice.Keep: return true;
+            case ExitChoice.SignOut when before.CanSignOut && before.Child is { } id:
+                if (read() != before) throw new InvalidOperationException(UiText.CloseStateChanged);
+                logoff(id);
+                return true;
+            default: return false;
+        }
     }
 }

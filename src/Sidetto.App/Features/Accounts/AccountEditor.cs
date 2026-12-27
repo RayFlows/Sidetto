@@ -11,20 +11,24 @@ internal sealed class AccountEditor : PaperScrollPage
     private readonly SettingsInputRow _nameRow;
     private readonly PaperCommandButton _reset;
     private readonly SettingsSwitch _remember;
+    private readonly SettingsSwitch _remote;
+    private readonly SettingsList _remoteRow = new(10);
+    private readonly SettingsCaption _remoteHint;
     private readonly AccountChoice _admin, _standard;
     private readonly SettingsCaption _error;
     private readonly PaperCommandButton _submit;
     private readonly bool? _original;
     private readonly Func<string, string?> _validate;
     private readonly Func<string, string, bool> _confirm;
-    private readonly Action<bool, WindowsChildSessionCredentials?, bool> _apply;
+    private readonly Action<bool, WindowsChildSessionCredentials?, bool, bool> _apply;
     private bool? _role;
     private bool _custom, _suggesting;
     private bool Creating => _original == null;
 
     /// <summary>未选择类型时不默认授予权限；更改类型时锁定原名。</summary>
     internal AccountEditor(Font font, Font small, Font heading, Font symbols, string? existing, bool? original,
-        Func<string, string?> validate, Func<string, string, bool> confirm, Action<bool, WindowsChildSessionCredentials?, bool> apply, LocalProfile? occupied = null)
+        Func<string, string?> validate, Func<string, string, bool> confirm,
+        Action<bool, WindowsChildSessionCredentials?, bool, bool> apply, LocalProfile? occupied = null)
     {
         _role = _original = original;
         _validate = validate;
@@ -61,6 +65,11 @@ internal sealed class AccountEditor : PaperScrollPage
         }
         stack.Controls.Add(_admin);
         stack.Controls.Add(_standard);
+        _remote = new SettingsSwitch(UiText.RemoteLogon, font);
+        _remoteRow.AddRow(_remote);
+        _remoteHint = SettingsCaption.Footnote(UiText.RemoteLogonHint, small);
+        stack.Controls.Add(_remoteRow);
+        stack.Controls.Add(_remoteHint);
         var save = new SettingsList(10) { Visible = Creating };
         _remember = new SettingsSwitch(UiText.StoreHere, font) { Checked = true };
         save.AddRow(_remember);
@@ -88,6 +97,8 @@ internal sealed class AccountEditor : PaperScrollPage
     private void Choose(bool? role)
     {
         _role = role;
+        _remoteRow.Visible = _remoteHint.Visible = Creating && role == false;
+        if (role != false) _remote.Checked = false;
         if (_admin.Enabled) _admin.Present(UiText.Administrator, UiText.RoleAdminHint, role == true);
         if (_standard.Enabled) _standard.Present(UiText.StandardRole, UiText.RoleStandardHint, role == false);
         if (Creating && !_custom) Suggest();
@@ -129,9 +140,11 @@ internal sealed class AccountEditor : PaperScrollPage
         if (!_submit.Enabled || _role is not bool admin) return;
         _eye.SetRevealed(false);
         string name = _name.Text;
-        if (!_confirm(Confirmation(name, Creating, admin), _submit.Text) || IsDisposed || _role != admin || _name.Text != name) return;
+        bool allow = Creating && !admin && _remote.Checked;
+        if (!_confirm(Confirmation(name, Creating, admin, allow), _submit.Text) || IsDisposed ||
+            _role != admin || _name.Text != name || allow != _remote.Checked) return;
         using var credential = Creating ? CredentialInputDialog.ReadFields(_name, Environment.MachineName, _password) : null;
-        _apply(admin, credential, _remember.Checked);
+        _apply(admin, credential, _remember.Checked, allow);
     }
 
     /// <summary>权限说明完整展开，取消保持为默认动作。</summary>
@@ -143,11 +156,12 @@ internal sealed class AccountEditor : PaperScrollPage
     }
 
     /// <summary>将账户名、类型、操作范围和远程登录影响分行呈现。</summary>
-    internal static string Confirmation(string name, bool creating, bool admin)
+    internal static string Confirmation(string name, bool creating, bool admin, bool allow = false)
     {
         string summary = string.Format(creating ? UiText.ConfirmLocalCreate : UiText.ConfirmLocalChange, name,
             admin ? UiText.Administrator : UiText.StandardRole);
-        string scope = admin ? UiText.AdminGrant : (creating ? "" : UiText.RemoveAdmin + "\n") + UiText.StandardGrant;
+        string scope = admin ? UiText.AdminGrant : creating && allow ? UiText.RemoteLogonScope :
+            (creating ? "" : UiText.RemoveAdmin + "\n") + UiText.StandardGrant;
         return summary + "\n\n" + scope;
     }
 

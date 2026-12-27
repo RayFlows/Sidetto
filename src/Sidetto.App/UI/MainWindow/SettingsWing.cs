@@ -45,7 +45,7 @@ internal sealed class SettingsWing : Form
     /// <summary>外侧栏有独立的活动窗口，恢复焦点时和主窗内的设置页共用同一规则。</summary>
     protected override void WndProc(ref Message message)
     {
-        ParchmentPreviewForm.PrepareDrawerActivation(this, message);
+        BronzeFramedForm.PrepareDrawerActivation(this, message);
         base.WndProc(ref message);
     }
 

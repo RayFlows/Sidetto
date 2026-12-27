@@ -14,7 +14,8 @@ internal sealed class WorkspaceProgressDialog : Form
     private Exception? _error;
     private bool _completed;
 
-    internal WorkspaceProgressDialog()
+    /// <summary>切换目录和直接导入共用进度窗口，标题区分当前执行的操作。</summary>
+    internal WorkspaceProgressDialog(WorkspaceTransferMode? import = null)
     {
         Program.ApplyIdentity(this);
         Text = Program.DisplayName;
@@ -37,7 +38,13 @@ internal sealed class WorkspaceProgressDialog : Form
         for (int i = 0; i < grid.RowCount; i++) grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _heading = new Label
         {
-            Text = UiText.WorkspaceProgressTitle, Font = TheatreTypography.Create(15, FontStyle.Bold),
+            Text = import switch
+            {
+                WorkspaceTransferMode.Copy => UiText.WorkspacePhaseCopying,
+                WorkspaceTransferMode.Move => UiText.WorkspacePhaseMoving,
+                _ => UiText.WorkspaceProgressTitle,
+            },
+            Font = TheatreTypography.Create(15, FontStyle.Bold),
             AutoSize = true, Margin = Padding.Empty, UseMnemonic = false,
         };
         _status = new Label { Text = UiText.WorkspaceLoading, AutoSize = true, Margin = new Padding(0, 10, 0, 0), UseMnemonic = false };

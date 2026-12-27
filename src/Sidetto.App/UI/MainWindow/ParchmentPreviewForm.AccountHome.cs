@@ -11,7 +11,7 @@ internal sealed partial class ParchmentPreviewForm
     private readonly bool _accountHome;
     private HomePage _homePage;
     private Action? _returnFromCreate;
-    private bool _homeSaved, _homeAttempt, _homeLive, _homeLayoutBusy;
+    private bool _homeSaved, _homeLive, _homeLayoutBusy;
     private string? _homeFailure;
     private PaperSurface _shell = null!;
     private Panel _rail = null!, _homeBody = null!, _desk = null!;
@@ -29,7 +29,6 @@ internal sealed partial class ParchmentPreviewForm
     private SessionId? _wallpaperSession;
     private int _wallpaperGeneration;
     private bool IsAccountPage => _homePage == HomePage.Desktop || _tabs.ContainsKey(_homePage);
-    private bool _showingPreview;
 
     /// <summary>以客户端自身的纸面、字体和按钮组装桌面页。侧栏与内容区各自布局。</summary>
     private Panel BuildAccountShell()
@@ -69,12 +68,12 @@ internal sealed partial class ParchmentPreviewForm
         foreach (var (page, title) in new[] { (HomePage.Display, UiText.HomeConnection), (HomePage.Credentials, UiText.HomeLogin),
             (HomePage.Startup, UiText.HomeStartup), (HomePage.Assistant, UiText.HomeAssistant) })
         {
-            var tab = new HomeLink(title, _bodyFont, _drawerArrowFont, _labelFont, HomeIcon.None, (_, _) => GoHome(page), HomeLink.Style.Section);
+            var tab = new HomeLink(title, _bodyFont, _drawerArrowFont, _labelFont, HomeIcon.None, (_, _) => GoHome(page, clickedTab: true), HomeLink.Style.Section);
             _tabs.Add(page, tab);
             _contentSurface.Controls.Add(tab);
         }
         _desk = new Panel { BackColor = Color.Transparent };
-        _tile = new SessionTile(_bodyFont, _labelFont, EnterFromTile, (_, _) => ResumeDesktop(true));
+        _tile = new SessionTile(_bodyFont, _labelFont, EnterFromTile, EnterFromTile);
         _connectButton = _tile;
         _endConnection = MakePaperCommand(UiText.Disconnect, DisconnectPreview);
         _homeSignOut = MakePaperCommand(UiText.SignOutChild, LogoffChildSession);
@@ -209,7 +208,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>将侧栏底色和正文纸纹延续到整块首页与铜框共用的内沿，纹理原点与正文一致。</summary>
-    internal void PaintHomePaper(Graphics graphics, GraphicsPath inner)
+    public void PaintHomePaper(Graphics graphics, GraphicsPath inner)
     {
         int split = _shell.Left + _contentSurface.Left;
         var state = graphics.Save();
@@ -287,7 +286,6 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>重新绑定前释放上个账户的编辑器，避免把旧页面的操作应用给另一个身份。</summary>
     private void PresentHomeAccount()
     {
-        _homeFailure = null;
         for (int i = 0; i < _accountLinks.Count; i++)
         {
             var link = _accountLinks[i];
@@ -305,27 +303,35 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>固定入口直接切页；编辑器和偏好详情通过同一个宿主装载，避免重新创建 RDP。</summary>
-    private void GoHome(HomePage page)
+    private void GoHome(HomePage page, bool clickedTab = false)
     {
         if (_shell == null || _shell.IsDisposed) return;
         if (page == HomePage.Display)
         {
             SetDrawerOpen(false, animate: false);
-            // 后台最小化时不布局抽屉，首页仍要立即接回同一份设置。
-            HostConnectionOptions(false);
         }
         if (page == _homePage && _drawerChild != null) return;
         if (page == HomePage.Credentials) { ManageCredentials(_credentialsRow, EventArgs.Empty); return; }
-        if (page == HomePage.Startup && _administrator == true && !_restricted)
+        if (page == HomePage.Startup && _access.DesktopStartup(_administrator == true))
         {
             OpenStartupInventory(this, EventArgs.Empty);
             return;
         }
-        if (page == HomePage.Startup)
-            _startupHint.Text = _restricted ? UiText.HomeStartupUnavailable : AdministratorPrivilegeHint;
-        if (page == HomePage.Assistant && !_restricted)
+        if (page == HomePage.Startup && _access.Independent && _administrator == true && _independentAgentInstalled)
         {
-            OpenPreferencePage(_tabs[page], content => { AddAssistantSettings(content); AddRemoteSettings(content); });
+            OpenIndependentStartup(clickedTab);
+            return;
+        }
+        if (page == HomePage.Startup)
+            _startupHint.Text = !_access.Verified ? UiText.OwnerMismatch :
+                _administrator != true ? AdministratorPrivilegeHint : UiText.IndependentStartupInstall;
+        if (page == HomePage.Assistant && AssistantAvailable)
+        {
+            OpenPreferencePage(_tabs[page], content =>
+            {
+                AddAssistantSettings(content);
+                if (_access.DesktopAgent) AddRemoteSettings(content);
+            });
             return;
         }
         if (page == HomePage.General) RefreshDefaults();
@@ -395,7 +401,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_homePage == HomePage.Create && _returnFromCreate != null)
         {
             // 身份、角色或会话归属有变化时，轮询会关闭编辑器，旧入口不再适用。
-            RefreshSessionStatus();
+            RefreshSessionNow();
             if (_homePage == HomePage.Create) _returnFromCreate();
             return;
         }
@@ -482,15 +488,20 @@ internal sealed partial class ParchmentPreviewForm
             !blocked && _displaySession is { } id ? string.Format(UiText.HomeSession, id.Value) : UiText.HomeWindows,
             _homeLive, retained || _homeLive);
         _tile.Enabled = !busy && !blocked;
-        _tile.Watch.Enabled = _desktopReady;
+        _tile.Watch.Enabled = _tile.Enabled && (!_homeLive || _desktopReady);
         _accountNotice.ForeColor = blocked || _homeFailure != null ? StatusErr : TextMuted;
         _accountNotice.Text = blocked ? _accounts.Problem ?? UiText.OwnerMismatch : _homeFailure ??
             (unavailable ? UiText.HomeCheckHint : busy ? status : _homeLive ? "" : retained ? UiText.HomeRetained : _homeSaved ? UiText.HomeSaved : UiText.HomePassword);
         _accountNotice.Visible = _accountNotice.Text.Length > 0;
         _restoreRow.Enabled = !retained && !busy && !_homeLive && !blocked;
-        _sizeHint.Visible = retained;
-        _inputHint.Text = _restricted ? UiText.HomeInputUnavailable : UiText.HomeClipboardHint;
-        _inputHint.Visible = _restricted || _homeLive;
+        foreach (var (sizeHint, inputHint) in _viewHints)
+        {
+            sizeHint.Visible = retained;
+            inputHint.Text = _access.Independent ? (_independentAgentInstalled ? UiText.IndependentMouseLive :
+                UiText.IndependentMouse + " " + UiText.IndependentMouseInstall) :
+                _access.DesktopAgent ? UiText.HomeClipboardHint : UiText.OwnerMismatch;
+            inputHint.Visible = !_access.DesktopAgent || _homeLive;
+        }
         if (layout) ArrangeHome();
     }
 
@@ -538,11 +549,20 @@ internal sealed partial class ParchmentPreviewForm
         SessionWallpaper.Remember(_settingsKey, sid, false);
     }
 
-    /// <summary>环境未就绪时直达检查表；可连接时仍由原有入口复核账户和凭据。</summary>
+    private bool _watchRequest;
+    private bool _watchOnSubmit;
+
+    /// <summary>只清除本次点击的临时选择。已提交的连接和凭据页分别持有自己的选择。</summary>
+    private void ResetEntryMode() => _watchRequest = false;
+
+    /// <summary>环境未就绪时直达检查表；观看与操作共用同一条账户和凭据核验路径。</summary>
     private void EnterFromTile(object? sender, EventArgs e)
     {
-        if (_homeLive) { ResumeDesktop(false); return; }
+        bool watch = sender == _tile.Watch;
+        if (_homeLive) { ResumeDesktop(watch); return; }
         if (!ConnectionEnvironmentReady) { GoHome(HomePage.Checks); return; }
-        ConnectPreview(sender, e);
+        _watchRequest = watch;
+        try { ConnectPreview(sender, e); }
+        finally { ResetEntryMode(); }
     }
 }

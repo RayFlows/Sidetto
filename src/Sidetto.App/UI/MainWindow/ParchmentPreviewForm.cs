@@ -7,7 +7,7 @@
  *
  * 安全边界：
  *   - 保存前交给 Windows 验证，保存项由当前用户的 Windows 凭据管理器保管，连接时交给本机 RDP 控件。
- *   - 关闭预览只收起画面；退出应用时确认注销目标，由 Windows 再核对父子关系。
+ *   - 关闭预览与退出首页分别处理。注销前重新核对请求、身份及父子关系。
  *   - 不在标题、日志或控件 Text 中暴露密码。
  */
 
@@ -25,7 +25,7 @@ using Sidetto.Windows.RemoteDesktop;
 namespace Sidetto.App;
 
 /// <summary>羊皮纸剪纸风格的子会话预览窗口。</summary>
-internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
+internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewWindowCommands
 {
     private static readonly Color CardLight   = Color.FromArgb(244, 238, 224);
     private static readonly Color TextOnLight = Color.FromArgb(72,  48,  48);  // 浅底文字
@@ -36,12 +36,11 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     // ── 服务 ─────────────────────────────────────────────────────────────
     private readonly ISessionInspector _sessionInspector;
     private readonly Func<Task> _enableChildSessions;
-    private readonly Action<WindowsChildSessionCredentials?> _requestPreviewConnection;
-    private readonly CredentialConnectionGuide _credentialGuide;
+    private readonly ConnectionLogin _login;
     private readonly Func<(CredentialChoice Choice, bool Remember)> _askLoginMethod;
-    private readonly WindowsChildSessionTerminator _sessionTerminator = new();
     private readonly AccountVault _vault;
     private readonly Func<PaperDialog, DialogResult> _showAccountDialog;
+    private readonly Action<string, string> _showError;
     private readonly bool _registerDesktopKeys;
     private readonly CredentialSaveCheck _credentialCheck;
     private readonly string _settingsKey;
@@ -51,8 +50,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     private IPreviewPreferences _connectionPreferences;
     private readonly ChildSessionPreviewPanel _previewPanel;
     private readonly PreviewHostWindow? _previewHost;
-    // 账户主页保持纯品牌标题；连接状态标题只给独立的 RDP 画面窗口。
-    private string _rdpCaption = Program.DisplayName;
     private readonly System.Windows.Forms.Timer _refreshTimer = new();
 
     // ── UI 控件引用 ───────────────────────────────────────────────────────
@@ -80,10 +77,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     private Button? _drawerBack;
     private Button? _disconnectCommand, _logoffCommand;
     private SettingsComboBox? _resolutionSelector;
-    private TextBox?         _customWidthSelector;
-    private TextBox?         _customHeightSelector;
     private SettingsComboBox? _scalingModeSelector;
-    private CheckBox?        _preserveAspectRatioToggle;
     private CheckBox?        _muteAudioToggle;
     private SettingsSwitch?  _relativeMouseToggle;
     private ActivityLogView? _eventLog;
@@ -94,7 +88,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     private bool _refreshInProgress;
     private PreviewSharing _sharing = null!;
     private PreviewProgress? CurrentProgress => _remoteControl.Progress;
-    private bool _awaitingReconnect;
+    private bool _awaitingReconnect { get => _coordinator.Recovering; set => _coordinator.Recovering = value; }
     private bool _childNeedsUnlock;
     private bool _synchronizingDisplaySettings;
     private string _lastVerifiedChild = string.Empty;
@@ -117,12 +111,15 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         Action<string>? openFolder = null, bool pollSessions = true, ISessionInspector? sessionInspector = null,
         Func<Task>? enableChildSessions = null, ReleaseUpdateFeed? updateFeed = null, string settingsKey = StartupElevation.SettingsKey,
         Action<WindowsChildSessionCredentials?>? requestPreviewConnection = null,
-        StartupInventory? startupInventory = null, Func<(CredentialChoice Choice, bool Remember)>? askLoginMethod = null,
+        IStartupInventory? startupInventory = null, Func<(CredentialChoice Choice, bool Remember)>? askLoginMethod = null,
         IRemoteControlProvider? remoteProvider = null, CredentialSaveCheck? credentialCheck = null,
         Func<RemoteAppInstallations>? readRemoteApps = null, ILocalAccounts? localAccounts = null,
         AccountVault? vault = null, bool registerDesktopKeys = true,
         Func<PaperDialog, DialogResult>? showAccountDialog = null,
-        ISharedWorkspaceService? workspace = null, bool accountHome = false)
+        ISharedWorkspaceService? workspace = null, bool accountHome = false,
+        Action<string, string>? showError = null, Action<SessionId>? signOutSession = null,
+        Func<DateTime, DateTime, CancellationToken, EarlyFailure, Task<bool>>? checkFailure = null,
+        bool? independentAgentInstalled = null)
     {
         _accountHome = accountHome;
         _updates = updateFeed ?? ReleaseUpdateFeed.FromBuild();
@@ -140,6 +137,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
             ? Path.Combine(UserDataMigration.Root, "StartupInventory")
             : Path.Combine(logDirectory, "StartupInventory"));
         _watchSessionChanges = pollSessions && sessionInspector is null;
+        _independentAgentInstalled = accountHome && (independentAgentInstalled ?? (_watchSessionChanges && IndependentSessionAgent.Installed()));
         if (_watchSessionChanges && typeof(Program).Assembly == System.Reflection.Assembly.GetEntryAssembly())
             _assistant = new AssistantLink(AppendLog, new WindowsChildSessionProcessLauncher());
         ReadAssistantSettings();
@@ -149,17 +147,31 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         ReadRemoteSettings();
         _sessionInspector = sessionInspector ?? new WindowsSessionInspector();
         _enableChildSessions = enableChildSessions ?? ChildSessionEnableCommand.EnableAsync;
-        _requestPreviewConnection = requestPreviewConnection ?? (credentials =>
+        _coordinator = new(_accounts, _sessionInspector, new RdpConnectionTransport(_previewPanel.PreviewControl, requestPreviewConnection),
+            signOutSession ?? new WindowsChildSessionTerminator().LogoffCurrentChildSession,
+            checkFailure ?? (_watchSessionChanges ? ChildConnectionFailure.CheckAsync : null), OpenChildBroker,
+            checkUnlock: _watchSessionChanges && _accountHome ? UnlockFailure.CheckAsync : null);
+        _connection = _coordinator.State;
+        _connection.Changed += state =>
         {
-            if (_expectedSession is { } bound) _previewPanel.PreviewControl.ReconnectPreview(bound, credentials);
-            else _previewPanel.PreviewControl.ConnectPreview(credentials);
-        });
+            if (state.Active || !_access.Independent || !_assistantChild.HasValue) return;
+            _ = _assistant?.StopAsync();
+            _assistantChild = null;
+        };
+        _childShortcut = new(() => _recording == null && HasPreviewFocus() ? CurrentInputTarget() : null);
         _vault = vault ?? AccountVault.Windows(credentialStore);
         _showAccountDialog = showAccountDialog ?? (dialog => dialog.ShowDialog(DialogHost));
+        _showError = showError ?? ((title, message) => PaperDialog.Tell(DialogHost, title, message, error: true));
         _credentialCheck = credentialCheck ?? new();
-        _credentialGuide = new(settingsKey);
+        _login = new(_accounts, _vault, new CredentialConnectionGuide(settingsKey));
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
         _activityLog = new(logDirectory, openFolder, AppendLogLine);
+        _coordinator.Log += AppendLog;
+        if (_accountHome)
+        {
+            _coordinator.Failure += PresentFailure;
+            _coordinator.UnlockDenied += QueueUnlockHelp;
+        }
         _sharedWorkspace = workspace ?? CreateDefaultWorkspaceService();
         Program.ApplyIdentity(this);
         BackColor = BronzeWindowFrame.OuterInk;
@@ -173,12 +185,13 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         BuildWindowFrame();
         if (_accountHome)
         {
-            _previewHost = new PreviewHostWindow(this);
+            _previewHost = new PreviewHostWindow(this, Size, MinimumSize);
+            _sessionWindow = new(ShowSessionWindow, HideSessionWindow);
             WindowSizeMemory.Attach(_previewHost, settingsKey, "SessionWindowSize");
             FixHomeSize(work);
         }
         BuildLayout();
-        _previewPanel.PreviewControl.ConnectionNotice += OnRdpNotice;
+        _coordinator.Notice += OnRdpNotice;
         InitializePreviewInput();
         RefreshPrivilegeCheck();
         BindBackgroundClicks(this);
@@ -191,12 +204,12 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
             RefreshSessionStatus();
             if (_updates.ProjectFeed is { } feed) _ = CheckProjectNoticeAsync(feed);
             if (_startupUpdates?.Checked == true) _ = CheckUpdatesAsync(startup: true);
-            if (!_restricted && _administrator == true && _startupInventory.Preferences().OnLaunch) _ = ScanStartupItemsAsync();
+            if (_access.DesktopStartup(_administrator == true)) _ = InitializeStartupInventoryAsync();
         };
         if (pollSessions) ConfigureRefreshTimer();
         string privilege = _administrator switch { true => UiText.Administrator, false => UiText.StandardUser, null => UiText.AdminUnknown };
         AppendLog(string.Format(UiText.AppStarted, Program.DisplayName, _updates.Current.Text, Environment.OSVersion.Version, privilege));
-        RefreshSessionStatus();
+        RefreshSessionNow();
 
         FormClosed += (_, _) =>
         {
@@ -208,7 +221,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
             _refreshTimer.Dispose();
             _commandHints.Dispose();
             // 预览窗在主窗 Dispose 之前关闭，先停止接收控件释放时的断开通知。
-            _previewPanel.PreviewControl.ConnectionNotice -= OnRdpNotice;
+            _coordinator.Dispose();
             _previewHost?.CloseFromOwner();
         };
     }
@@ -443,69 +456,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         return button;
     }
 
-    /// <summary>在纸面设置栏中建立实际的分辨率、缩放、比例与声音控件。</summary>
-    private Panel BuildCompactSettingsPanel(SettingsList? input = null)
-    {
-        SettingsList p = new();
-
-        // 分辨率
-        _resolutionSelector = new PaperComboBox(UiText.RemoteResolution)
-        {
-            Font = _bodyFont,
-        };
-        _resolutionSelector.Items.AddRange(
-            RemoteDesktopResolution.Common
-                .Select(r => (object)new ResolutionOption(r.ToString(), r))
-                .Append(new ResolutionOption(UiText.Custom, null))
-                .ToArray());
-        p.AddRow(_resolutionSelector);
-
-        _customWidthSelector = CreateDimensionInput();
-        _customHeightSelector = CreateDimensionInput();
-        p.AddRow(new SettingsInputRow(UiText.Width, _customWidthSelector, _bodyFont) { Visible = false });
-        p.AddRow(new SettingsInputRow(UiText.Height, _customHeightSelector, _bodyFont) { Visible = false });
-
-        // 缩放
-        _scalingModeSelector = new PaperComboBox(UiText.Scaling)
-        {
-            Font = _bodyFont,
-        };
-        _scalingModeSelector.Items.AddRange(
-        [
-            new ScalingModeOption(UiText.FitWindow,    PreviewScalingMode.Adaptive),
-            new ScalingModeOption(UiText.ActualSize, PreviewScalingMode.OneToOne),
-        ]);
-        p.AddRow(_scalingModeSelector);
-
-        _preserveAspectRatioToggle = new SettingsSwitch(UiText.KeepAspect, _bodyFont) { Checked = true };
-        p.AddRow(_preserveAspectRatioToggle);
-
-        _muteAudioToggle = new SettingsSwitch(UiText.Mute, _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.Mute, UiText.MuteTip));
-        p.AddRow(_muteAudioToggle);
-        var clipboard = new SettingsSwitch(UiText.ShareClipboard, _bodyFont,
-            new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.ShareClipboard, UiText.ClipboardTip));
-        input ??= p;
-        input.AddRow(clipboard);
-        _sharing = new(_previewPanel.PreviewControl, _previewPreferences, _muteAudioToggle, clipboard,
-            (message, level) => AppendLog(message, level));
-        var mouseInfo = new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.GameMouseHelp,
-            UiText.FrameGeneration);
-        _relativeMouseToggle = new SettingsSwitch(UiText.GameMouse, _bodyFont, mouseInfo)
-            { Checked = _previewPreferences.GameMouse };
-        _commandHints.SetToolTip(_relativeMouseToggle, UiText.MouseTip);
-        _relativeMouseToggle.CheckedChanged += ChangeRelativeMouse;
-        input.AddRow(_relativeMouseToggle);
-
-        // 注册变更事件
-        _resolutionSelector.ConfirmedItemChanged += ChangeDisplaySettings;
-        _scalingModeSelector.ConfirmedItemChanged += ChangeDisplaySettings;
-        _preserveAspectRatioToggle.CheckedChanged  += ChangeDisplaySettings;
-
-        SynchronizeDisplaySettingsControls(_previewPanel.Settings, _previewPreferences.CustomResolution);
-        return p;
-    }
-
     /// <summary>开关和快捷键共用一次保存。连接前的选择在子会话核验后执行。</summary>
     private void ChangeRelativeMouse(object? sender, EventArgs e)
     {
@@ -589,7 +539,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         {
             _assistantRow = new SettingsActionRow(UiText.ShowAssistant, _bodyFont, (_, _) =>
             {
-                if (!_restricted && AssistantEnabled && _desktopReady) _assistant?.RequestOpen();
+                if (AssistantEnabled && _desktopReady) _assistant?.RequestOpen();
             }) { Enabled = false };
             commands.AddRow(_assistantRow);
         }
@@ -630,7 +580,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
         account.SetColumnSpan(_workspaceRow, 2);
         options.Controls.Add(account);
         options.Controls.Add(SectionHeading(Program.DisplayName));
-        AddStartupPermissionSetting(options);
         SettingsList preferences = new(topGap: SectionGap);
         preferences.AddRow(BuildLanguageSelector());
         preferences.AddRow(CreatePreferenceEntry(UiText.GlobalShortcuts, AddSettingsHotkey));
@@ -678,7 +627,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     }
 
     /// <summary>只释放设置输入行的编辑焦点，文本框和数字框随后都可通过点击或 Tab 再次进入。</summary>
-    internal void ReleaseFieldFocus()
+    public void ReleaseFieldFocus()
     {
         Form host = DialogHost;
         for (Control? current = host.ActiveControl; current != null; current = current.Parent)
@@ -687,455 +636,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
             host.ActiveControl = null;
             return;
         }
-    }
-
-    /// <summary>优先使用已保存的凭据。需要配置时转到高级设置的登录凭据页，由用户另行发起连接。</summary>
-    private void ConnectPreview(object? sender, EventArgs e)
-    {
-        if (CurrentProgress != null || (_drawerChild is InlineCredentialEditor && _credentialCheck.IsChecking)) return;
-        try
-        {
-            RequireDisplayedAccount();
-            using WindowsChildSessionCredentials? saved = _accounts.Check(SelectedStore.Read());
-            if (saved is null)
-            {
-                if (_accounts.Separate) { ManageCredentials(sender, e); return; }
-                switch (_credentialGuide.Choose(_askLoginMethod, message => AppendLog(message, LogLevel.Warning)))
-                {
-                    case CredentialChoice.Configure:
-                        ManageCredentials(sender, e);
-                        break;
-                    case CredentialChoice.Direct:
-                        StartPreviewConnection(null, UiText.CurrentUser);
-                        break;
-                }
-                return;
-            }
-            StartPreviewConnection(saved, UiText.SavedCredentials);
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            ShowError(UiText.ConnectError, ex);
-            RefreshSessionStatus();
-        }
-    }
-
-    /// <summary>先完成侧栏收起和首页重绘，再调用 RDP。错误由主窗口呈现，此时凭据编辑页已释放。</summary>
-    private void StartPreviewConnection(WindowsChildSessionCredentials? credentials, string loginMethod, bool once = false)
-    {
-        RequireDisplayedAccount();
-        _accounts.Check(credentials);
-        if (_accountHome)
-        {
-            if (!ConfirmHomeAccess()) return;
-            RequireDisplayedAccount();
-            _homeFailure = null;
-            _homeAttempt = true;
-            GoHome(HomePage.Desktop);
-        }
-        _singleUseLogin = once;
-        _connectingAccount = _accounts.Selected;
-        _expectedSession = _accounts.Existing;
-        _awaitingReconnect = false;
-        if (_drawerOpen || _drawerMotion.Enabled)
-        {
-            SetDrawerOpen(false, animate: false);
-            _workspace?.Update();
-        }
-        try
-        {
-            AppendLog(string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution));
-            if (AssistantEnabled) _assistant?.RequestOpen();
-            if (!PrepareRemoteControl(credentials != null))
-            {
-                _sharing.Prepare();
-                _requestPreviewConnection(credentials);
-            }
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            CancelRemoteControl();
-            ShowError(UiText.ConnectError, ex);
-        }
-        RefreshSessionStatus();
-    }
-
-    /// <summary>首页、连接提醒与设置行共用此入口。页面已经打开时保留用户正在填写的草稿。</summary>
-    private void ManageCredentials(object? sender, EventArgs e)
-    {
-        try
-        {
-            RequireDisplayedAccount();
-            if (_drawerChild is InlineCredentialEditor { Visible: true }) return;
-            _credentialsFromHome = sender != _credentialsRow;
-            OpenCredentialPage(SelectedStore.HasSavedCredentials());
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            ShowError(UiText.ManageCredentialsError, ex);
-        }
-    }
-
-    /// <summary>在设置侧栏管理当前用户的凭据，保存成功后返回打开凭据的页面。</summary>
-    private void OpenCredentialPage(bool hasSavedCredentials)
-    {
-        if (_settingsDrawer is null || _drawerPages is null) return;
-        if (!_accountHome && !_drawerOpen) SetDrawerOpen(true, animate: false);
-        var target = _accounts.Selected;
-        var original = _accounts.Existing;
-        void VerifyOwner()
-        {
-            ReadAccounts();
-            _accounts.Require(target, original);
-        }
-        var editor = new InlineCredentialEditor(_bodyFont, _labelFont, hasSavedCredentials, _credentialCheck,
-            credentials =>
-            {
-                VerifyOwner();
-                SelectedStore.Save(_accounts.Check(credentials)!);
-                RefreshCredentialCheck();
-                AppendLog(UiText.SavedLocallyUpdated);
-                NavigateBack();
-                RefreshSessionStatus();
-            }, () =>
-            {
-                VerifyOwner();
-                SelectedStore.Delete();
-                RefreshCredentialCheck();
-                AppendLog(UiText.DeletedLocally, LogLevel.Warning);
-            }, target, _accounts.Separate, credentials =>
-            {
-                VerifyOwner();
-                StartPreviewConnection(credentials, UiText.ConnectOnce, once: true);
-            }, credentials =>
-            {
-                VerifyOwner();
-                _accounts.Check(credentials);
-            }, _accountHome ? null : AccountOptions(), retained: _accounts.HasSession,
-            deleteAccount: !_accountHome && _accounts.Separate && !_accounts.HasSession && _accounts.Administrator is bool admin
-                ? () => DeleteAccount(target, admin) : null,
-            loginHeading: _accountHome ? SectionHeading(UiText.Credentials, compact: true) : null,
-            management: _accountHome ? BuildManagement(target) : null);
-        ShowDrawerPage(_credentialsRow!, editor);
-        BindBackgroundClicks(editor);
-    }
-
-    /// <summary>取消自动重连，只断开预览，保留子会话和其中的程序。</summary>
-    private void DisconnectPreview(object? sender, EventArgs e)
-    {
-        if (!_canDisconnect) return;
-        _homeAttempt = false;
-        _awaitingReconnect = false;
-        var preview = _previewPanel.PreviewControl;
-        // 取消交接时只执行用户的断开请求，不重复结束 UU 刚启动的新串流。
-        SessionId? restore = CurrentProgress == null && preview.LoginCompleted ? preview.VerifiedConnectionTarget : null;
-        CancelRemoteControl();
-        _recovery.Cancel();
-        try
-        {
-            if (preview.GetConnectionState() != RdpPreviewConnectionState.Disconnected)
-            {
-                AppendLog(UiText.RequestDisconnect);
-                preview.DisconnectPreview();
-            }
-            RestoreAfterDisconnect(restore);
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            ShowError(UiText.RdpDisconnectError, ex);
-        }
-        RefreshSessionStatus();
-    }
-
-    /// <summary>核对目标并取得用户确认后才请求 Windows 注销子会话。</summary>
-    private void LogoffChildSession(object? sender, EventArgs e)
-    {
-        if (!_canLogoff) return;
-        try
-        {
-            var child = _sessionInspector.TryGetChildSession();
-            if (child is not { IsChildSession: true, StateQueryError: null } ||
-                child.Id == _sessionInspector.GetCurrentSession().Id) return;
-            if (_previewPanel.PreviewControl.GetConnectionState() != RdpPreviewConnectionState.Disconnected &&
-                _previewPanel.PreviewControl.VerifiedConnectionTarget != child.Id)
-                throw new InvalidOperationException(UiText.TargetChanged);
-            RequireDisplayedAccount();
-            var account = _accounts.Selected;
-            _accounts.Require(account, child.Id);
-            using var dialog = new PaperDialog(Program.DisplayName, string.Format(UiText.SignOutId, child.Id.Value),
-                string.Format(UiText.AccountSignOut, account.Name));
-            dialog.AddConfirmation(UiText.SignOutChild);
-            if (_showAccountDialog(dialog) != DialogResult.OK) return;
-            _awaitingReconnect = false;
-            CancelRemoteControl();
-            _recovery.Cancel();
-            SignOutVerified(account, child.Id);
-            NavigateBack();
-            AppendLog(string.Format(UiText.SignOutAccepted, child.Id.Value), LogLevel.Warning);
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            ShowError(UiText.SignOutError, ex);
-        }
-        RefreshSessionStatus();
-    }
-
-    // ── 操作：显示设置 ───────────────────────────────────────────────────
-    /// <summary>建立右对齐的像素输入框。用户可逐位输入或粘贴，回车或离开时才校验并应用。</summary>
-    private TextBox CreateDimensionInput()
-    {
-        TextBox field = new() { BorderStyle = BorderStyle.None, TextAlign = HorizontalAlignment.Right, ImeMode = ImeMode.Disable };
-        field.Leave += CommitDimension;
-        field.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode != Keys.Enter) return;
-            e.SuppressKeyPress = true;
-            CommitDimension(field, EventArgs.Empty);
-        };
-        return field;
-    }
-
-    /// <summary>校验单边像素值。非法输入恢复当前生效的尺寸，并在该字段提示允许的范围。</summary>
-    private void CommitDimension(object? sender, EventArgs e)
-    {
-        if (_synchronizingDisplaySettings || sender is not TextBox field ||
-            _resolutionSelector?.ConfirmedItem is not ResolutionOption { Resolution: null }) return;
-        RemoteDesktopResolution current = _previewPanel.Settings.Resolution;
-        int active = field == _customWidthSelector ? current.Width : current.Height;
-        if (!int.TryParse(field.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int pixels) ||
-            pixels is < 200 or > 8192)
-        {
-            field.Text = active.ToString(CultureInfo.InvariantCulture);
-            if (field.Visible) _commandHints.Show(UiText.DimensionRange, field, 0, field.Height, 2400);
-            return;
-        }
-        field.Text = pixels.ToString(CultureInfo.InvariantCulture);
-        if (pixels != active) ChangeDisplaySettings(field, EventArgs.Empty);
-    }
-
-    /// <summary>应用分辨率、缩放或宽高比。自定义行只提交当前字段，另一边沿用生效值。</summary>
-    private void ChangeDisplaySettings(object? sender, EventArgs e)
-    {
-        if (_synchronizingDisplaySettings
-            || _resolutionSelector?.ConfirmedItem is not ResolutionOption resOpt
-            || _scalingModeSelector?.ConfirmedItem is not ScalingModeOption scaleOpt)
-            return;
-        try
-        {
-            RemoteDesktopResolution resolution = resOpt.Resolution ??
-                (sender == _resolutionSelector ? _connectionPreferences.LastCustomResolution : null) ??
-                _previewPanel.Settings.Resolution;
-            if (sender is TextBox field)
-            {
-                int pixels = int.Parse(field.Text, CultureInfo.InvariantCulture);
-                resolution = field == _customWidthSelector ? new(pixels, resolution.Height) : new(resolution.Width, pixels);
-            }
-            ChildSessionPreviewSettings settings = new(
-                resolution, scaleOpt.Mode, _preserveAspectRatioToggle?.Checked ?? true);
-            _previewPanel.SetSettings(settings);
-            if (!_connectionPreferences.SaveDisplay(settings, resOpt.Resolution is null))
-                AppendLog(UiText.DisplayNotSaved, LogLevel.Warning);
-            SynchronizeDisplaySettingsControls(settings, keepCustomResolution: resOpt.Resolution is null);
-            AppendLog(string.Format(UiText.DisplaySettings, settings.Resolution, (settings.ScalingMode == PreviewScalingMode.OneToOne ? "1:1" : UiText.FitWindow), (settings.PreserveAspectRatio ? UiText.FitAspect : UiText.Fill)));
-        }
-        catch (Exception ex) when (IsDisplayable(ex))
-        {
-            SynchronizeDisplaySettingsControls(_previewPanel.Settings, _connectionPreferences.CustomResolution);
-            ShowError(UiText.DisplayChangeError, ex);
-        }
-        UpdateSettingsAvailability(_previewPanel.PreviewControl.GetConnectionState());
-    }
-
-    /// <summary>按控件已接受的参数回填显示选项，暂时屏蔽变更事件并保留显式自定义模式。</summary>
-    private void SynchronizeDisplaySettingsControls(
-        ChildSessionPreviewSettings settings, bool keepCustomResolution = false)
-    {
-        if (_resolutionSelector == null || _scalingModeSelector == null) return;
-        _synchronizingDisplaySettings = true;
-        try
-        {
-            ResolutionOption? match = _resolutionSelector.Items.OfType<ResolutionOption>()
-                .FirstOrDefault(o => o.Resolution == settings.Resolution);
-            _resolutionSelector.SelectedItem = match is not null && !keepCustomResolution
-                ? match
-                : _resolutionSelector.Items.OfType<ResolutionOption>().Single(o => o.Resolution is null);
-            if (_customWidthSelector != null) _customWidthSelector.Text = settings.Resolution.Width.ToString(CultureInfo.InvariantCulture);
-            if (_customHeightSelector != null) _customHeightSelector.Text = settings.Resolution.Height.ToString(CultureInfo.InvariantCulture);
-            _scalingModeSelector.SelectedItem = _scalingModeSelector.Items
-                .OfType<ScalingModeOption>().Single(o => o.Mode == settings.ScalingMode);
-            if (_preserveAspectRatioToggle != null)
-                _preserveAspectRatioToggle.Checked = settings.PreserveAspectRatio;
-        }
-        finally { _synchronizingDisplaySettings = false; }
-    }
-
-    /// <summary>根据连接阶段更新可编辑性。自定义尺寸按整行显示或隐藏，使相邻分隔线随之收合。</summary>
-    private void UpdateSettingsAvailability(RdpPreviewConnectionState state)
-    {
-        bool disconnected   = state == RdpPreviewConnectionState.Disconnected && CurrentProgress == null && !(_accountHome && _accounts.HasSession);
-        bool canChangeScale = state != RdpPreviewConnectionState.Connecting;
-        bool isCustom       = _resolutionSelector?.ConfirmedItem is ResolutionOption { Resolution: null };
-
-        if (_resolutionSelector   != null) _resolutionSelector.Enabled  = disconnected;
-        if (_customWidthSelector?.Parent is Control widthRow) { widthRow.Enabled = disconnected; widthRow.Visible = isCustom; }
-        if (_customHeightSelector?.Parent is Control heightRow) { heightRow.Enabled = disconnected; heightRow.Visible = isCustom; }
-        if (_scalingModeSelector  != null) _scalingModeSelector.Enabled  = canChangeScale;
-        if (_preserveAspectRatioToggle != null)
-            _preserveAspectRatioToggle.Enabled = canChangeScale &&
-                _scalingModeSelector?.ConfirmedItem is ScalingModeOption { Mode: PreviewScalingMode.Adaptive };
-    }
-
-    /// <summary>定期读取会话状态，避免把传输层连接误认为已登录。</summary>
-    private void ConfigureRefreshTimer()
-    {
-        _refreshTimer.Interval = 500;
-        _refreshTimer.Tick += (_, _) => RefreshSessionStatus();
-        _refreshTimer.Start();
-    }
-
-    /// <summary>刷新环境检查和当前会话的操作权限。会话查询失败时收回原来的就绪提示。</summary>
-    private void RefreshSessionStatus()
-    {
-        if (_refreshInProgress || _confirmingClose || IsDisposed) return;
-        _refreshInProgress = true;
-        bool? capability = null;
-        RdpPreviewConnectionState? observedConnection = null;
-        bool childWasRead = false;
-        try
-        {
-            // 先取得本窗口的连接状态。即使随后 Windows 拒绝查询子会话，也能展示这个结果。
-            RdpPreviewConnectionState prev = _rdpPrepared ? _previewPanel.PreviewControl.GetConnectionState()
-                : RdpPreviewConnectionState.Disconnected;
-            observedConnection = prev;
-            RefreshLocalRdpCheck();
-            bool enabled = _sessionInspector.IsChildSessionsEnabled();
-            capability = enabled;
-            UpdateCapabilityCheck(enabled);
-            SessionSnapshot parent         = _sessionInspector.GetCurrentSession();
-            SessionSnapshot? child         = _sessionInspector.TryGetChildSession();
-            childWasRead = true;
-            _accounts.Refresh(parent, child);
-            bool disconnected = prev == RdpPreviewConnectionState.Disconnected;
-            if (disconnected && !_remoteControl.Active) _singleUseLogin = false;
-            if (!disconnected && child is { IsDesktopReady: true })
-                _accounts.Require(_connectingAccount ?? throw new InvalidOperationException(UiText.OwnerMismatch), _expectedSession ?? child.Id);
-            ShowHomeSessionActions(_accounts.Existing.HasValue);
-            PresentAccount();
-            string windowsStatus = SessionStatus.Summary(enabled, parent, child);
-            if (_lastWindowsSessionStatus != windowsStatus)
-            {
-                AppendLog(windowsStatus, parent.StateQueryError.HasValue || child?.StateQueryError != null
-                    ? LogLevel.Warning : LogLevel.Info);
-                _lastWindowsSessionStatus = windowsStatus;
-            }
-            UpdateCheckItem(_childSessionIcon, _childSessionText,
-                child is null ? CheckResult.Pending : child.IsDesktopReady ? CheckResult.Ok : CheckResult.Warn,
-                child is null ? UiText.NoChildSession : SessionStatus.Describe(child));
-            _childNeedsUnlock              = child?.IsLocked == true;
-
-            // 环境检查指示
-            UpdateCheckItem(_checkParentIcon, _checkParentText,
-                parent.IsDesktopReady && parent.StateQueryError is null ? CheckResult.Ok : CheckResult.Warn,
-                SessionStatus.Describe(parent));
-
-            // 按钮可用性
-
-            // 子会话核验
-            SessionId? verifiedTarget = null;
-            string? verificationMessage = null;
-            if (prev == RdpPreviewConnectionState.Connected)
-            {
-                try
-                {
-                    SessionSnapshot verifiedChild = _previewPanel.PreviewControl.VerifyConnectedChildSession();
-                    _accounts.Require(_connectingAccount ?? throw new InvalidOperationException(UiText.OwnerMismatch), _expectedSession ?? verifiedChild.Id);
-                    _expectedSession ??= verifiedChild.Id;
-                    string msg = string.Format(UiText.TargetVerified, verifiedChild.Id);
-                    if (!string.Equals(_lastVerifiedChild, msg, StringComparison.Ordinal))
-                    {
-                        AppendLog(msg);
-                        _lastVerifiedChild = msg;
-                    }
-                    verifiedTarget = verifiedChild.Id;
-                    _lastTransientStatus = string.Empty;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    verificationMessage = ex.Message;
-                    AppendTransientStatus(_previewPanel.IsPresentingChildSignIn
-                        ? (_childNeedsUnlock ? UiText.UnlockRemote : UiText.WaitingForWindows)
-                        : ex.Message);
-                }
-            }
-            else
-            {
-                _lastVerifiedChild   = string.Empty;
-                _lastTransientStatus = string.Empty;
-            }
-
-            bool verified = verifiedTarget.HasValue;
-            ObserveRemoteControl(parent, verifiedTarget);
-            SyncAssistant(child, verifiedTarget);
-            if (!_accountHome && _connectButton != null)
-                _connectButton.Enabled = _accounts.Problem == null && ConnectionEnvironmentReady && disconnected && !_remoteControl.Active;
-            UpdateSettingsAvailability(prev);
-            if (_registeredForSessions && ParentRecoveryEnabled)
-                _recovery.Observe(parent, verifiedTarget);
-
-            // 告知面板当前状态，让它控制 AxHost 可用性和空状态遮罩
-            _previewPanel.SetPreviewState(
-                prev,
-                hasChildSession:        child is not null,
-                childSessionsEnabled:   enabled,
-                isVerifiedChildSession: verified,
-                verificationMessage:    verificationMessage);
-
-            _sharing.Observe(disconnected);
-            if (_muteAudioToggle != null) _muteAudioToggle.Enabled = !_remoteControl.Active && (disconnected || verified);
-
-            UpdateHeaderStatus(prev, verifiedTarget);
-            bool targetMatches = disconnected || _previewPanel.PreviewControl.VerifiedConnectionTarget == child?.Id;
-            UpdateSessionCommands(!disconnected || _remoteControl.Active,
-                _accounts.Problem == null && !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
-            SwitchMainView(prev);
-            TryPresentStartupUpdate();
-            _lastPollError = null;
-        }
-        catch (Exception ex) when (ex is IOException or System.Security.SecurityException or System.ComponentModel.Win32Exception
-                                      or InvalidOperationException
-                                      or InvalidDataException
-                                      or System.Runtime.InteropServices.COMException
-                                      or DllNotFoundException
-                                      or EntryPointNotFoundException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException)
-        {
-            // 瞬态或平台失败：显示给用户但不崩溃刷新循环
-            _recovery.ClearTarget();
-            if (!_restricted) ApplyAccountBoundary(true);
-            _accountNotice.Text = UiText.OwnerMismatch;
-            _accountNotice.Visible = true;
-            _displayAccount = null;
-            if (_drawerChild is InlineCredentialEditor or AccountEditor) LeaveDrawerPage();
-            if (_loginRow != null) _loginRow.Enabled = false;
-            if (_credentialsRow != null) _credentialsRow.Enabled = false;
-            if (_lastPollError != ex.Message) AppendLog(string.Format(UiText.SessionReadError, ex.Message), LogLevel.Error);
-            _lastPollError = ex.Message;
-            if (capability is null) UpdateCapabilityCheck(null);
-            UpdateCheckItem(_checkParentIcon, _checkParentText, CheckResult.Error, UiText.NotConfirmed);
-            if (!childWasRead)
-            {
-                UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, UiText.CannotConfirm);
-                ShowHomeSessionActions(false);
-            }
-            _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, ex.Message));
-            SwitchMainView(RdpPreviewConnectionState.Disconnected);
-            UpdateHeaderStatus(observedConnection, null);
-            if (_connectButton   != null) _connectButton.Enabled   = false;
-            UpdateSessionCommands(observedConnection is RdpPreviewConnectionState.Connected or RdpPreviewConnectionState.Connecting || CurrentProgress?.ReconnectDetail != null, false);
-            if (_muteAudioToggle != null) _muteAudioToggle.Enabled = false;
-        }
-        finally { _refreshInProgress = false; UpdateChecks(); RefreshHome(); }
     }
 
     /// <summary>同时更新色标和状态文字，使判断结果不只依赖颜色。</summary>
@@ -1155,170 +655,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
 
     private enum CheckResult { Pending, Ok, Warn, Error }
 
-    /// <summary>
-    /// 用本窗口的 RDP 控件状态更新标题和首页连接行。只有这条连接核验过的子会话编号才显示为已连接目标。
-    /// 控件状态读取失败时显示未知，当前子会话的生命周期由首页另一行独立展示。
-    /// </summary>
-    internal void UpdateHeaderStatus(RdpPreviewConnectionState? state, SessionId? verifiedTarget)
-    {
-        bool disconnecting = _previewPanel.PreviewControl.DisconnectPending;
-        if (state == RdpPreviewConnectionState.Connected && !disconnecting &&
-            (verifiedTarget.HasValue || _previewPanel.IsPresentingChildSignIn))
-            _awaitingReconnect = false;
-        bool failed = _awaitingReconnect && state == RdpPreviewConnectionState.Disconnected && CurrentProgress == null;
-        string status = state switch
-        {
-            RdpPreviewConnectionState.Connected when disconnecting => UiText.Disconnecting,
-            RdpPreviewConnectionState.Connected when verifiedTarget is { } target
-                => string.Format(UiText.ConnectedSession, target.Value),
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn && _childNeedsUnlock
-                => _accounts.Separate ? UiText.UnlockPolicyHint : UiText.WaitingUnlock,
-            RdpPreviewConnectionState.Connected when _previewPanel.IsPresentingChildSignIn
-                => UiText.WaitingSignIn,
-            RdpPreviewConnectionState.Connected
-                => UiText.VerifyingSession,
-            RdpPreviewConnectionState.Connecting
-                => UiText.Connecting,
-            RdpPreviewConnectionState.Disconnected when failed => UiText.AutoReconnectFailed,
-            RdpPreviewConnectionState.Disconnected => UiText.NotConnectedHere,
-            _ => UiText.RdpUnknownState,
-        };
-        if (state != null && CurrentProgress is { } progress && (disconnecting ||
-            (!verifiedTarget.HasValue && !_previewPanel.IsPresentingChildSignIn)))
-            status = progress.Status;
-        UpdateCheckItem(_connectionIcon, _connectionText,
-            state switch
-            {
-                null => CheckResult.Error,
-                _ when failed => CheckResult.Error,
-                _ when disconnecting => CheckResult.Pending,
-                RdpPreviewConnectionState.Connected => verifiedTarget.HasValue ? CheckResult.Ok : CheckResult.Warn,
-                _ => CheckResult.Pending,
-            }, status);
-        string account = _accounts.HasSession && _accounts.Problem == null ? _accounts.Selected.Name + " · " : "";
-        _rdpCaption = $"{Program.DisplayName} — {account}{status}";
-        if (_accountHome)
-        {
-            Text = Program.DisplayName;
-            if (_previewHost != null) _previewHost.Text = _rdpCaption;
-        }
-        else Text = _rdpCaption;
-    }
-
-    /// <summary>在 ActiveX 开始拆除原画面前先绘制进度，避免第一轮状态轮询前露出空白。</summary>
-    private void BeginReconnect()
-    {
-        if (CurrentProgress is not { ReconnectDetail: { } detail } progress) return;
-        _childShortcut.Stop();
-        _gameMouse.Stop();
-        SyncWatchMode(false);
-        ShowReconnect(progress.Status, detail);
-    }
-
-    /// <summary>重连占用原来的预览区，用户仍可打开设置。旧按钮的迟到点击不能断开已经连好的桌面。</summary>
-    private void ShowReconnect(string status, string detail)
-    {
-        _awaitingReconnect = true;
-        if (_accountHome)
-        {
-            _homeLive = false;
-            _previewDismissed = false;
-            ShowSessionWindow();
-        }
-        if (_reconnectSurface == null)
-        {
-            _reconnectSurface = new(_titleFont, _bodyFont, (sender, e) =>
-            {
-                if (CurrentProgress?.ReconnectDetail != null) DisconnectPreview(sender, e);
-            });
-            _workspace!.Controls.Add(_reconnectSurface);
-        }
-        if (!_reconnectSurface.Visible)
-        {
-            SetDrawerOpen(false, animate: false);
-            if (_previewPanel.ContainsFocus) PreviewOwner.ActiveControl = null;
-        }
-        _rdpCaption = $"{Program.DisplayName} — {status}";
-        if (_accountHome)
-        {
-            Text = Program.DisplayName;
-            if (_previewHost != null) _previewHost.Text = _rdpCaption;
-        }
-        else Text = _rdpCaption;
-        _reconnectSurface.Present(status, detail);
-    }
-
-    /// <summary>首次连接留在首页。自动重连保留预览区，系统开放登录、解锁或桌面时直接交还画面。</summary>
-    internal void SwitchMainView(RdpPreviewConnectionState state) => SwitchMainView(state, CurrentProgress);
-
-    /// <summary>使用同一轮的连接和操作状态更新输入、侧栏命令及可见页面。</summary>
-    internal void SwitchMainView(RdpPreviewConnectionState state, PreviewProgress? progress)
-    {
-        _keepPreviewRunning = state != RdpPreviewConnectionState.Disconnected || progress.HasValue;
-        _inputTimer.Enabled = _keepPreviewRunning;
-        if (!_keepPreviewRunning) _childShortcut.Stop();
-        if (_sessionCommands != null)
-            _sessionCommands.Visible = _keepPreviewRunning || _canDisconnect;
-        bool reconnecting = progress?.ReconnectDetail != null;
-        // 取消重连后，ActiveX 在断开回调前仍可能报告 Connected，旧画面不能再次开放。
-        bool showDesktop = state == RdpPreviewConnectionState.Connected && _previewPanel.PreviewControl.Enabled &&
-            !_previewPanel.PreviewControl.DisconnectPending;
-        SyncWatchMode(showDesktop);
-        if (_relativeMouseToggle != null)
-            _relativeMouseToggle.Enabled = !_restricted && !_watchGuard && ((state == RdpPreviewConnectionState.Disconnected && !reconnecting) ||
-                (showDesktop && _previewPanel.PreviewControl.LoginCompleted));
-        if (!showDesktop) _gameMouse.Stop();
-        else SyncGameMouse();
-
-        if (!showDesktop && progress is { ReconnectDetail: { } detail } pending)
-        {
-            ShowReconnect(pending.Status, detail);
-            return;
-        }
-
-        if (_accountHome)
-        {
-            SyncHomeSurface(showDesktop);
-            return;
-        }
-        if (showDesktop && _centerCard?.Visible == true)
-        {
-            // 先按当前可用空间排好登录画面，再撤下首页，避免露出上次使用的预览尺寸。
-            _previewPanel.Dock = DockStyle.Fill;
-            _centerCard.Visible = false;
-            _previewPanel.BringToFront();
-            SetDrawerOpen(false, animate: false);
-        }
-        else if (!showDesktop && _centerCard?.Visible == false)
-        {
-            SetDrawerOpen(false, animate: false);
-            _centerCard.Visible = true;
-            _centerCard.BringToFront();
-            _previewPanel.Dock = DockStyle.None;
-        }
-        if (_reconnectSurface?.Visible == true) _reconnectSurface.Visible = false;
-        if (_watchGuard) FocusWatchSurface();
-    }
-
-    /// <summary>只有主桌面仍保留子会话时，才在重新连接旁显示注销入口。</summary>
-    private void ShowHomeSessionActions(bool retained)
-    {
-        if (_accountHome) return;
-        if (_connectButton != null) _connectButton.Text = retained ? UiText.Reconnect : UiText.Connect;
-        _homeSignOut.Visible = retained;
-    }
-
-    /// <summary>首页、侧栏和标题栏菜单共用注销校验。首页仅在连接已断开时开放注销。</summary>
-    internal void UpdateSessionCommands(bool canDisconnect, bool canLogoff)
-    {
-        _canDisconnect = canDisconnect;
-        _canLogoff = canLogoff;
-        _homeSignOut.Enabled = canLogoff && (_accountHome || !canDisconnect);
-        if (_disconnectCommand != null) _disconnectCommand.Enabled = canDisconnect;
-        if (_logoffCommand != null) _logoffCommand.Enabled = canLogoff;
-        if (_credentialSignOut is { IsDisposed: false }) _credentialSignOut.Enabled = canLogoff;
-    }
-
     /// <summary>只在核验提示发生变化时写入日志，避免每轮查询重复刷屏。</summary>
     private void AppendTransientStatus(string message)
     {
@@ -1331,8 +667,9 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
     }
 
     /// <summary>将控件回调写入活动日志，保留两次状态轮询之间发生的登录和断开事件。</summary>
-    private void OnRdpNotice(RdpPreviewNotice notice)
+    private void OnRdpNotice(RdpPreviewNotice notice, bool failed)
     {
+        if (IsDisposed || Disposing) return;
         if (notice.Kind is RdpPreviewEvent.Disconnected or RdpPreviewEvent.FatalError)
         {
             _checkUuAfterLogin = false;
@@ -1341,53 +678,28 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm
             SyncWatchMode(false);
         }
         var (message, level) = RdpActivityLog.Describe(notice);
-        if (_homeAttempt && notice.Kind is RdpPreviewEvent.Disconnected or RdpPreviewEvent.FatalError or RdpPreviewEvent.LoginComplete)
-        {
-            _homeAttempt = false;
-            if (notice.Kind != RdpPreviewEvent.LoginComplete)
-                _homeFailure = notice is { Kind: RdpPreviewEvent.Disconnected, Code: 4, ExtendedCode: 0 } && _accounts.Separate
-                    ? UiText.HomeDenied : UiText.HomeFailure;
-        }
+        if (failed && notice is { Kind: RdpPreviewEvent.Disconnected, Code: 3 })
+            level = LogLevel.Error;
         AppendLog(message, level);
     }
 
     /// <summary>在日志面板就绪后将窗口事件交给本次运行的活动日志。</summary>
-    internal void AppendLog(string message, LogLevel level = LogLevel.Info)
+    public void AppendLog(string message, LogLevel level = LogLevel.Info)
     {
         if (_eventLog != null && !Disposing && !IsDisposed) _activityLog.Append(message, level);
     }
 
-    /// <summary>按严重程度选择纸面主题颜色，交给日志控件维护可复制的最近记录。</summary>
-    private void AppendLogLine(string line, LogLevel level)
-    {
-        Color ink = level switch
-        {
-            LogLevel.Warning => Color.FromArgb(131, 81, 16),
-            LogLevel.Error => Color.FromArgb(153, 46, 40),
-            _ => Color.FromArgb(43, 86, 86),
-        };
-        if (_accountHome)
-        {
-            if (_homeLog.Count == ActivityLogStore.VisibleEntries)
-            {
-                var old = _homeLog.Dequeue();
-                if (old.Level == _logChoice)
-                {
-                    _eventLog!.ResetEntries();
-                    foreach (var item in _homeLog) if (item.Level == _logChoice) _eventLog.AppendEntry(item.Text, item.Color);
-                }
-            }
-            _homeLog.Enqueue((line, level, ink));
-            if (_logChoice != null && level != _logChoice) return;
-        }
-        _eventLog?.AppendEntry(line, ink);
-    }
+    /// <summary>交给日志控件维护历史、颜色及当前筛选。</summary>
+    private void AppendLogLine(string line, LogLevel level) => _eventLog?.AppendEntry(line, level);
+
+    /// <summary>消息循环结束后排空日志，不让窗口和 RDP 事件等待磁盘。</summary>
+    internal Task CompleteLogging() => _activityLog.CompleteAsync();
 
     /// <summary>将操作失败记录为错误，并在发起操作的窗口显示原因。</summary>
     private void ShowError(string title, Exception ex)
     {
         AppendLog(string.Format(UiText.Detail, title, ex.Message), LogLevel.Error);
-        PaperDialog.Tell(DialogHost, title, ex.Message, error: true);
+        _showError(title, ex.Message);
     }
 
     /// <summary>只将已知的会话、配置和系统调用失败转为界面提示。</summary>

@@ -32,18 +32,18 @@ internal static class HomeDpiCycleCheck
             window.Bounds = work;
             Application.DoEvents();
             int expectedHeight = (int)Math.Round(38 * dpi / 96d);
-            int row = table.GetRowHeights()[1];
+            int row = table.GetRowHeights()[table.GetPositionFromControl(button.Parent!).Row];
             Console.WriteLine($"{dpi} DPI：按钮 {button.Size}，表格行 {row}，内边距 {table.Padding.Left}。");
             if (surface.DeviceDpi != dpi || Math.Abs(button.Height - expectedHeight) > 2 ||
-                Math.Abs(button.Width - 138 * dpi / 96d) > 2 || Math.Abs(row - 39 * dpi / 96d) > 2 ||
+                Math.Abs(button.Width - 138 * dpi / 96d) > 2 || Math.Abs(row - (viewport.Height < surface.LogicalToDeviceUnits(556) ? 66 : 76) * dpi / 96d) > 2 ||
                 Math.Abs(table.Padding.Left - 40 * dpi / 96d) > 1 || label.Height < label.Font.Height)
                 throw new InvalidOperationException("首页按钮、表格与纸面边距未恢复到目标 DPI 的比例。");
             if (screenshot != null && dpi == 96) SettingsInteractionCheck.Capture(window, screenshot);
             settings.PerformClick();
-            var toggle = Children(window).OfType<SettingsSwitch>().Single(c => c.Text == "保持宽高比");
+            var toggle = Children(window).OfType<SettingsSwitch>().Single(c => c.Text == UiText.KeepAspect);
             if (Math.Abs(toggle.Height - 36 * dpi / 96d) > 2)
                 throw new InvalidOperationException($"设置开关在 {dpi} DPI 下的行高错误：{toggle.Height}。");
-            CheckPermissionFootnote(window);
+            CheckDisplayFootnote(toggle);
             DrawerLayoutCheck.CheckTab(collapse);
             collapse.PerformClick();
             if (dpi != 192) continue;
@@ -89,20 +89,19 @@ internal static class HomeDpiCycleCheck
             throw new InvalidOperationException("滚动后的预览坐标或滑块命中错误。");
     }
 
-    /// <summary>启动权限的建议应紧跟所属开关，并给当前字体的每一行说明留足高度。</summary>
-    private static void CheckPermissionFootnote(Form window)
+    /// <summary>剪贴板和分辨率生效时机的说明应紧跟画面设置，跨屏后仍能显示每一行。</summary>
+    private static void CheckDisplayFootnote(SettingsSwitch toggle)
     {
-        var toggle = Children(window).OfType<SettingsSwitch>().Single(s => s.Text == "启动时请求管理员权限");
         var group = (SettingsList)toggle.Parent!;
         var options = (TableLayoutPanel)group.Parent!;
         int row = options.GetPositionFromControl(group).Row;
         var note = options.GetControlFromPosition(0, row + 1) as SettingsCaption;
-        if (note == null || !note.Visible || !note.Text.StartsWith("建议开启", StringComparison.Ordinal))
-            throw new InvalidOperationException("启动权限开关下方缺少开启建议。");
+        if (note == null || !note.Visible || note.Text != UiText.DisplayHint || note.ClientSize.Width <= 0)
+            throw new InvalidOperationException("画面设置下方缺少剪贴板和分辨率说明。");
         int height = TextRenderer.MeasureText(note.Text, note.Font, new Size(note.ClientSize.Width, int.MaxValue),
             TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
         if (height > note.ClientSize.Height)
-            throw new InvalidOperationException($"权限说明在 {window.DeviceDpi} DPI 下需要 {height}px，实际 {note.ClientSize.Height}px。");
+            throw new InvalidOperationException($"画面设置说明在 {toggle.DeviceDpi} DPI 下需要 {height}px，实际 {note.ClientSize.Height}px。");
     }
 
     /// <summary>核对裁切区完全遮蔽两个原生非客户区；拖到两轴末端后再回到开头。</summary>

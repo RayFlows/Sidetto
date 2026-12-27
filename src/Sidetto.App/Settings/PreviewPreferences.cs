@@ -15,6 +15,9 @@ namespace Sidetto.App;
 /// <summary>保存在用户配置里的入口样式。贴顶时的临时图标只由窗口决定。</summary>
 internal enum SettingsEntryStyle { Brass = 0, Paperclip = 1, Standard = 2 }
 
+/// <summary>导入操作属于主桌面用户个人偏好，不随公共工作区路径或当前子会话账户变化。</summary>
+internal enum WorkspaceImportPreference { Ask = 0, Copy = 1, Move = 2 }
+
 /// <summary>窗口创建时读取一次用户偏好。预览控件仍然只接收普通参数，可由其他宿主独立使用。</summary>
 internal sealed class PreviewPreferences : IPreviewPreferences
 {
@@ -29,11 +32,12 @@ internal sealed class PreviewPreferences : IPreviewPreferences
     internal Keys OpenSettingsKey { get; private set; } = SettingsHotkey.Default;
     internal Keys WatchModeKey { get; private set; } = SettingsHotkey.WatchModeDefault;
     internal Keys GameMouseKey { get; private set; } = SettingsHotkey.GameMouseDefault;
-    internal bool WatchMode { get; private set; }
     internal bool GameMouse { get; private set; }
     internal bool HideWatchClickReminder { get; private set; }
     internal bool HideMousePauseReminder { get; private set; }
     internal SettingsEntryStyle EntryStyle { get; private set; } = SettingsEntryStyle.Brass;
+    internal WorkspaceImportPreference WorkspaceImport { get; private set; } = WorkspaceImportPreference.Ask;
+    internal SessionWindowAction OnSessionWindowClose { get; private set; }
 
     /// <summary>从当前用户的应用设置恢复已知值。旧版本没有记录的项目，以及损坏的单项，使用原默认值。</summary>
     internal PreviewPreferences(string keyPath)
@@ -57,8 +61,11 @@ internal sealed class PreviewPreferences : IPreviewPreferences
             ShareClipboard = key.GetValue("ShareClipboard") is null or 1;
             if (key.GetValue("SettingsEntryStyle") is int style && Enum.IsDefined((SettingsEntryStyle)style))
                 EntryStyle = (SettingsEntryStyle)style;
+            if (key.GetValue("WorkspaceImport") is int action && Enum.IsDefined((WorkspaceImportPreference)action))
+                WorkspaceImport = (WorkspaceImportPreference)action;
+            if (key.GetValue("SessionWindowClose") is int close && Enum.IsDefined((SessionWindowAction)close))
+                OnSessionWindowClose = (SessionWindowAction)close;
             RestoreShortcuts(key);
-            WatchMode = key.GetValue("WatchMode") is 1;
             GameMouse = key.GetValue("GameMouse") is 1;
             HideWatchClickReminder = key.GetValue("HideWatchClickReminder") is 1;
             HideMousePauseReminder = key.GetValue("HideMousePauseReminder") is 1;
@@ -110,13 +117,6 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         var chord = (Keys)value;
         if (!SettingsHotkey.IsAllowed(chord)) return null;
         return assigned.Add(chord) ? chord : Keys.None;
-    }
-
-    /// <summary>保存已确认的观看模式，登录期间保持正常输入。</summary>
-    internal bool SaveWatchMode(bool enabled)
-    {
-        WatchMode = enabled;
-        return TryWrite(key => key.SetValue("WatchMode", enabled ? 1 : 0));
     }
 
     /// <summary>保存用户选择的游戏鼠标开关。观看模式、失焦和代理停止只影响当次输入。</summary>
@@ -193,6 +193,22 @@ internal sealed class PreviewPreferences : IPreviewPreferences
     {
         EntryStyle = style;
         return TryWrite(key => key.SetValue("SettingsEntryStyle", (int)style));
+    }
+
+    /// <summary>成功写入后再改变导入方式，防止界面显示复制、下次启动却仍然移动。</summary>
+    internal bool SaveWorkspaceImport(WorkspaceImportPreference action)
+    {
+        if (!Enum.IsDefined(action) || !TryWrite(key => key.SetValue("WorkspaceImport", (int)action))) return false;
+        WorkspaceImport = action;
+        return true;
+    }
+
+    /// <summary>仅控制连接窗口的关闭键；退出首页、更新和最小化不读这个选项。</summary>
+    internal bool SaveSessionWindowClose(SessionWindowAction action)
+    {
+        if (!Enum.IsDefined(action) || !TryWrite(key => key.SetValue("SessionWindowClose", (int)action))) return false;
+        OnSessionWindowClose = action;
+        return true;
     }
 
     /// <summary>记录已被系统接受的设置快捷键。保存失败时仍保留本次启动的选择。</summary>

@@ -14,6 +14,10 @@ dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUA
 dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUAGE=zh-CN
 ```
 
+如果正在用这台电脑办公，编译好 Release 后可以先在 PowerShell 里运行 `& ./tests/Test-Beta2Offline.ps1`。它会用中文和英文各跑一遍[离屏用例](./Test-Beta2Offline.ps1)。比如切换登录账户、模拟登录失败、读回本机 RDP 控件的设置、用临时目录中断和恢复工作区迁移。只想测其中一组，可以加上 `-Suite App -Language zh-CN`。
+
+这组用例不展示窗口、不发起登录。真实窗口、全局快捷键注册、Windows 凭据库、访问权限和启动任务等用例另测。脚本按测试类或方法选择用例，往已有类里加测试时，请先核对它能否在后台运行。
+
 ## 我的测试写在哪里？
 
 1. **改了子会话库。** [Sidetto.Core.Tests](./Sidetto.Core.Tests/) 里同时有 `Sidetto.Core` 和 `Sidetto.Windows` 的测试。比如自适应缩放算出来的画面大小对不对，见 [PreviewViewportTests.cs](./Sidetto.Core.Tests/RemoteDesktop/PreviewViewportTests.cs)。

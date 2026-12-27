@@ -312,7 +312,7 @@ internal sealed class SessionTile : PaperCommandButton
         (Text, _label, _live, _existing) = (action, label, live, existing);
         AccessibleName = action;
         AccessibleDescription = label;
-        Watch.Visible = live;
+        Watch.Visible = true;
         PerformLayout();
         Invalidate();
     }

@@ -1,5 +1,5 @@
 /*
- * 文件职责：在已核验的子会话建立相对鼠标通道。每条通道只投递一次与宿主权限匹配的代理，
+ * 文件职责：在已核验的子会话建立相对鼠标通道。每条通道只投递一次代理，独立账户始终使用普通权限，
  * 将高频移动合并为一个待发位移。停止或断线会取消读写并关闭本次管道。
  */
 using System.Buffers.Binary;
@@ -17,6 +17,7 @@ public sealed class ChildMouseRelay : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(1);
     private readonly object _gate = new();
+    private readonly bool _independent;
     private int _x, _y;
     private bool _queryLock;
     private long _epoch, _lastSample;
@@ -38,13 +39,19 @@ public sealed class ChildMouseRelay : IDisposable
 
     /// <summary>窗口内自由移动时可选择只在子会话隐藏系统指针后补发相对移动，以免菜单指针移动两次。</summary>
     public ChildMouseRelay(SessionId target, bool onlyWhenCursorHidden)
+        : this(target, onlyWhenCursorHidden, null) { }
+
+    /// <summary>仅桌面客户端提供独立账户绑定。独立通道认证失败时不回退到同账户代理。</summary>
+    internal ChildMouseRelay(SessionId target, bool onlyWhenCursorHidden, IndependentSessionTarget? independent)
     {
+        _independent = independent != null;
         Completion = Task.Run(async () =>
         {
             try
             {
                 WindowsChildSessionProcessLauncher.ValidateTargetChildSession(new WindowsSessionInspector(), target);
-                await new WindowsTaskSchedulerChildSessionProcessStarter().StreamMouseAsync(target, TransferAsync, _stop.Token, onlyWhenCursorHidden);
+                await new WindowsTaskSchedulerChildSessionProcessStarter().StreamMouseAsync(target, TransferAsync,
+                    _stop.Token, onlyWhenCursorHidden, independent);
             }
             catch (OperationCanceledException) when (_stop.IsCancellationRequested) { _ready.TrySetCanceled(); }
             catch (Exception ex) { _ready.TrySetException(ex); throw; }
@@ -128,6 +135,8 @@ public sealed class ChildMouseRelay : IDisposable
                 Interlocked.Increment(ref _nativePointerMoves);
                 continue;
             }
+            if (ack[0] == 2 && _independent)
+                throw new ChildProcessLaunchException("IndependentMouseLimited", UiText.IndependentMouseLimited);
             if (ack[0] == 2) throw new InvalidOperationException(UiText.MouseAdmin);
             if (ack[0] != 1) throw new InvalidOperationException(UiText.MouseNotReceived);
             Interlocked.Increment(ref _acceptedMoves);

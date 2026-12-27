@@ -9,29 +9,48 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private readonly StartupInventory _startupInventory;
+    private readonly IStartupInventory _startupInventory;
     private StartupSnapshot? _startupSnapshot;
+    private StartupScanPreferences? _startupPreferences;
     private Button? _startupInventoryRow;
-    private PaperScrollPage? StartupPage => _drawerEntry == _startupInventoryRow ? _drawerChild : null;
+    private PaperScrollPage? StartupPage => _drawerEntry == _startupInventoryRow && _drawerChild is not IndependentStartupPage
+        ? _drawerChild : null;
     private Label? _startupScanStatus;
     private PaperInfoButton? _startupPrivilegeWarning;
-    private TableLayoutPanel? _startupEntries;
+    private StartupAppList? _startupEntries;
     private SettingsActionRow? _scanNow;
-    private SettingsActionRow? _openAllStartup, _closeAllStartup;
+    private SettingsSwitch? _scanOnStartup;
+    private StartupBulkActions? _startupBulk;
     private bool _changingStartupItems;
     private bool _scanningStartupItems;
     /// <summary>扫描和修改不能并行，按钮状态与操作入口使用同一个忙碌判断。</summary>
     internal bool StartupItemsBusy => _scanningStartupItems || _changingStartupItems;
     private string? _startupScanNotice;
-    private bool _showReadOnly;
+
+    // 按 SID 防止快速切页重复验证同一份密码。中断或失败后，需主动加载一次才会恢复自动加载。
+    private readonly HashSet<string> _pausedStartupLoads = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>只有主动点启动项页签才可以按该账户的选择自动加载，导航返回、刷新和登录不触发。</summary>
+    private void OpenIndependentStartup(bool clickedTab)
+    {
+        var target = new StartupProfileAccess(_accounts.Desktop, _accounts.Selected, _accounts.Binding);
+        void RequireCurrent()
+        {
+            if (_administrator != true || !_access.Independent) throw new InvalidOperationException(UiText.OwnerMismatch);
+            target.Require(_accounts);
+        }
+        var preference = _preferencesSid == target.Account.Sid ? _connectionPreferences as AccountConnectionPreferences : null;
+        var page = new IndependentStartupPage(target, _bodyFont, _labelFont, _commandHints, _homeSaved, RequireCurrent,
+            () => _vault.ReadForConnection(_accounts), StartupProfilePipe.OpenAsync, preference, _pausedStartupLoads);
+        ShowDrawerPage(_startupInventoryRow!, page);
+        if (clickedTab) page.OnTabOpened();
+    }
 
     /// <summary>进入启动项子页。有快照时立即展示；首次进入时建立清单，之后可随时手动刷新。</summary>
     private void OpenStartupInventory(object? sender, EventArgs e)
     {
-        if (_restricted || _administrator != true) return;
+        if (!_access.DesktopStartup(_administrator == true)) return;
         LeaveDrawerPage();
-        var preferences = _startupInventory.Preferences();
-        _startupSnapshot ??= _startupInventory.Cached();
         var page = new PaperScrollPage();
         var content = StartupStack();
         content.SuspendLayout();
@@ -44,27 +63,17 @@ internal sealed partial class ParchmentPreviewForm
         _startupScanStatus = SettingsCaption.Footnote("", _labelFont);
         content.Controls.Add(_startupScanStatus);
         var automatic = new SettingsList();
-        var toggle = new SettingsSwitch(UiText.ScanOnStartup, _bodyFont) { Checked = preferences.OnLaunch };
-        automatic.AddRow(toggle);
-        toggle.CheckedChanged += (_, _) =>
-        {
-            try { _startupInventory.SavePreferences(new(toggle.Checked)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _startupScanNotice = UiText.ScanSaveError;
-                UpdateStartupScanStatus();
-            }
-        };
+        _scanOnStartup = new SettingsSwitch(UiText.ScanOnStartup, _bodyFont) { Checked = _startupPreferences?.OnLaunch == true };
+        automatic.AddRow(_scanOnStartup);
+        _scanOnStartup.CheckedChanged += SaveStartupPreferences;
         content.Controls.Add(automatic);
         content.Controls.Add(SectionHeading(UiText.StartOnSignIn));
         content.Controls.Add(SettingsCaption.Footnote(UiText.StartupHint, _labelFont));
-        var bulk = new SettingsList();
-        _openAllStartup = new SettingsActionRow(UiText.EnableAll, _bodyFont, async (_, _) => await SetAllStartupAsync(true));
-        _closeAllStartup = new SettingsActionRow(UiText.DisableAll, _bodyFont, async (_, _) => await SetAllStartupAsync(false));
-        bulk.AddRow(_openAllStartup);
-        bulk.AddRow(_closeAllStartup);
-        content.Controls.Add(bulk);
-        _startupEntries = StartupStack();
+        _startupBulk = new StartupBulkActions(_bodyFont, batch => ApplyStartupAsync(batch), RestoreStartupAsync);
+        content.Controls.Add(_startupBulk.View);
+        _startupEntries = new StartupAppList(page, _bodyFont, _labelFont, _commandHints,
+            async row => await ApplyStartupAsync(new StartupRuleBatch([row.Entry], row.Entry.Blocked), row),
+            expanded: _startupEntries?.Expanded == true);
         content.Controls.Add(_startupEntries);
         content.ResumeLayout(true);
         ShowDrawerPage(_startupInventoryRow!, page, () =>
@@ -72,7 +81,60 @@ internal sealed partial class ParchmentPreviewForm
             RenderStartupItems();
             UpdateStartupScanStatus();
         });
-        if (_startupSnapshot == null && _startupScanNotice == null) _ = ScanStartupItemsAsync();
+        _ = InitializeStartupInventoryAsync(onLaunch: false);
+    }
+
+    /// <summary>启动与首次开页共享一次后台读取。初始化期间重新进入页面只绑定现有任务的结果。</summary>
+    private async Task InitializeStartupInventoryAsync(bool onLaunch = true)
+    {
+        if (!_access.DesktopStartup(_administrator == true) || StartupItemsBusy) return;
+        if (!onLaunch && _startupPreferences != null && (_startupSnapshot != null || _startupScanNotice != null)) return;
+        _scanningStartupItems = true;
+        UpdateStartupScanStatus();
+        bool autoScan;
+        try
+        {
+            _startupPreferences ??= await Task.Run(_startupInventory.Preferences);
+            if (IsDisposed || Disposing) return;
+            autoScan = onLaunch && _startupPreferences.OnLaunch;
+            if (!autoScan && StartupPage == null) return;
+            if (_startupSnapshot == null && _startupScanNotice == null)
+            {
+                _startupSnapshot = await Task.Run(_startupInventory.Cached);
+                if (IsDisposed || Disposing) return;
+                RenderStartupItems();
+            }
+        }
+        finally
+        {
+            _scanningStartupItems = false;
+            if (!IsDisposed && !Disposing) UpdateStartupScanStatus();
+        }
+        if (autoScan || StartupPage != null && _startupSnapshot == null && _startupScanNotice == null)
+            await ScanStartupItemsAsync();
+    }
+
+    /// <summary>保存时禁止重入，结束后以最后成功保存的状态更新当前页面，而非原来可能已释放的控件。</summary>
+    private async void SaveStartupPreferences(object? sender, EventArgs e)
+    {
+        if (StartupItemsBusy || !_access.DesktopStartup(_administrator == true) || StartupPage == null ||
+            sender != _scanOnStartup || _scanOnStartup == null || _startupPreferences == null ||
+            _startupPreferences.OnLaunch == _scanOnStartup.Checked) return;
+        var value = new StartupScanPreferences(_scanOnStartup.Checked);
+        _changingStartupItems = true;
+        UpdateStartupScanStatus();
+        try
+        {
+            await Task.Run(() => _startupInventory.SavePreferences(value));
+            _startupPreferences = value;
+        }
+        catch (Exception ex) when (StartupRuleBatch.Recoverable(ex))
+        { _startupScanNotice = UiText.ScanSaveError; }
+        finally
+        {
+            _changingStartupItems = false;
+            if (!IsDisposed && !Disposing) UpdateStartupScanStatus();
+        }
     }
 
     /// <summary>创建随侧栏可用宽度和 DPI 调整的单列内容区。</summary>
@@ -90,8 +152,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>启动与手动入口共用一次完整扫描；合并并发请求，扫描并写入成功后替换当前列表。</summary>
     private async Task ScanStartupItemsAsync(string? completedNotice = null)
     {
-        if (_restricted || _administrator != true || StartupItemsBusy) return;
-        _startupSnapshot ??= _startupInventory.Cached();
+        if (!_access.DesktopStartup(_administrator == true) || StartupItemsBusy) return;
         _scanningStartupItems = true;
         _startupScanNotice = UiText.Scanning;
         UpdateStartupScanStatus();
@@ -107,11 +168,10 @@ internal sealed partial class ParchmentPreviewForm
             AppendLog(string.Format(UiText.ScanComplete, result.Items.Count(), elapsed.Elapsed.TotalSeconds));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-            or TimeoutException or System.ComponentModel.Win32Exception or InvalidDataException)
+        catch (Exception ex) when (StartupRuleBatch.Recoverable(ex) || ex is JsonException or TimeoutException or InvalidOperationException)
         {
             if (lifetime.IsCancellationRequested) return;
-            _startupScanNotice = UiText.ScanRetry;
+            _startupScanNotice = completedNotice == null ? UiText.ScanRetry : completedNotice + Environment.NewLine + UiText.ScanRetry;
             AppendLog(string.Format(UiText.ScanError, ex.Message), LogLevel.Warning);
         }
         finally
@@ -127,44 +187,64 @@ internal sealed partial class ParchmentPreviewForm
         if (StartupPage == null) return;
         bool idle = !StartupItemsBusy;
         _scanNow!.Enabled = idle;
+        _scanOnStartup!.Enabled = idle && _startupPreferences != null;
+        if (idle && _startupPreferences != null) _scanOnStartup.Checked = _startupPreferences.OnLaunch;
         _startupEntries!.Enabled = idle;
-        _openAllStartup!.Enabled = idle && _startupSnapshot != null && new StartupRuleBatch(_startupSnapshot.Items, true).Candidates.Length > 0;
-        _closeAllStartup!.Enabled = idle && _startupSnapshot != null && new StartupRuleBatch(_startupSnapshot.Items, false).Candidates.Length > 0;
+        if (idle) _startupBulk!.Update(_startupSnapshot?.Items);
+        else _startupBulk!.Suspend();
         var previous = _startupSnapshot == null ? "" : string.Format(UiText.LastScan, _startupSnapshot.Completed.LocalDateTime, _startupSnapshot.Items.Count());
         _startupScanStatus!.Text = string.Join(Environment.NewLine, new[] { _startupScanNotice, previous }.Where(s => !string.IsNullOrEmpty(s)));
     }
 
-    /// <summary>从确认时的快照逐项提交。写入在后台执行，结束后一次更新列表、摘要和失败明细。</summary>
-    private async Task SetAllStartupAsync(bool allowed)
+    /// <summary>单项和批量共享忙碌状态与后台提交。单项成功后只刷新该行，切换页面后则以新快照重建列表。</summary>
+    private async Task ApplyStartupAsync(StartupRuleBatch batch, StartupAppRow? row = null)
     {
-        if (_restricted || _administrator != true || _startupSnapshot == null || StartupItemsBusy) return;
-        var batch = new StartupRuleBatch(_startupSnapshot.Items, allowed);
-        if (batch.Candidates.Length == 0) return;
-        string title = allowed ? UiText.EnableAll : UiText.DisableAll;
-        if (!PaperDialog.Confirm(this, string.Format(UiText.BatchTitle, title),
-            string.Format(allowed ? UiText.RestoreBatch : UiText.BlockBatch, batch.Candidates.Length, batch.Skipped), title)) return;
+        if (!_access.DesktopStartup(_administrator == true) || _startupSnapshot == null || StartupItemsBusy ||
+            StartupPage is not { } page || row?.IsDisposed == true || batch.Candidates.Length == 0) return;
+        var single = row == null ? null : batch.Candidates.Single();
+        bool rescan = false;
         _changingStartupItems = true;
         _startupScanNotice = string.Format(UiText.ProcessingStartup, batch.Candidates.Length);
         UpdateStartupScanStatus();
-        var registrations = _startupInventory.Registrations;
         try
         {
-            await Task.Run(() => batch.Apply(registrations));
+            _startupSnapshot = await _startupInventory.ApplyAsync(_startupSnapshot, batch, ConfirmRepairs);
             if (IsDisposed || Disposing) return;
-            if (batch.Repairs.Count != 0)
+            if (single == null)
             {
-                var approved = ConfirmStartupRepairs(this, batch.Repairs);
-                await Task.Run(() => batch.FinishRepairs(registrations, approved));
+                _startupScanNotice = StartupBulkActions.Summary(batch);
+                AppendLog(_startupScanNotice, batch.Failures.Count == 0 ? LogLevel.Info : LogLevel.Warning);
+                foreach (string failure in batch.Failures) AppendLog(failure, LogLevel.Warning);
+                rescan = batch.Failures.Count != 0;
+                RenderStartupItems();
             }
-            if (IsDisposed || Disposing) return;
-            _startupSnapshot = _startupInventory.Remember(_startupSnapshot!, batch.Changed);
-            _startupScanNotice = string.Format(UiText.BatchSummary, title, batch.Changed.Count, batch.Skipped, batch.Failures.Count);
-            AppendLog(_startupScanNotice, batch.Failures.Count == 0 ? LogLevel.Info : LogLevel.Warning);
-            foreach (string failure in batch.Failures) AppendLog(failure, LogLevel.Warning);
-            RenderStartupItems();
+            else
+            {
+                _startupScanNotice = null;
+                if (batch.FirstFailure is { } error)
+                {
+                    AppendLog(string.Format(UiText.ChangeFailed, single.Name, error.Message), LogLevel.Warning);
+                    if (error is UnauthorizedAccessException or System.Security.SecurityException
+                        or System.ComponentModel.Win32Exception { NativeErrorCode: 5 } || error.HResult == unchecked((int)0x80070005))
+                        _startupScanNotice = string.Format(UiText.ChangeDenied, single.DisplayName ?? single.Name);
+                    else rescan = true;
+                }
+                else if (batch.Changed.SingleOrDefault() is { } changed)
+                {
+                    // 回读后变成只读时需要重新分组。修复取消时不改动原行。
+                    if (changed.ReadOnlyReason != null || StartupPage != page || row!.IsDisposed) RenderStartupItems();
+                    else row.ApplyReadback(changed);
+                    AppendLog(string.Format(UiText.Detail, changed.Name, changed.Blocked ? UiText.SkipNext : UiText.EntryRestored));
+                }
+            }
         }
-        catch (Exception ex) when (StartupRuleBatch.Recoverable(ex))
+        catch (Exception ex) when (StartupRuleBatch.Recoverable(ex) || ex is InvalidOperationException)
         {
+            if (IsDisposed || Disposing) return;
+            // 登记可能已经写入，不能让失效快照继续驱动开关。
+            _startupSnapshot = null;
+            RenderStartupItems();
+            rescan = true;
             _startupScanNotice = string.Format(UiText.Rescan, ex.Message);
             AppendLog(_startupScanNotice, LogLevel.Warning);
         }
@@ -174,7 +254,53 @@ internal sealed partial class ParchmentPreviewForm
             if (!IsDisposed && !Disposing) UpdateStartupScanStatus();
         }
         // 有过期登记时以新扫描纠正该行，同时保留这一批的完成摘要。
-        if (batch.Failures.Count > 0 && !IsDisposed && !Disposing) await ScanStartupItemsAsync(_startupScanNotice);
+        if (rescan && !IsDisposed && !Disposing) await ScanStartupItemsAsync(_startupScanNotice);
+
+        // 用户离开原页或身份变化后，不再弹出修复提示或重试写入。
+        IReadOnlySet<StartupRuleBatch.Repair> ConfirmRepairs(List<StartupRuleBatch.Repair> repairs)
+        {
+            bool Available() => !IsDisposed && !Disposing && StartupPage == page && _access.DesktopStartup(_administrator == true);
+            if (!Available()) return new HashSet<StartupRuleBatch.Repair>();
+            var approved = single == null ? ConfirmStartupRepairs(this, repairs) : ConfirmSingleRepair(this, repairs.Single());
+            if (!Available()) approved.Clear();
+            return approved;
+        }
+    }
+
+    /// <summary>单项仍显示具体任务和更换前后的账户，确认结果仅适用于该条修复。</summary>
+    private static HashSet<StartupRuleBatch.Repair> ConfirmSingleRepair(IWin32Window owner, StartupRuleBatch.Repair repair) =>
+        PaperDialog.Confirm(owner, UiText.RepairTasks, string.Format(UiText.FixTaskPrompt,
+            repair.Entry.DisplayName ?? repair.Entry.Name, repair.Previous, repair.Current), UiText.RepairApply) ? [repair] : [];
+
+    /// <summary>从实际登记恢复本账户的全部托管入口，包括未在快照中显示的项。独立账户由助手单独处理。</summary>
+    private async Task RestoreStartupAsync()
+    {
+        if (!_access.DesktopStartup(_administrator == true) || StartupItemsBusy || StartupPage == null) return;
+        _changingStartupItems = true;
+        _startupScanNotice = UiText.RestoringStartupApps;
+        UpdateStartupScanStatus();
+        try
+        {
+            int result = await Task.Run(_startupInventory.RestoreOriginal);
+            if (IsDisposed || Disposing) return;
+            _startupScanNotice = StartupBulkActions.RestoreSummary(_startupInventory.GateDirectory, result);
+            AppendLog(_startupScanNotice, result == 0 ? LogLevel.Info : LogLevel.Warning);
+        }
+        catch (Exception ex) when (StartupRuleBatch.Recoverable(ex) || ex is InvalidOperationException)
+        {
+            if (IsDisposed || Disposing) return;
+            _startupScanNotice = string.Format(UiText.ChangeFailed, UiText.RestoreAllStartupApps, ex.Message);
+            AppendLog(_startupScanNotice, LogLevel.Warning);
+        }
+        finally
+        {
+            _changingStartupItems = false;
+            _startupSnapshot = null;
+        }
+        if (IsDisposed || Disposing) return;
+        RenderStartupItems();
+        UpdateStartupScanStatus();
+        await ScanStartupItemsAsync(_startupScanNotice);
     }
 
     /// <summary>批量选择只针对本次任务和旧账户。默认全部未选，取消后保留每个原触发器。</summary>
@@ -195,85 +321,13 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>可操作应用排在最前。只读登记可展开查看，每条展示其来源和保留原因。</summary>
     private void RenderStartupItems()
     {
-        if (StartupPage is not { } page || _startupSnapshot == null) return;
-        var position = page.CapturePosition();
+        if (StartupPage == null) return;
         var entries = _startupEntries!;
-        entries.SuspendLayout();
-        try
-        {
-            while (entries.Controls.Count > 0) entries.Controls[0].Dispose();
-            var items = _startupSnapshot.Items.OrderBy(item => item.DisplayName ?? item.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-            var controls = new SettingsList();
-            controls.SuspendLayout();
-            foreach (var item in items.Where(item => item.ReadOnlyReason == null || item.Blocked))
-            {
-                StartupEntry current = item;
-                controls.AddRow(new StartupAppRow(item, _bodyFont, _labelFont, _commandHints, row => ChangeStartupRule(row, ref current)));
-            }
-            entries.Controls.Add(controls);
-            controls.ResumeLayout(true);
-            if (controls.RowCount == 0) entries.Controls.Add(SettingsCaption.Footnote(UiText.NoEditableItems, _labelFont));
-            var readOnly = items.Where(item => item.ReadOnlyReason != null && !item.Blocked).ToArray();
-            if (readOnly.Length > 0)
-            {
-                var system = new SettingsList();
-                system.SuspendLayout();
-                string caption = _showReadOnly ? UiText.HideReadOnly : string.Format(UiText.ShowReadOnly, readOnly.Length);
-                system.AddRow(new SettingsActionRow(caption, _bodyFont, (_, _) =>
-                { _showReadOnly = !_showReadOnly; RenderStartupItems(); }, disclosure: !_showReadOnly));
-                if (_showReadOnly)
-                    foreach (var item in readOnly) system.AddRow(new StartupAppRow(item, _bodyFont, _labelFont, _commandHints, _ => { }));
-                entries.Controls.Add(system);
-                system.ResumeLayout(true);
-            }
-        }
+        try { entries.Render(_startupSnapshot?.Items); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             entries.Controls.Add(SettingsCaption.Footnote(UiText.ReadStartupFailed, _labelFont));
             AppendLog(string.Format(UiText.ReadStartupError, ex.Message), LogLevel.Warning);
-        }
-        finally
-        {
-            entries.ResumeLayout(true);
-            // 子页已经可见时，分组的初次布局可能发生在滚动区分配最终宽度之前。
-            entries.PerformLayout();
-            page.RestorePosition(position);
-        }
-    }
-
-    /// <summary>成功写入并回读后才移动滑块。目标已被其他程序更新时，保留它的新登记并刷新界面。</summary>
-    private void ChangeStartupRule(StartupAppRow row, ref StartupEntry current)
-    {
-        if (_restricted || _administrator != true) return;
-        try
-        {
-            var registrations = _startupInventory.Registrations;
-            try { current = registrations.SetAllowed(current, current.Blocked); }
-            catch (StartupTriggerRepairRequired repair)
-            {
-                if (!PaperDialog.Confirm(this, UiText.RepairTasks,
-                    string.Format(UiText.FixTaskPrompt, current.DisplayName ?? current.Name, repair.Previous, repair.Current),
-                    UiText.RepairApply)) return;
-                current = registrations.SetAllowed(current, current.Blocked, repair.Previous);
-            }
-            row.Checked = !current.Blocked;
-            _startupSnapshot = _startupInventory.Remember(_startupSnapshot!, current);
-            // 旧托管登记恢复后可能成为只读项，按刚回读的 Windows 状态重新分组。
-            if (current.ReadOnlyReason != null) RenderStartupItems();
-            _startupScanNotice = null;
-            UpdateStartupScanStatus();
-            AppendLog(string.Format(UiText.Detail, current.Name, current.Blocked ? UiText.SkipNext : UiText.EntryRestored));
-        }
-        catch (Exception error) when (StartupRuleBatch.Recoverable(error))
-        {
-            AppendLog(string.Format(UiText.ChangeFailed, current.Name, error.Message), LogLevel.Warning);
-            if (error is UnauthorizedAccessException or System.Security.SecurityException
-                or System.ComponentModel.Win32Exception { NativeErrorCode: 5 } || error.HResult == unchecked((int)0x80070005))
-            {
-                _startupScanNotice = string.Format(UiText.ChangeDenied, current.DisplayName ?? current.Name);
-                UpdateStartupScanStatus();
-            }
-            else _ = ScanStartupItemsAsync();
         }
     }
 }

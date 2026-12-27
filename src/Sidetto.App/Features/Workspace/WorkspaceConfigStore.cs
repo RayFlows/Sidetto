@@ -147,19 +147,7 @@ internal sealed class WorkspaceConfigStore
 
         try
         {
-            var info = new FileInfo(configPath);
-            if (info.Length > WorkspacePaths.MaxConfigBytes) throw new InvalidDataException(UiText.WorkspaceConfigLarge);
-            string json = File.ReadAllText(configPath);
-            var config = JsonSerializer.Deserialize<WorkspaceConfig>(json, JsonOptions)
-                ?? throw new InvalidDataException(UiText.WorkspaceConfigEmpty);
-            if (config.Version != WorkspacePaths.ConfigVersion)
-                throw new InvalidDataException(UiText.WorkspaceConfigUnknown);
-            if (!WorkspacePaths.IsSupportedLocalPath(config.WorkspacePath))
-                throw new InvalidDataException(UiText.WorkspacePathUnsupported);
-            string current = WorkspacePaths.Normalize(config.WorkspacePath);
-            if (!WorkspacePaths.IsSupportedLocalPath(current) || WorkspacePaths.IsWithinMetadata(current, publicRoot) ||
-                (WorkspacePaths.ContainsFixedPublicRoot(current, publicRoot) && !WorkspacePaths.EqualsPath(current, publicRoot)))
-                throw new InvalidDataException(UiText.WorkspaceConfigLocation);
+            string current = ReadConfiguredPath(configPath, publicRoot);
             return new(publicRoot, metadata, configPath, defaultPath, current, false, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
@@ -170,6 +158,46 @@ internal sealed class WorkspaceConfigStore
             string warning = string.Format(UiText.WorkspaceConfigCorruptFallback, configPath, ex.Message);
             return new(publicRoot, metadata, configPath, defaultPath, defaultPath, true, warning);
         }
+    }
+
+    /// <summary>读取删除前的目录快照。即使尚未打开工作区也保留离线目录，不创建目录、修复配置或执行迁移。</summary>
+    internal string[] CleanupPathsCore()
+    {
+        string root = PublicRoot;
+        string file = WorkspacePaths.ConfigPath(root);
+        if (IsReparse(root) || IsReparse(WorkspacePaths.MetadataDirectory(root)) || IsReparse(file))
+            throw new InvalidOperationException(UiText.WorkspaceMetadataLink);
+        try
+        {
+            string configured = ReadConfiguredPath(file, root);
+            if (Path.GetPathRoot(configured) == configured) throw new InvalidDataException(UiText.WorkspacePathUnsupported);
+            if (!WorkspacePaths.EqualsPath(root, configured)) return [root, configured];
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // 从未使用过工作区的安装不会有公共目录。访问拒绝或配置损坏不能当作空配置。
+            if (!_platform.DirectoryExists(root)) return [];
+        }
+        catch (JsonException ex) { throw new InvalidDataException(UiText.WorkspaceConfigLocation, ex); }
+        return [root];
+    }
+
+    /// <summary>日常加载与清理读取共用同一套路径校验，拒绝不支持的路径和保留位置。</summary>
+    private static string ReadConfiguredPath(string configPath, string publicRoot)
+    {
+        var info = new FileInfo(configPath);
+        if (info.Length > WorkspacePaths.MaxConfigBytes) throw new InvalidDataException(UiText.WorkspaceConfigLarge);
+        var config = JsonSerializer.Deserialize<WorkspaceConfig>(File.ReadAllText(configPath), JsonOptions)
+            ?? throw new InvalidDataException(UiText.WorkspaceConfigEmpty);
+        if (config.Version != WorkspacePaths.ConfigVersion)
+            throw new InvalidDataException(UiText.WorkspaceConfigUnknown);
+        if (!WorkspacePaths.IsSupportedLocalPath(config.WorkspacePath))
+            throw new InvalidDataException(UiText.WorkspacePathUnsupported);
+        string current = WorkspacePaths.Normalize(config.WorkspacePath);
+        if (!WorkspacePaths.IsSupportedLocalPath(current) || WorkspacePaths.IsWithinMetadata(current, publicRoot) ||
+            (WorkspacePaths.ContainsFixedPublicRoot(current, publicRoot) && !WorkspacePaths.EqualsPath(current, publicRoot)))
+            throw new InvalidDataException(UiText.WorkspaceConfigLocation);
+        return current;
     }
 
     internal void SaveCore(string workspacePath, string updatedBySid)

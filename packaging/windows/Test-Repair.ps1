@@ -39,11 +39,7 @@ try {
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "$run/agent" -v:q
     if ($LASTEXITCODE) { throw '验收代理编译失败。' }
     Copy-Item -LiteralPath "$run/agent/Sidetto.SessionAgent.exe" -Destination $payload
-    $source = [IO.File]::ReadAllText("$PSScriptRoot/Sidetto.iss").Replace('28C18EA6-CBC7-4C56-AFC2-A5307EAD9573', $id).
-        Replace('{autoprograms}', "$run\links").Replace('{autodesktop}', "$run\desktop").
-        Replace('{autopf}\{#ProductName}', $dir).Replace('..\..\assets\branding\Sidetto.ico', "$root\assets\branding\Sidetto.ico")
-    $source = "#define IsolatedFixture`r`n" + $source
-    if (!$source.Contains("AppId={{$id}") -or $source -match '\{auto(desktop|programs)\}|28C18EA6') { throw '验收配方隔离失败。' }
+    $source = & "$PSScriptRoot/Get-TestWizard.ps1" -Id $id -Trial repair
     [IO.File]::WriteAllText("$run/fixture.iss", $source, [Text.UTF8Encoding]::new($true))
     & $Iscc /Q /DEnableRepair "/DAppVersion=$version" "/DFileVersion=$version.0" "/DPublishDir=$payload" "/DOutputDirPath=$run/wizard" `
         "/DChineseMessages=$root/artifacts/tooling/ChineseSimplified-6.5.4.isl" "/DLegacyManifest=$PSScriptRoot/LegacyFlatFiles.sha256" "$run/fixture.iss"

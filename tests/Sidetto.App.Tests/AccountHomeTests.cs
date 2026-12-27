@@ -1,43 +1,60 @@
 // 文件职责：在离屏纸面上操作账户首页。会话、账户、凭据、连接及工作区使用测试替身。
 using System.Reflection;
 using Microsoft.Win32;
+using Sidetto.Core.Sessions;
 using Sidetto.Windows.Platform.Windows;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App.Tests;
 
 [TestClass]
-public sealed class AccountHomeTests
+public sealed partial class AccountHomeTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private readonly string _key = @"Software\Sidetto.Tests\" + Guid.NewGuid().ToString("N");
     private readonly FakeAccounts _local = new();
     private readonly List<string?> _requests = [];
     private readonly List<DialogResult> _answers = [];
+    private readonly List<string> _unexpectedErrors = [];
     private int _dialogs;
 
     /// <summary>移除本次隔离配置。</summary>
     [TestCleanup]
-    public void CleanUp() => Registry.CurrentUser.DeleteSubKey(_key, false);
+    public void CleanUp()
+    {
+        Registry.CurrentUser.DeleteSubKey(_key, false);
+        Assert.IsEmpty(_unexpectedErrors, string.Join(Environment.NewLine, _unexpectedErrors));
+    }
 
     /// <summary>以虚构身份创建真实客户端页面，避免创建顶层句柄、注册快捷键或准备 RDP。</summary>
-    private ParchmentPreviewForm Create(Panel host)
+    private ParchmentPreviewForm Create(Panel host, AccountVault? vault = null,
+        Action<string, string>? showError = null, Action<SessionId>? signOutSession = null, Action? onConfirmation = null,
+        string? logDirectory = null, Action<string>? openFolder = null,
+        Func<DateTime, DateTime, CancellationToken, EarlyFailure, Task<bool>>? checkFailure = null,
+        IStartupInventory? startupInventory = null, bool independentAgentInstalled = false)
     {
         _local.Accounts.Add(new("Sidetto-Admin", "admin", "test"));
         _local.Admins.Add("admin");
-        var vault = new AccountVault(sid => new(() => sid == null, () => sid == null ? Dummy() : null,
+        vault ??= new AccountVault(sid => new(() => sid == null, () => sid == null ? Dummy() : null,
             _ => Assert.Fail(), () => Assert.Fail()));
         var workspace = new FakeSharedWorkspaceService();
         workspace.SetLocation(Path.Combine(AppContext.BaseDirectory, "account-home", "Workspace"));
         var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
-            Path.Combine(AppContext.BaseDirectory, "account-home"), pollSessions: false, sessionInspector: _local,
+            logDirectory ?? Path.Combine(AppContext.BaseDirectory, "account-home"), openFolder: openFolder, pollSessions: false, sessionInspector: _local,
             settingsKey: _key, requestPreviewConnection: item => _requests.Add(item?.UserName),
+            credentialCheck: new CredentialSaveCheck(_ => Task.CompletedTask),
             readRemoteApps: () => default, localAccounts: _local, vault: vault, registerDesktopKeys: false,
+            checkFailure: checkFailure, startupInventory: startupInventory, independentAgentInstalled: independentAgentInstalled,
             showAccountDialog: dialog =>
             {
                 foreach (var box in All(dialog).OfType<CheckBox>()) box.Checked = true;
+                onConfirmation?.Invoke();
                 return _answers[_dialogs++];
-            }, workspace: workspace, accountHome: true);
+            }, workspace: workspace, accountHome: true,
+            showError: showError ?? ((title, message) => _unexpectedErrors.Add($"{title}: {message}")),
+            signOutSession: signOutSession ?? (_ => Assert.Fail("未预期的注销请求。")),
+            askLoginMethod: () => throw new AssertFailedException("未预期的主桌面登录引导。"),
+            enableChildSessions: () => throw new AssertFailedException("离屏测试不应启用子会话。"));
         Set(window, "_nextRdpCheck", long.MaxValue);
         Set(window, "_rdpPrepared", true);
         host.Controls.Add(All(window).OfType<PaperSurface>().Single());
@@ -52,6 +69,27 @@ public sealed class AccountHomeTests
             value.AppendChar('x');
             return new(_local.Desktop.Name, "test", value);
         }
+    }
+
+    /// <summary>选「只切换位置」后直接显示新位置。选择期间重复点击不打开第二个选择器。</summary>
+    [STATestMethod]
+    public void SwitchingWorkspaceWithoutMovingImmediatelyUpdatesTheOpenPage()
+    {
+        using var root = new Panel { Size = new(900, 640) };
+        using var form = Create(root);
+        Button(root, UiText.Workspace).PerformClick();
+        _answers.Add(DialogResult.Yes);
+        string next = Path.Combine(AppContext.BaseDirectory, "account-home", "Other");
+        var action = form.ChangeWorkspaceLocationAsync(old =>
+        {
+            Assert.AreNotEqual(next, old);
+            Assert.IsTrue(form.ChangeWorkspaceLocationAsync(_ => throw new AssertFailedException()).IsCompletedSuccessfully);
+            return next;
+        });
+        Assert.IsTrue(action.IsCompletedSuccessfully);
+        Assert.AreEqual(1, _dialogs);
+        Assert.IsTrue(All(root).Any(c => c.Visible && c.AccessibleDescription == next));
+        Assert.IsTrue(Button(root, UiText.WorkspaceChangeLocation).Enabled);
     }
 
     /// <summary>验证最小与常规布局、右侧导航、凭据生命周期、账户默认值及重连归属。</summary>
@@ -265,45 +303,54 @@ public sealed class AccountHomeTests
         Assert.AreEqual(_local.Desktop.Name, _requests.Single());
     }
 
-    /// <summary>用户取消后不发请求，只有继续且勾选时后续连接才不再提醒。</summary>
+    /// <summary>旧的普通启动和免提醒偏好不允许继续连接或观看，也不再出现在设置页。</summary>
     [STATestMethod]
-    public void AccessReminderPrecedesConnectionAndRemembersOnlyAcceptance()
+    [DataRow(false)]
+    [DataRow(null)]
+    public void OldSettingsCannotAuthorizeConnection(bool? administrator)
     {
+        using var key = Registry.CurrentUser.CreateSubKey(_key);
+        key.SetValue("RequestAdministratorOnStartup", 0);
+        key.SetValue("HideConnectionPrivilegeReminder", 1);
         using var root = new Panel { Size = new(926, 646) };
-        using var form = Create(root);
-        form.DisplayPrivilegeCheck(false);
-        _answers.AddRange([DialogResult.Cancel, DialogResult.OK]);
+        var errors = new List<string>();
+        using var form = Create(root, showError: (title, _) => errors.Add(title));
+        form.DisplayPrivilegeCheck(administrator);
         var tile = All(root).OfType<SessionTile>().Single();
         tile.PerformClick();
+        tile.Watch.PerformClick();
         Assert.IsEmpty(_requests);
-        tile.PerformClick();
-        tile.PerformClick();
-        Assert.AreEqual(2, _dialogs);
-        Assert.AreEqual(2, _requests.Count);
-        Assert.IsTrue(_requests.All(x => x == _local.Desktop.Name));
+        Assert.AreEqual(0, _dialogs);
+        CollectionAssert.AreEqual(new[] { UiText.HomeRights, UiText.HomeRights }, errors);
+        Button(root, UiText.HomeGeneral).PerformClick();
+        Assert.IsFalse(All(root).OfType<SettingsSwitch>().Any(s => s.Visible && s.Text.Contains("管理员")));
     }
 
-    /// <summary>连接前后的设置页共用同一套控件，切换页面不会丢失当前账户绑定。</summary>
+    /// <summary>两个窗口各自持有控件；在任一窗口更改都同步到当前账户和另一份选项。</summary>
     [STATestMethod]
-    public void DisplayAndInputOptionsMoveBetweenHomeAndLiveSettings()
+    public void DisplayAndInputOptionsStayInTheirWindowAndShareOneAccountBinding()
     {
         using var root = new Panel { Size = new(926, 646) };
         using var form = Create(root);
         Button(root, UiText.HomeSettings).PerformClick();
-        var display = All(root).Single(c => c.Visible && c.AccessibleName == UiText.RemoteResolution);
-        var input = All(root).Single(c => c.Visible && c.Text == UiText.ShareClipboard);
-        var liveStack = (Control)Field(form, "_liveStack");
-        var restore = Button(root, UiText.HomeRestore);
-
-        typeof(ParchmentPreviewForm).GetMethod("HostConnectionOptions", Private)!
-            .Invoke(form, [true]);
-        Assert.IsTrue(liveStack.Contains(display) && liveStack.Contains(input));
-        Assert.IsFalse(liveStack.Contains(restore));
-
-        typeof(ParchmentPreviewForm).GetMethod("HostConnectionOptions", Private)!
-            .Invoke(form, [false]);
-        Assert.IsTrue(root.Contains(display) && root.Contains(input));
-        Assert.IsTrue(display.Visible && input.Visible && restore.Visible);
+        var live = (Control)Field(form, "_liveStack");
+        var home = (Control)Field(form, "_displayStack");
+        var store = new AccountPreviewPreferences(_key);
+        Assert.IsFalse(live.Contains(Button(root, UiText.HomeRestore)));
+        foreach (string title in new[] { UiText.ShareClipboard, UiText.Mute, UiText.GameMouse, UiText.KeepAspect })
+        {
+            var a = All(home).OfType<SettingsSwitch>().Single(s => s.Text == title);
+            var b = All(live).OfType<SettingsSwitch>().Single(s => s.Text == title);
+            Assert.AreNotSame(a, b);
+            bool old = a.Checked;
+            a.Checked = !old;
+            Assert.AreEqual(!old, b.Checked, title);
+            if (title == UiText.ShareClipboard) Assert.AreEqual(!old, store.ForAccount(_local.Desktop.Sid).ShareClipboard);
+            b.Checked = old;
+            Assert.AreEqual(old, a.Checked, title);
+            Assert.IsTrue(home.Contains(a) && live.Contains(b));
+        }
+        Assert.IsFalse(form.IsHandleCreated);
     }
 
     /// <summary>只在明确指定位置时保存测试数据的离屏图，不读取桌面。</summary>

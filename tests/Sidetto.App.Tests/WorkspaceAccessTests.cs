@@ -149,6 +149,43 @@ public sealed class WorkspaceAccessTests
         Assert.IsEmpty(security.Grants);
     }
 
+    /// <summary>账户查询阻塞时调用方仍能继续；权限检查期间若原账户已被移除，不再提交授权。</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task BlockedSnapshotDoesNotBlockCallerOrGrantToChangedAccounts(bool grant)
+    {
+        var (original, platform, security, _) = Create();
+        security.DeniedSids.Add("S-standard");
+        var consent = await original.CheckAsync(Path.GetTempPath());
+        Assert.AreEqual(1, consent.Missing.Count);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        int reads = 0;
+        var service = new WorkspaceAccessService(platform, security, () =>
+        {
+            var snapshot = Snapshot();
+            if (++reads > 1) return snapshot with { Accounts = snapshot.Accounts.Take(2).ToArray() };
+            entered.SetResult();
+            if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            return snapshot;
+        }, (_, _) => { });
+
+        async Task<string?> RunAsync() => grant
+            ? (await service.GrantAsync(consent)).Error
+            : (await service.CheckAsync(consent.TargetPath)).Error;
+
+        var pending = RunAsync();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsFalse(pending.IsCompleted);
+        }
+        finally { resume.Set(); }
+        Assert.AreEqual(grant ? UiText.LocalChanged : null, await pending);
+        Assert.IsEmpty(security.Grants);
+    }
+
     [TestMethod]
     public void WindowsSecurityChecksAndGrantsCurrentUserOnTempDirectory()
     {

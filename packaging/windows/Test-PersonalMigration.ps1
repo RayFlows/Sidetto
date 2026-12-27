@@ -17,6 +17,26 @@ $route = $migration.GetMethod('RouteUpdate', [Reflection.BindingFlags]'Static,No
 $capture = $migration.GetMethod('Capture', [Reflection.BindingFlags]'Static,NonPublic')
 $ready = $migration.GetMethod('ReadyForMove', [Reflection.BindingFlags]'Instance,NonPublic')
 $complete = $migration.GetMethod('Complete', [Reflection.BindingFlags]'Instance,NonPublic')
+$matchShortcut = $migration.GetMethod('MatchesRetiredShortcut', [Reflection.BindingFlags]'Static,NonPublic')
+# 用本轮临时目录的路径模拟快捷方式属性，不访问实际桌面、开始菜单或 WScript.Shell。
+# 直接取 CLR 字符串。Join-Path 的 PSObject 包装不能直接交给反射调用。
+$oldApp = [IO.Path]::Combine($old, 'Sidetto.exe')
+$oldUpdater = [IO.Path]::Combine($old, 'Sidetto.Updater.exe')
+$retired = [string[]]@($oldApp, $oldUpdater)
+foreach ($item in @(
+    @{ Name = '原桌面入口'; Suffix = ''; Target = $oldApp; Arguments = ''; Directory = $old; Remove = $true }
+    @{ Name = '中文修复入口'; Suffix = ' 修复工具'; Target = $oldUpdater; Arguments = '--repair'; Directory = $old; Remove = $true }
+    @{ Name = '英文修复入口'; Suffix = ' Repair Tool'; Target = $oldUpdater; Arguments = '--repair'; Directory = $old; Remove = $true }
+    @{ Name = '新版入口'; Suffix = ''; Target = "$new\Sidetto.exe"; Arguments = ''; Directory = $new; Remove = $false }
+    @{ Name = '旧入口自定义参数'; Suffix = ''; Target = $oldApp; Arguments = '--standard'; Directory = $old; Remove = $false }
+    @{ Name = '修改过的工作目录'; Suffix = ''; Target = $oldApp; Arguments = ''; Directory = $new; Remove = $false }
+    @{ Name = '未退役的同名程序'; Suffix = ' 修复工具'; Target = $oldUpdater; Arguments = '--repair'; Directory = $old; Remove = $false; KeepUpdater = $true }
+)) {
+    $files = $retired
+    if ($item.KeepUpdater) { $files = [string[]]@($oldApp) }
+    $properties = [object[]]@($old, $files, 'Sidetto', $item.Suffix, $item.Target, $item.Arguments, $item.Directory)
+    if ($matchShortcut.Invoke($null, $properties) -ne $item.Remove) { throw "快捷方式归属判断错误：$($item.Name)" }
+}
 $hive = [Microsoft.Win32.Registry]::CurrentUser
 if ($hive.OpenSubKey($record) -or $hive.OpenSubKey($machineKey)) { throw '隔离标识已占用。' }
 $machine = $hive.CreateSubKey($machineKey)
@@ -48,10 +68,23 @@ internal class OldProgram { static int Main() { return 1; } }
     $target.SetValue('InstallLocation', $new)
     $target.SetValue('DisplayVersion', $version)
     $target.Dispose()
-    $request = [object[]]@([string[]]@('/SILENT', '/SIDETTOUPDATE=1', "/DIR=$old"), $old, $null)
-    if (!$route.Invoke($null, $request) -or $request[0].Length -ne 2 -or $request[0] -match '^/DIR=') { throw '首次迁移沿用了个人目录。' }
-    $request = [object[]]@([string[]]@('/SILENT', "/DIR=$new"), $old, $new)
-    if ($route.Invoke($null, $request) -or $request[0].Length -ne 2) { throw '全机更新丢失安装位置。' }
+    # 以发布过的更新器交接参数模拟首迁。必须允许选址和取消，重启仍由发起更新的那一版负责。
+    foreach ($marker in '/SIDESTAGEUPDATE=1', '/SIDETTOUPDATE=1') {
+        foreach ($registered in $false, $true) {
+            $options = [string[]]@('/NORESTART', '/NOCLOSEAPPLICATIONS', '/SP-', $marker, "/LOG=$run\update.log", '/LANG=en')
+            if ($registered) { $options += '/SIDETTOREGISTEREDRESTART=1' }
+            $quiet = [string[]]@('/SILENT', '/NoCancel', '/SUPPRESSMSGBOXES')
+            $request = [object[]]@([string[]]($quiet + $options + "/DIR=$old"), $old, $null)
+            if (!$route.Invoke($null, $request) -or ($request[0] -join '|') -cne ($options -join '|')) {
+                throw '首次迁移未恢复目录选择和取消，或丢失了原更新器的交接参数。'
+            }
+            $normal = [string[]]($quiet + $options + "/DIR=$new")
+            $request = [object[]]@($normal, $old, $new)
+            if ($route.Invoke($null, $request) -or ($request[0] -join '|') -cne ($normal -join '|')) {
+                throw '后续全机更新改变了安装位置或交接方式。'
+            }
+        }
+    }
     $rejected = $false
     try { $null = $route.Invoke($null, [object[]]@([string[]]@('/DIR=X:\NotRegistered'), $old, $new)) }
     catch { $rejected = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
@@ -102,7 +135,7 @@ internal class OldProgram { static int Main() { return 1; } }
             if ((Get-Content -LiteralPath "$dir/$name" -Raw) -ne 'user file') { throw "用户文件被清理：$name" }
         }
     }
-    Write-Output '个人版迁移通过：换目录、重启转交、占用、登记变化、卸载器归属、取消、文件损坏和用户文件保留。'
+    Write-Output '个人版迁移通过：首迁恢复选址和取消、后续全机沿用、换目录、重启转交、占用、登记变化、卸载器归属、文件损坏和用户文件保留。'
 } finally {
     $machine.Dispose()
     $hive.DeleteSubKey($record, $false)

@@ -21,7 +21,7 @@ namespace Sidetto.App.FrameCheck;
 internal static partial class LiveInputSwitchCheck
 {
     /// <summary>只允许新登录或连回明确指定的已断开子会话，测试窗关闭时保留原有应用。</summary>
-    internal static int RunSharing(SessionId? expected)
+    internal static int RunSharing(SessionId? expected, bool includePlayback)
     {
         var store = new WindowsChildSessionCredentialStore();
         var inspector = new WindowsSessionInspector();
@@ -32,7 +32,7 @@ internal static partial class LiveInputSwitchCheck
         try
         {
             // 在预览控件首次创建音频会话前取得独立的读数接口，避免同一个 COM 对象被包装为两种托管类。
-            using var devices = new MMDeviceEnumerator();
+            using var devices = includePlayback ? new MMDeviceEnumerator() : null;
             using var window = new ParchmentPreviewForm(store, Path.GetTempPath(), settingsKey: key,
                 readRemoteApps: () => new(false, false, false));
             var controls = Descendants(window).ToArray();
@@ -48,12 +48,12 @@ internal static partial class LiveInputSwitchCheck
                     foreach (bool share in new[] { true, false, true })
                     {
                         if (preview.ShareClipboard != share) throw new InvalidOperationException("剪贴板设置未传递。");
-                        var id = await ConnectWatchAsync(preview, store, expected);
+                        var id = await ConnectWatchAsync(window, preview, store, expected, watch: false);
                         expected = id;
                         await WaitAsync(() => mute.Enabled);
                         // 当前连接仍应使用连接前的选择。
                         sharing.Checked = !share;
-                        if (!share) await CheckPlaybackAsync(id, preview, mute, devices);
+                        if (!share && devices != null) await CheckPlaybackAsync(id, preview, mute, devices);
                         await CheckClipboardAsync(id, share);
                         await DisconnectWatchAsync(preview, window);
                         await Task.Delay(1000);

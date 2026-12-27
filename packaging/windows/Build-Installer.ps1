@@ -13,6 +13,8 @@
 .PARAMETER UpdateSigningThumbprint
     联网发行包必填。使用当前用户证书库的 RSA 签名证书，私钥不进入输出目录；
     可用 SIDETTO_UPDATE_SIGNER 环境变量复用同一指纹。离线试装不需要证书。
+.PARAMETER CachedTrial
+    仅使用已有的语言文件和本机 NuGet 缓存。将试装包放在新的构建编号目录，保留同版本的对照包。
 #>
 [CmdletBinding()]
 param(
@@ -21,6 +23,8 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$')]
     [string] $UpdateRepository,
     [string] $Iscc = 'ISCC.exe',
+    [switch] $KeepTrialClient,
+    [switch] $CachedTrial,
     [ValidateLength(3, 255)]
     [ValidatePattern('\A(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)+[A-Za-z0-9][A-Za-z0-9_.-]*\z')]
     [string] $CnbRepository,
@@ -42,8 +46,13 @@ if (@($parts[0..2] | Where-Object { [long]$_ -gt 65535 }).Length -or
 # 离线试装不能覆盖同版本已签名的发行文件。只有配置发布源的构建进入 releases。
 $release = if ($UpdateRepository -or $CnbRepository) { Join-Path $root "artifacts/releases/$Version" }
     else { Join-Path $root "artifacts/trials/installers/$Version" }
+if (($KeepTrialClient -or $CachedTrial) -and ($UpdateRepository -or $CnbRepository)) { throw '试用选项只适用于本地离线构建。' }
 $buildRoot = Join-Path $root 'artifacts/build/installer'
 $buildId = [guid]::NewGuid().ToString('N')
+if ($CachedTrial) {
+    $release = Join-Path $release $buildId
+    if (Test-Path -LiteralPath $release) { throw '本轮试装包目录已存在。' }
+}
 $stage = Join-Path $buildRoot $buildId
 $publish = Join-Path $stage 'app'
 $agentPublish = Join-Path $stage 'agent'
@@ -63,6 +72,7 @@ $null = New-Item -ItemType Directory -Force -Path $release, $publish
 # 语言文件锁定到构建工具的版本并校验摘要；终端用户安装时不需要网络。
 $language = Join-Path $root 'artifacts/tooling/ChineseSimplified-6.5.4.isl'
 if (-not (Test-Path -LiteralPath $language)) {
+    if ($CachedTrial) { throw '本地缺少安装向导语言文件。' }
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $language)
     Invoke-WebRequest -UseBasicParsing -TimeoutSec 45 -Uri 'https://raw.githubusercontent.com/jrsoftware/issrc/is-6_5_4/Files/Languages/Unofficial/ChineseSimplified.isl' -OutFile $language
 }
@@ -74,6 +84,11 @@ $project = Join-Path $root 'src/Sidetto.App/Sidetto.App.csproj'
 $publishArgs = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
     '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true',
     '-p:PublishDocumentationFiles=false', "-p:Version=$Version", '-p:DebugType=None', '-p:DebugSymbols=false')
+if ($CachedTrial) {
+    # 仅提供一个本次新建的空目录作为还原源，未缓存的依赖直接报告缺失。
+    $cacheSource = [IO.Directory]::CreateDirectory((Join-Path $stage 'empty-source')).FullName
+    $publishArgs += @("-p:RestoreSources=$cacheSource", '-p:NuGetAudit=false')
+}
 & dotnet publish $project @publishArgs -o $publish '-p:SidettoPublishAgentSeparately=true' `
     "-p:SidettoUpdateRepository=$UpdateRepository" "-p:SidettoCnbRepository=$CnbRepository" "-p:SidettoUpdatePublicKey=$publicKey"
 if ($LASTEXITCODE -ne 0) { throw 'Sidetto 发布失败。' }
@@ -125,6 +140,13 @@ if ($publicKey) {
 } else {
     if (Test-Path -LiteralPath $sig) { Remove-Item -LiteralPath $sig }
     & "$PSScriptRoot/New-InstallManifest.ps1" @manifest
+}
+if ($KeepTrialClient) {
+    # 保留进入安装包的同一套文件，不再单独编译一份可能存在差异的可执行程序。
+    $client = Join-Path $release $(if ($CachedTrial) { 'client' } else { "client-$buildId" })
+    if (Test-Path -LiteralPath $client) { throw '本轮试用目录已存在。' }
+    Copy-Item -LiteralPath $publish -Destination $client -Recurse
+    Write-Output "试用程序：$client/Sidetto.exe"
 }
 # 安装包与校验文件已成功写出，只移除本轮创建的暂存目录；失败的现场保留供诊断。
 $completed = (Resolve-Path -LiteralPath $stage).ProviderPath

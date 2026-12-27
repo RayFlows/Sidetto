@@ -14,8 +14,17 @@ internal abstract partial class BronzeFramedForm : Form
 {
     protected const int AccountHomeCornerRadiusDip = 16;
 
-    protected abstract ParchmentPreviewForm Controller { get; }
-    internal bool IsHomeFrame => this is ParchmentPreviewForm { UsesAccountHome: true };
+    protected abstract IFrameCommands Controller { get; }
+    internal virtual bool IsHomeFrame => false;
+
+    /// <summary>滚动未激活的侧栏后，先把焦点放回可见行，再交给 WinForms 处理激活。</summary>
+    internal static void PrepareDrawerActivation(Form host, in Message message)
+    {
+        const int wmActivate = 0x0006;
+        if (message.Msg != wmActivate || (message.WParam & 0xffff) == 0 || host.ActiveControl is not { } focus) return;
+        (host as BronzeFramedForm ?? host.Owner as BronzeFramedForm)?.Controller?.FocusDrawerRow(focus);
+    }
+
     private bool KeepRendering => !IsHomeFrame && Controller.KeepRendering;
     private SettingsWing? Wing => IsHomeFrame ? null : Controller.DrawerWing;
     private SettingsGear? Gear => IsHomeFrame ? null : Controller.DrawerGear;
@@ -637,22 +646,23 @@ internal abstract partial class BronzeFramedForm : Form
 
 internal sealed partial class ParchmentPreviewForm
 {
-    protected override ParchmentPreviewForm Controller => this;
+    protected override IFrameCommands Controller => this;
+    internal override bool IsHomeFrame => _accountHome;
     private bool _keepPreviewRunning;
-    internal bool KeepRendering => _keepPreviewRunning;
+    public bool KeepRendering => _keepPreviewRunning;
     internal bool UsesAccountHome => _accountHome;
-    internal bool HasNativePreview => _centerCard?.Visible == false;
-    internal bool Watching => _watching;
-    internal Font CaptionFont => _captionFont;
-    internal Font SymbolFont => _drawerArrowFont;
-    internal SettingsWing? DrawerWing => _wing;
-    internal SettingsGear? DrawerGear => _gear;
+    public bool HasNativePreview => _centerCard?.Visible == false;
+    public bool Watching => _watching;
+    public Font CaptionFont => _captionFont;
+    public Font SymbolFont => _drawerArrowFont;
+    public SettingsWing? DrawerWing => _wing;
+    public SettingsGear? DrawerGear => _gear;
 
     /// <summary>标题按钮的提示跟随各自的窗口。</summary>
-    internal void HintSettings(Button button) => _commandHints.SetToolTip(button, button.AccessibleName);
+    public void HintSettings(Button button) => _commandHints.SetToolTip(button, button.AccessibleName);
 
     /// <summary>拖边前完成抽屉动画，避免合成两种宽度。</summary>
-    internal void SettleDrawer()
+    public void SettleDrawer()
     {
         if (!_drawerMotion.Enabled) return;
         _drawerMotion.Stop();
@@ -662,6 +672,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>主窗口句柄消失后停止快捷键和当前会话通知。</summary>
     protected override void OnHandleDestroyed(EventArgs e)
     {
+        if (_registerDesktopKeys && _accountHome) Application.RemoveMessageFilter(this);
         _childShortcut.Stop();
         ReleasePreviewInput();
         foreach (var item in _shortcuts) item.Registration.Release();
@@ -692,7 +703,7 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             _remoteControl?.Cancel();
-            if (_previewPanel != null) _previewPanel.PreviewControl.ConnectionNotice -= OnRdpNotice;
+            _coordinator?.Dispose();
             _previewHost?.Dispose();
             _drawerMotion.Dispose();
             _gear?.Dispose();

@@ -207,15 +207,11 @@ internal sealed partial class ParchmentPreviewForm
         _overview.RestorePosition(_overviewPosition);
     }
 
-    /// <summary>滚动未激活的侧栏后，先把焦点放到可见行，避免 WinForms 在鼠标按下前滚回原来的控件。</summary>
-    internal static void PrepareDrawerActivation(Form host, in Message message)
+    /// <summary>内嵌和独立设置栏共用当前页面的可见行。</summary>
+    public void FocusDrawerRow(Control focus)
     {
-        const int wmActivate = 0x0006;
-        if (message.Msg != wmActivate || (message.WParam & 0xffff) == 0 || host.ActiveControl is not { } focus) return;
-        var main = host as ParchmentPreviewForm ?? host.Owner as ParchmentPreviewForm ??
-            (host as PreviewHostWindow ?? host.Owner as PreviewHostWindow)?.Home;
-        if (main is not { _drawerOpen: true }) return;
-        var page = main._accountHome ? main._overview : main._drawerChild ?? main._overview;
+        if (!_drawerOpen) return;
+        var page = _accountHome ? _overview : _drawerChild ?? _overview;
         if (page is { Visible: true } && page.Contains(focus) && !page.IsRowVisible(focus))
             page.FocusVisibleRow();
     }
@@ -277,14 +273,14 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>首页齿轮打开通用设置，预览齿轮只控制会话抽屉。</summary>
-    internal void ToggleFrameSettings(BronzeFramedForm host)
+    public void ToggleFrameSettings(BronzeFramedForm host)
     {
         if (host.IsHomeFrame) GoHome(_homePage == HomePage.General ? HomePage.Desktop : HomePage.General);
         else SetDrawerOpen(!_drawerOpen);
     }
 
     /// <summary>预览窗口和外展设置页共用关闭快捷键，不回退首页的编辑历史。</summary>
-    internal bool HandlePreviewKey(Keys key)
+    public bool HandlePreviewKey(Keys key)
     {
         if (!_accountHome) return HandleSettingsKey(key);
         if (key != Keys.Escape || !_drawerOpen || _resolutionSelector?.DroppedDown == true ||
@@ -299,11 +295,6 @@ internal sealed partial class ParchmentPreviewForm
         if (_settingsDrawer == null || open && !Enabled || Disposing || IsDisposed) return;
         if (!open && !_drawerOpen && !_drawerMotion.Enabled) return;
         if (_accountHome && !_showingPreview && open) { GoHome(HomePage.General); return; }
-        if (_accountHome && open)
-        {
-            if (_homePage == HomePage.Display) GoHome(HomePage.Desktop);
-            HostConnectionOptions(true);
-        }
         PreviewOwner.RestorePaintedRim();
         bool restoreFocus = !open && (animate || !_accountHome && (ContainsFocus || _wing?.ContainsFocus == true));
         _drawerOpen = open;
@@ -345,7 +336,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>跟随窗口移动和 DPI 调整入口。临时隐藏主窗时保留打开状态和当前子页。</summary>
-    internal void PositionSettingsDrawer()
+    public void PositionSettingsDrawer()
     {
         var host = PreviewOwner;
         var settingsButton = host.FrameSettings;
@@ -410,7 +401,6 @@ internal sealed partial class ParchmentPreviewForm
             if (focus != null && (inside || outside)) focus.Focus();
         }
         if (!outside) _wing?.Hide();
-        if (_accountHome && !outside && !inside) HostConnectionOptions(false);
         if (inside || outside)
         {
             int width = Math.Min(workspace.Width, workspace.LogicalToDeviceUnits(348));

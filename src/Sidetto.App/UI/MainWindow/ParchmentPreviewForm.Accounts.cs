@@ -18,13 +18,12 @@ internal sealed partial class ParchmentPreviewForm
     private TableLayoutPanel _checkRows = null!;
     private bool _checksExpanded, _checksFailed, _checkError, _updatingChecks;
     private Action? _arrangeLogin;
-    private LoginAccount? _connectingAccount;
-    private SessionId? _expectedSession;
+    private LoginAccount? _connectingAccount => _coordinator.Owner;
     private LoginAccount? _displayAccount;
     private SessionId? _displaySession;
     private IReadOnlyList<LocalProfile> _displayProfiles = [];
     private string? _displayProblem;
-    private bool _restricted;
+    private AccountAccess _access;
     private LoginEntry SelectedStore => _vault.For(_accounts);
     private string SelectedCaption => (_accounts.Separate ? UiText.OwnAccount : UiText.DesktopAccount) + " · " + _accounts.Selected.Name;
 
@@ -131,11 +130,19 @@ internal sealed partial class ParchmentPreviewForm
         }
         else if (_drawerChild is InlineCredentialEditor or AccountEditor || _drawerEntry == _startupInventoryRow)
             LeaveDrawerPage();
+        if (_connection.Current is { } active && active.Target.Sid != _accounts.Selected.Sid ||
+            _displayAccount != null && _displayAccount != _accounts.Selected)
+        {
+            if (_assistantChild.HasValue) _ = _assistant?.StopAsync();
+            _assistantChild = null;
+            RetireRequest();
+            _homeFailure = null;
+        }
         _displayAccount = _accounts.Selected;
         _displayProfiles = _accounts.Profiles;
         _displayProblem = _accounts.Problem;
         _displaySession = _accounts.Existing;
-        if (_restricted != _accounts.UnsafeTarget) ApplyAccountBoundary(_accounts.UnsafeTarget);
+        if (_access != _accounts.Access || blocked) ApplyAccountBoundary(_accounts.Access);
         if (!blocked) LoadAccountPreferences();
 
         // 切换账户时状态图标、凭据操作和提示文字一起变化，只对最终状态重排一次。
@@ -177,7 +184,7 @@ internal sealed partial class ParchmentPreviewForm
                 }
             }
             _loginRow.Enabled = _credentialsRow!.Enabled = !blocked;
-            _accountNotice.Text = _accounts.Problem ?? (_restricted ? UiText.CrossUnavailable : "");
+            _accountNotice.Text = _accounts.Problem ?? (!_access.DesktopAgent ? UiText.CrossUnavailable : "");
             _accountNotice.Visible = _accountNotice.Text.Length != 0;
         }
         finally { card.ResumeLayout(true); }
@@ -200,7 +207,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>读取原始主桌面和子会话状态。</summary>
-    private void ReadAccounts() => _accounts.Refresh(_sessionInspector.GetCurrentSession(), _sessionInspector.TryGetChildSession());
+    private void ReadAccounts() => _coordinator.Recheck();
 
     /// <summary>连接、恢复和检查凭据期间禁止切换身份。</summary>
     private void RequireIdle()
@@ -281,7 +288,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>确认期间可能发生登录或账户变化，必须回到原凭据页并再次核实。</summary>
-    private void DeleteAccount(LoginAccount target, bool administrator)
+    private async void DeleteAccount(LoginAccount target, bool administrator)
     {
         if (_drawerChild is not InlineCredentialEditor editor) return;
         editor.MaskPassword();
@@ -295,18 +302,22 @@ internal sealed partial class ParchmentPreviewForm
             using var dialog = DeleteAccountDialog(target, administrator);
             if (_showAccountDialog(dialog) != DialogResult.OK || editor.IsDisposed || editor != _drawerChild) return;
             RequireIdle();
-            _accounts.Delete(target, administrator, _vault);
+            Enabled = false;
+            string? warning;
+            try { warning = await _accounts.DeleteConfirmedAsync(target, administrator, _vault, _sessionInspector); }
+            finally { if (!IsDisposed && !Disposing) Enabled = true; }
+            if (IsDisposed || Disposing) return;
             if (_accountHome) ForgetWallpaper(target.Sid);
-            if (!_accountPreferences.RemoveAccount(target.Sid))
-                AppendLog(UiText.AccountPreferencesCleanup, LogLevel.Warning);
+            ReadAccounts();
             AppendLog(UiText.LocalDeleted);
-            RemoveWorkspaceAccount(target.Sid);
             if (_accountHome) GoHome(HomePage.Desktop);
             PresentAccount(reopenCredentials: !_accountHome);
             RefreshSessionStatus();
+            if (warning != null) ShowError(UiText.DeleteOwn, new InvalidOperationException(warning));
         }
-        catch (Exception ex) when (IsDisplayable(ex))
+        catch (Exception ex) when (IsDisplayable(ex) || AccountCleanup.Recoverable(ex))
         {
+            if (IsDisposed || Disposing) return;
             RefreshSessionStatus();
             ShowError(UiText.DeleteOwn, ex);
         }
@@ -333,7 +344,7 @@ internal sealed partial class ParchmentPreviewForm
                     using var dialog = AccountEditor.ConfirmationDialog(title, body, action);
                     return _showAccountDialog(dialog) == DialogResult.OK;
                 },
-                (admin, credentials, save) => ApplyAccount(target, admin, credentials, save),
+                (admin, credentials, save, allow) => ApplyAccount(target, admin, credentials, save, allow),
                 creating ? _accounts.Profiles.SingleOrDefault() : null);
             ShowDrawerPage(_credentialsRow!, editor);
             if (!_accountHome)
@@ -347,8 +358,9 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>分开处理创建、授权、偏好和凭据写入。失败后回读现状，避免重试创建。</summary>
-    private void ApplyAccount(LoginAccount target, bool admin, WindowsChildSessionCredentials? credentials, bool save)
+    private void ApplyAccount(LoginAccount target, bool admin, WindowsChildSessionCredentials? credentials, bool save, bool allow)
     {
+        string? warning = null;
         try
         {
             RequireIdle();
@@ -358,6 +370,11 @@ internal sealed partial class ParchmentPreviewForm
             else
             {
                 var created = _accounts.Create(credentials.UserName, admin, credentials);
+                if (!admin && allow)
+                {
+                    try { RequireRemoteLogon(created, null).SetRemoteLogon(created, null, true); }
+                    catch (Exception ex) when (IsDisplayable(ex)) { warning = UiText.RemoteLogonCreated + "\n\n" + ex.Message; }
+                }
                 // 先复制创建时的默认值，后续凭据保存失败也保留这个账户的独立配置。
                 LoadAccountPreferences();
                 if (save)
@@ -366,9 +383,19 @@ internal sealed partial class ParchmentPreviewForm
                     {
                         ReadAccounts();
                         _accounts.Require(created, null);
-                        SelectedStore.Save(credentials);
+                        _vault.Save(_accounts, credentials);
                     }
-                    catch (Exception ex) when (IsDisplayable(ex)) { throw new InvalidOperationException(UiText.LocalSaveFailed); }
+                    catch (Exception ex) when (IsDisplayable(ex))
+                    {
+                        // Windows 账户已经创建成功。回到该账户的凭据页补填，不能再提交一次创建。
+                        ReadAccounts();
+                        _accounts.Require(created, null);
+                        RefreshWorkspaceAfterAccountChanged();
+                        PresentAccount();
+                        PromptForLogin(UiText.LocalSaveFailed, missing: !_homeSaved);
+                        RefreshSessionStatus();
+                        return;
+                    }
                 }
             }
             RefreshWorkspaceAfterAccountChanged();
@@ -382,12 +409,17 @@ internal sealed partial class ParchmentPreviewForm
             RefreshSessionStatus();
             ShowError(UiText.ChildAccounts, ex);
         }
+        finally
+        {
+            if (warning != null && !IsDisposed && !Disposing) _showError(UiText.RemoteLogon, warning);
+        }
     }
 
     /// <summary>只暂停同账户能力，不改用户保存的主桌面偏好。</summary>
-    private void ApplyAccountBoundary(bool restricted)
+    private void ApplyAccountBoundary(AccountAccess access)
     {
-        _restricted = restricted;
+        _access = access;
+        bool restricted = !access.DesktopAgent;
         if (restricted)
         {
             _gameMouse.Stop();
@@ -396,7 +428,7 @@ internal sealed partial class ParchmentPreviewForm
             if (_assistantChild.HasValue) _ = _assistant?.StopAsync();
             _assistantChild = null;
         }
-        _sharing.SetSeparate(restricted);
+        _sharing.SetClipboardBlocked(!AccountInputAvailable);
         if (_startupInventoryRow != null) _startupInventoryRow.Enabled = _accountHome || !restricted && _administrator == true;
         if (_boundaryNotice != null) _boundaryNotice.Visible = restricted;
         ApplyRecoveryPrivilege(!restricted && _administrator == true);
@@ -410,8 +442,7 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>只有原账户、原子会话、同一主桌面都可核实时才执行注销。</summary>
     private void SignOutVerified(LoginAccount account, SessionId session)
     {
-        ReadAccounts();
-        _accounts.Require(account, session);
-        _sessionTerminator.LogoffCurrentChildSession(session);
+        _coordinator.SignOut(account, session);
+        _pendingWatchRecovery = false;
     }
 }

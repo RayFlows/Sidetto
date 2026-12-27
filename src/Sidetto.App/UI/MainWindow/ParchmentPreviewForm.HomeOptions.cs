@@ -1,59 +1,43 @@
-// 文件职责：在首页和已连接窗口间复用设置控件。通用默认值单独编辑，不借用正在连接的账户。
+// 文件职责：在首页和已连接窗口间复用设置定义。通用默认值单独编辑，不借用正在连接的账户。
 using System.Globalization;
-using Microsoft.Win32;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private TableLayoutPanel _liveStack = null!, _displayStack = null!, _connectionStack = null!, _defaultStack = null!;
+    private TableLayoutPanel _liveStack = null!, _displayStack = null!, _defaultStack = null!;
     private HomeDefaultsEditor? _defaultsEditor;
     private SettingsActionRow _restoreRow = null!, _assistantRow = null!;
-    private SettingsCaption _sizeHint = null!, _inputHint = null!, _startupHint = null!;
-    private SettingsSwitch _remindAccess = null!;
-    private int _liveConnectionSlot;
+    private SettingsCaption _startupHint = null!;
+    private readonly List<(SettingsCaption Size, SettingsCaption Input)> _viewHints = [];
 
-    /// <summary>画面与输入作为一个整体在账户页和抽屉之间移动，保留同一份账户绑定。</summary>
+    /// <summary>每个窗口固定自己的控件树，账户参数与校验入口共用。</summary>
+    private TableLayoutPanel BuildConnectionSection()
+    {
+        var stack = Column();
+        var input = new SettingsList();
+        stack.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true, bottomGap: 4));
+        stack.Controls.Add(BuildCompactSettingsPanel(input));
+        var sizeHint = SettingsCaption.Footnote(UiText.HomeSizeLock, _labelFont);
+        stack.Controls.Add(sizeHint);
+        stack.Controls.Add(SectionHeading(UiText.HomeInput, compact: true, bottomGap: 4));
+        stack.Controls.Add(input);
+        var inputHint = SettingsCaption.Footnote(UiText.HomeClipboardHint, _labelFont);
+        stack.Controls.Add(inputHint);
+        _viewHints.Add((sizeHint, inputHint));
+        return stack;
+    }
+
     private void BuildLiveOptions(TableLayoutPanel options)
     {
         _liveStack = options;
-        _liveConnectionSlot = options.Controls.Count;
-        _connectionStack = Column();
-        var input = new SettingsList();
-        _connectionStack.Controls.Add(SectionHeading(UiText.DisplayAudio, compact: true, bottomGap: 4));
-        _connectionStack.Controls.Add(BuildCompactSettingsPanel(input));
-        _sizeHint = SettingsCaption.Footnote(UiText.HomeSizeLock, _labelFont);
-        _connectionStack.Controls.Add(_sizeHint);
-        _connectionStack.Controls.Add(SectionHeading(UiText.HomeInput, compact: true, bottomGap: 4));
-        _connectionStack.Controls.Add(input);
-        _inputHint = SettingsCaption.Footnote(UiText.HomeClipboardHint, _labelFont);
-        _connectionStack.Controls.Add(_inputHint);
-        options.Controls.Add(_connectionStack);
+        options.Controls.Add(BuildConnectionSection());
         options.Controls.Add(SectionHeading(UiText.HomeMore));
         var links = new SettingsList();
         links.AddRow(new SettingsActionRow(UiText.HomeSettings, _bodyFont, (_, _) => OpenHomeSettings(HomePage.Display), true));
         links.AddRow(new SettingsActionRow(UiText.HomeGeneral, _bodyFont, (_, _) => OpenHomeSettings(HomePage.General), true));
         options.Controls.Add(links);
-    }
-
-    /// <summary>仅在切换宿主时移动控件；恢复默认值只留在账户页。</summary>
-    private void HostConnectionOptions(bool live)
-    {
-        var destination = live ? _liveStack : _displayStack;
-        if (_connectionStack.Parent == destination) return;
-        _displayStack.SuspendLayout();
-        _liveStack.SuspendLayout();
-        try
-        {
-            destination.Controls.Add(_connectionStack);
-            destination.Controls.SetChildIndex(_connectionStack, live ? _liveConnectionSlot : 0);
-        }
-        finally
-        {
-            _liveStack.ResumeLayout(true);
-            _displayStack.ResumeLayout(true);
-        }
     }
 
     /// <summary>为右侧设置页创建带原生滚动的单列内容区。</summary>
@@ -82,7 +66,7 @@ internal sealed partial class ParchmentPreviewForm
         _startupInventoryRow = _tabs[HomePage.Startup];
         _workspaceRow = _workLink;
         _displayStack = HomeStack(HomePage.Display);
-        HostConnectionOptions(false);
+        _displayStack.Controls.Add(BuildConnectionSection());
         var restore = new SettingsList(topGap: 8);
         _restoreRow = new SettingsActionRow(UiText.HomeRestore, _bodyFont, RestoreHomeDefaults);
         restore.AddRow(_restoreRow);
@@ -99,27 +83,10 @@ internal sealed partial class ParchmentPreviewForm
     {
         var general = HomeStack(HomePage.General);
         general.SuspendLayout();
-        general.Controls.Add(SectionHeading(UiText.HomePermissions, true));
-        _remindAccess = new SettingsSwitch(UiText.HomeRemind, _bodyFont) { Checked = true };
-        try
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(_settingsKey);
-            _remindAccess.Checked = key?.GetValue("HideConnectionAccessReminder") is not 1;
-        }
-        catch (Exception ex) when (IsDisplayable(ex)) { _remindAccess.Checked = true; }
-        _remindAccess.CheckedChanged += (_, _) =>
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(_settingsKey);
-                key.SetValue("HideConnectionAccessReminder", _remindAccess.Checked ? 0 : 1);
-            }
-            catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.ElevationSaveError, ex); }
-        };
-        AddStartupPermissionSetting(general, _remindAccess);
         general.Controls.Add(SectionHeading(UiText.HomePreferences));
         var preferences = new SettingsList();
         preferences.AddRow(BuildLanguageSelector());
+        preferences.AddRow(BuildSessionCloseSelector());
         general.Controls.Add(preferences);
         general.Controls.Add(SectionHeading(UiText.GlobalShortcuts));
         AddSettingsHotkey(general);
@@ -134,34 +101,72 @@ internal sealed partial class ParchmentPreviewForm
         general.ResumeLayout(true);
     }
 
-    /// <summary>仅在普通权限连接时提示；用户选择继续后才记住不再提醒的偏好。</summary>
+    private PaperComboBox? _closeSelector;
+
+    /// <summary>关闭偏好对两类账户生效，选择自动注销时先说明下次不再询问。</summary>
+    private PaperComboBox BuildSessionCloseSelector()
+    {
+        var selector = _closeSelector = new PaperComboBox(UiText.SessionCloseSetting) { Font = _bodyFont };
+        selector.Items.AddRange([UiText.SessionAsk, UiText.SessionHide, UiText.Disconnect, UiText.SignOutChild]);
+        selector.SelectedIndex = (int)_previewPreferences.OnSessionWindowClose;
+        selector.ConfirmedItemChanged += (_, _) =>
+        {
+            var next = (SessionWindowAction)selector.SelectedIndex;
+            if (next == _previewPreferences.OnSessionWindowClose) return;
+            if (next == SessionWindowAction.SignOut)
+            {
+                using var dialog = new PaperDialog(Program.DisplayName, UiText.SessionCloseSetting, UiText.SessionAlwaysSignOut);
+                dialog.AddConfirmation(UiText.Ok);
+                if (_showAccountDialog(dialog) != DialogResult.OK)
+                {
+                    selector.SelectedIndex = (int)_previewPreferences.OnSessionWindowClose;
+                    return;
+                }
+            }
+            RememberSessionClose(next);
+        };
+        return selector;
+    }
+
+    /// <summary>弹窗和通用设置共用同一选择。保存失败时恢复原值，不能让下次的行为与显示不一致。</summary>
+    private void RememberSessionClose(SessionWindowAction action)
+    {
+        bool saved = _previewPreferences.SaveSessionWindowClose(action);
+        if (_closeSelector != null) _closeSelector.SelectedIndex = (int)_previewPreferences.OnSessionWindowClose;
+        if (!saved) _showError(UiText.SessionCloseSetting, UiText.SessionCloseSaveError);
+    }
+
+    /// <summary>权限状态无法确认时也不读取连接密码；旧版的忽略提醒偏好不能跳过检查。</summary>
     private bool ConfirmHomeAccess()
     {
-        if (_administrator == true || !_remindAccess.Checked) return true;
-        using var dialog = new PaperDialog(Program.DisplayName, UiText.HomeRights, UiText.HomeRightsHint);
-        var silence = new CheckBox { Text = UiText.HomeSilence, AutoSize = true, Margin = new Padding(0, 12, 0, 0) };
-        dialog.AddOptions(silence);
-        dialog.AddConfirmation(UiText.HomeContinue);
-        if (_showAccountDialog(dialog) != DialogResult.OK) return false;
-        if (silence.Checked) _remindAccess.Checked = false;
-        return true;
+        if (_administrator == true) return true;
+        _showError(UiText.HomeRights, _administrator == null ? UiText.AdminCheckFailed : UiText.StandardActive);
+        return false;
     }
 
     /// <summary>独立账户的操作随凭据页一同销毁，确认时再次核实打开此页时的身份。</summary>
     private TableLayoutPanel? BuildManagement(LoginAccount target)
     {
-        if (!_accounts.Separate || _accounts.Administrator is not bool admin) return null;
-        var group = Column();
-        group.Controls.Add(SectionHeading(UiText.HomeManage));
         bool free = _accounts.Problem == null && !_accounts.HasSession && !_keepPreviewRunning;
-        bool canChange = free && _accounts.CanAssign(!admin, target);
-        if (!canChange)
+        bool canAdd = free && _accounts.CanCreate;
+        if (!canAdd && !_accounts.Separate) return null;
+        var group = Column();
+        if (_accounts.Separate && _accounts.Administrator == false)
+            AddRemoteLogon(group, target, _accounts.Existing);
+        group.Controls.Add(SectionHeading(UiText.HomeManage));
+        bool canChange = free && _accounts.Administrator is bool admin && _accounts.CanAssign(!admin, target);
+        if (_accounts.Separate && !canChange)
             group.Controls.Add(SettingsCaption.Footnote(free ? UiText.HomeRoleFull : UiText.SessionBlocked, _labelFont));
         var actions = new SettingsList();
-        actions.AddRow(new SettingsActionRow(UiText.ChangeRole, _bodyFont, (_, _) => EditAccount(false, true), true)
-            { Enabled = canChange });
-        actions.AddRow(new SettingsActionRow(UiText.DeleteOwn, _bodyFont, (_, _) => DeleteAccount(target, admin))
-            { Enabled = free, ForeColor = StatusErr });
+        if (canAdd)
+            actions.AddRow(new SettingsActionRow(UiText.CreateOwn, _bodyFont, (_, _) => EditAccount(true), true));
+        if (_accounts.Separate && _accounts.Administrator is bool currentRole)
+        {
+            actions.AddRow(new SettingsActionRow(UiText.ChangeRole, _bodyFont, (_, _) => EditAccount(false, true), true)
+                { Enabled = canChange });
+            actions.AddRow(new SettingsActionRow(UiText.DeleteOwn, _bodyFont, (_, _) => DeleteAccount(target, currentRole))
+                { Enabled = free, ForeColor = StatusErr });
+        }
         group.Controls.Add(actions);
         return group;
     }
@@ -308,7 +313,7 @@ internal sealed partial class ParchmentPreviewForm
             else
             {
                 Reload();
-                PaperDialog.Tell(_home, UiText.HomeDefaults, UiText.AccountPreferencesUnavailable, error: true);
+                _home._showError(UiText.HomeDefaults, UiText.AccountPreferencesUnavailable);
             }
         }
 

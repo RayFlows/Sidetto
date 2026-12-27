@@ -27,7 +27,7 @@ internal sealed class PersonalMigration
         }
     }
 
-    /// <summary>只接受旧版更新器传来的原登记目录。首次迁移去掉 /DIR，让向导选新的全机目录。</summary>
+    /// <summary>只接受更新器传来的原登记目录。首次迁移恢复选址和取消，后续更新沿用全机位置。</summary>
     internal static bool RouteUpdate(ref string[] args, string personal, string machine)
     {
         string[] paths = Array.FindAll(args, a => a.StartsWith("/DIR=", StringComparison.OrdinalIgnoreCase));
@@ -39,7 +39,13 @@ internal sealed class PersonalMigration
             return false;
         }
         if (personal == null || !string.Equals(source, personal, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException();
-        args = Array.FindAll(args, a => !a.StartsWith("/DIR=", StringComparison.OrdinalIgnoreCase));
+        // v0.3.3 和 Beta 1 的更新器已经发布，不能要求它们换参数。保留语言、日志、重启和更新标记，
+        // 让内嵌向导按常规流程校验新位置。用户取消时原更新器会收到非零退出码，不会启动新版。
+        args = Array.FindAll(args, a => !a.StartsWith("/DIR=", StringComparison.OrdinalIgnoreCase) &&
+            !a.Equals("/SILENT", StringComparison.OrdinalIgnoreCase) &&
+            !a.Equals("/VERYSILENT", StringComparison.OrdinalIgnoreCase) &&
+            !a.Equals("/NOCANCEL", StringComparison.OrdinalIgnoreCase) &&
+            !a.Equals("/SUPPRESSMSGBOXES", StringComparison.OrdinalIgnoreCase));
         return true;
     }
 
@@ -64,12 +70,25 @@ internal sealed class PersonalMigration
             (meta.FileVersion == version.Split('-')[0] + ".0" || meta.FileVersion == version.Split('-')[0]);
     }
 
-    /// <summary>个人快捷方式只清理目标和参数都符合旧版的条目，不跟随链接或移除用户自定义入口。</summary>
-    private static void RetireShortcuts(string folder)
+    /// <summary>同名入口可能已被新安装接管或被用户修改。只认此次已核实并退役的程序及默认参数。</summary>
+    internal static bool MatchesRetiredShortcut(string folder, string[] retired, string prefix, string suffix,
+        string target, string arguments, string workingDirectory)
     {
-        foreach (var area in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory })
+        string expected = Path.Combine(folder, prefix + (suffix == "" ? ".exe" : ".Updater.exe"));
+        return Array.Exists(retired, file => string.Equals(file, expected, StringComparison.OrdinalIgnoreCase)) &&
+            string.Equals(target, expected, StringComparison.OrdinalIgnoreCase) &&
+            arguments == (suffix == "" ? "" : "--repair") &&
+            string.Equals((workingDirectory ?? "").TrimEnd('\\'), folder, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>全机换目录只处理公共入口，个人迁移只处理当前用户入口。只在开始菜单查找修复工具。</summary>
+    private void RetireShortcuts(string[] retired)
+    {
+        var menu = machine ? Environment.SpecialFolder.CommonPrograms : Environment.SpecialFolder.Programs;
+        var desktop = machine ? Environment.SpecialFolder.CommonDesktopDirectory : Environment.SpecialFolder.DesktopDirectory;
+        foreach (var area in new[] { menu, desktop })
         foreach (var prefix in new[] { "Sidetto", "SideStage" })
-        foreach (var suffix in new[] { "", " 修复工具", " Repair Tool" })
+        foreach (var suffix in area == menu ? new[] { "", " 修复工具", " Repair Tool" } : new[] { "" })
         {
             try
             {
@@ -77,13 +96,18 @@ internal sealed class PersonalMigration
                 if (!DirectorySafe(directory)) continue;
                 string path = Path.Combine(directory, prefix + suffix + ".lnk");
                 if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+                string before = Digest(path);
                 dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
                 dynamic shortcut = shell.CreateShortcut(path);
-                string target = Path.Combine(folder, prefix + (suffix == "" ? ".exe" : ".Updater.exe"));
-                if (string.Equals((string)shortcut.TargetPath, target, StringComparison.OrdinalIgnoreCase) &&
-                    (string)shortcut.Arguments == (suffix == "" ? "" : "--repair")) File.Delete(path);
+                if (!MatchesRetiredShortcut(folder, retired, prefix, suffix, (string)shortcut.TargetPath,
+                    (string)shortcut.Arguments, (string)shortcut.WorkingDirectory)) continue;
+                string icon = (string)shortcut.IconLocation;
+                if (!string.IsNullOrEmpty(icon) && icon != ",0") continue;
+                if (!string.IsNullOrEmpty((string)shortcut.Description) || !string.IsNullOrEmpty((string)shortcut.Hotkey)
+                    || (int)shortcut.WindowStyle != 1) continue;
+                if (Regular(path) && Digest(path) == before) File.Delete(path);
             }
-            catch (Exception) { /* 未能核对时保留个人入口，不能影响新版本的启动。 */ }
+            catch (Exception) { /* 未能核对时保留入口，不能影响新版本的启动。 */ }
         }
     }
 
@@ -255,9 +279,14 @@ internal sealed class PersonalMigration
         }
         foreach (string file in retire) if (Regular(file)) File.Delete(file); else return false;
         if (sidetto && !legacyRestart) File.Delete(old);
+        if (registration == Record)
+        {
+            // 主程序可能已替换为旧更新器的一次性转交入口。其旧菜单和桌面图标仍应指向新安装。
+            if (sidetto) retire.Add(old);
+            RetireShortcuts(retire.ToArray());
+        }
         if (!machine)
         {
-            if (registration == Record) RetireShortcuts(folder);
             if (!StillOriginal()) return false;
             Registry.CurrentUser.DeleteSubKey(registration, false);
         }

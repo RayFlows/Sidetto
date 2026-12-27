@@ -79,7 +79,7 @@ public sealed class WindowsChildSessionCredentialStore
     }
 
     /// <summary>在临时受控缓冲区内核对密码，避免生成明文字符串或通过尝试登录来验证。</summary>
-    private static bool Matches(WindowsChildSessionCredentials left, WindowsChildSessionCredentials right)
+    internal static bool Matches(WindowsChildSessionCredentials left, WindowsChildSessionCredentials right)
     {
         if (left.UserName != right.UserName || left.Domain != right.Domain) return false;
         using var a = left.CopyPassword();

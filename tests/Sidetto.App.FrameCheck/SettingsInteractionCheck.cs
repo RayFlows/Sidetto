@@ -32,6 +32,7 @@ internal static class SettingsInteractionCheck
                 ShowInTaskbar = false, StartPosition = FormStartPosition.CenterScreen,
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, 900, 100) : Program.RightEdge(bounds)
             };
+            Program.DrainLogOnDispose(window);
             window.Show();
             var controls = Descendants(window).ToArray();
             window.DisplayPrivilegeCheck(true);
@@ -218,6 +219,7 @@ internal static class SettingsInteractionCheck
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
                 updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => installed,
                 localAccounts: new FrameAccounts());
+            Program.DrainLogOnDispose(reopened);
             reopened.DisplayPrivilegeCheck(true);
             Require(reopened.AssistantEnabled && reopened.AssistantAllowed, "重启后自动读取助手偏好");
             Require(reopened.UuEnabled && reopened.ToDeskEnabled && !reopened.ParentRecoveryEnabled, "重启后无需打开设置即可沿用三项偏好");
@@ -225,6 +227,7 @@ internal static class SettingsInteractionCheck
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
                 updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), readRemoteApps: () => default,
                 localAccounts: new FrameAccounts());
+            Program.DrainLogOnDispose(missing);
             missing.DisplayPrivilegeCheck(true);
             Require(!missing.UuEnabled && !missing.ToDeskEnabled, "卸载后重启，旧偏好不触发自动恢复");
             return 0;
@@ -373,6 +376,7 @@ internal static class SettingsInteractionCheck
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(root.Name), root.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key,
                 updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null));
+            Program.DrainLogOnDispose(window);
             window.Show();
             Wait(150);
             var controls = Descendants(window).ToArray();
@@ -388,6 +392,7 @@ internal static class SettingsInteractionCheck
                     System.Reflection.BindingFlags.Instance)!.Invoke(preview, args);
             controls.OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
             Wait(150);
+            window.CompleteLogging().GetAwaiter().GetResult();
             string[] lines = File.ReadAllLines(root.GetFiles("preview-*.log").Single().FullName);
             Require(log.Lines.Where(s => s.Length > 0).SequenceEqual(lines), "侧栏与磁盘日志逐行一致");
             Require(lines.Count(s => s.Contains("未接受登录凭据")) == 1 &&
@@ -571,6 +576,7 @@ internal static class SettingsInteractionCheck
             {
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, 900, 100) : Program.RightEdge(bounds)
             };
+            Program.DrainLogOnDispose(window);
             window.Size = window.MinimumSize;
             window.Show();
             window.DisplayPrivilegeCheck(true);
@@ -585,7 +591,7 @@ internal static class SettingsInteractionCheck
             var scroll = controls.OfType<Panel>().Single(p => p.AutoScroll && p.Contains(decoration));
             foreach (string title in new[] { "装饰", "子会话助手", "远程连接与主桌面", UiText.GlobalShortcuts, "登录凭据", "子会话启动项" })
             {
-                var entry = controls.OfType<Button>().Single(b => b.Text == title);
+                var entry = controls.OfType<Button>().Single(b => scroll.Contains(b) && b.Text == title);
                 entry.Focus();
                 // 把入口放在视口中部，防止只把焦点滚到边缘也通过验收。
                 int y = scroll.PointToClient(entry.PointToScreen(Point.Empty)).Y - scroll.AutoScrollPosition.Y;
@@ -691,11 +697,15 @@ internal static class SettingsInteractionCheck
             Wait(100);
             Require(back.Visible && Descendants(window).OfType<InlineCredentialEditor>().Any(c => c.Visible),
                 "从首页直接进入登录凭据页");
-            back.PerformClick();
-            Wait(160);
+            var homeBack = controls.OfType<Button>().Single(b => b.Visible && b.AccessibleName == UiText.BackHome);
+            homeBack.PerformClick();
+            Wait(350);
+            Require(!tab.Visible && open.Visible, "从首页直达凭据页后返回首页");
+            open.PerformClick();
+            Wait(350);
             Require(scroll.AutoScrollPosition == saved && window.ActiveControl is { } current && scroll.Contains(current) &&
                 scroll.RectangleToScreen(scroll.ClientRectangle).Contains(current.RectangleToScreen(current.ClientRectangle)),
-                "从首页凭据页返回后保留总览位置，焦点位于可见行");
+                "重新进入总览后保留位置，焦点位于可见行");
             return 0;
         }
         finally
@@ -772,9 +782,12 @@ internal static class SettingsInteractionCheck
             }
             var restored = Descendants(reopened).OfType<ComboBox>().Single(c => c.AccessibleName == UiText.RemoteResolution);
             Require(restored.SelectedIndex == restored.Items.Count - 1, "尺寸与预设相同时仍恢复自定义输入");
-            width.Focus();
+            original.Activate();
+            if (!width.Visible) controls.OfType<Button>().Single(b => b.Text == UiText.Advanced).PerformClick();
+            Wait(250);
+            Require(width.Focus(), $"原窗口的自定义宽度框取得焦点（可见 {width.Visible}，启用 {width.Enabled}，选项 {resolution.SelectedIndex}）");
             width.Text = "1728";
-            resolution.Focus();
+            Require(resolution.Focus() && preview.Settings.Resolution.Width == 1728, "离开输入框时提交自定义宽度");
             resolution.SelectedIndex = 0;
             Require(!width.Visible && preview.Settings.Resolution.Width == 800, "临时选择预设");
             using var upgraded = new ParchmentPreviewForm(vault, directory, pollSessions: false, sessionInspector: sessions,
@@ -882,7 +895,7 @@ internal static class SettingsInteractionCheck
             tab = controls.OfType<DrawerCollapseTab>().Single();
             var advanced = controls.OfType<Button>().Single(b => b.Text == "高级设置");
             var connect = controls.OfType<Button>().Single(b => b.Text == "连接");
-            var request = controls.OfType<SettingsSwitch>().Single(s => s.Text == "启动时请求管理员权限");
+            Require(!controls.OfType<SettingsSwitch>().Any(s => s.Text == "启动时请求管理员权限"), "主窗口不再提供普通启动选项");
             var remoteEntry = controls.OfType<SettingsActionRow>().Single(b => b.Text == "远程连接与主桌面");
             var startup = controls.OfType<SettingsActionRow>().Single(b => b.Text == "子会话启动项");
             var startupWarning = controls.OfType<PaperInfoButton>().Single(b => b.AccessibleName == "启动项权限提示");
@@ -920,7 +933,6 @@ internal static class SettingsInteractionCheck
                 "鼠标模式说明可独立打开，图标与滑块分开，气泡提示关闭帧生成");
             var mousePopup = mouseInfo.BubbleBounds;
             FindPopupAt(new Point(mousePopup.Left + mousePopup.Width / 2, mousePopup.Top + mousePopup.Height / 2))?.Close();
-            Require(controls.OfType<Label>().Any(l => l.Visible && l.Text == "建议开启，否则某些功能无法使用。"), "启动权限说明完整显示");
             foreach (bool? privilege in new bool?[] { false, null })
             {
                 window.DisplayPrivilegeCheck(privilege);
@@ -935,7 +947,7 @@ internal static class SettingsInteractionCheck
             {
                 window.DisplayPrivilegeCheck(privilege);
                 Require(!recovery.Enabled && !recovery.Checked && warning.Visible && warning.Text == "\uE7BA" &&
-                    recovery.AccessibleDescription == hint && request.Enabled && connect.Enabled &&
+                    recovery.AccessibleDescription == hint && connect.Enabled &&
                     RecoveryPreferences.Read(key), "无管理员权限时恢复开关关闭，原有偏好仍保存");
             }
             var viewport = remote.OfType<Panel>().Single(p => p.AutoScroll && p.Contains(warning));
@@ -970,15 +982,15 @@ internal static class SettingsInteractionCheck
             submit.PerformClick();
             Require(tab.Visible && editor.Visible && !vault.HasSavedCredentials() && answers.Count == 3,
                 "留空保存只在页内提示填写密码");
-            Descendants(editor).OfType<TextBox>().Single(t => t.AccessibleName == "密码").Text = "FrameCheck-only";
+            Descendants(editor).OfType<TextBox>().Single(t => t.AccessibleName == UiText.AccountPassword).Text = "FrameCheck-only";
             connect.PerformClick();
             connect.PerformClick();
             Require(answers.Count == 1 && ReferenceEquals(editor, Descendants(window).OfType<InlineCredentialEditor>().Single())
-                && Descendants(editor).OfType<TextBox>().Single(t => t.AccessibleName == "密码").Text == "FrameCheck-only",
+                && Descendants(editor).OfType<TextBox>().Single(t => t.AccessibleName == UiText.AccountPassword).Text == "FrameCheck-only",
                 "再次点首页连接先提醒，取消或选择配置保留原页草稿");
             submit.PerformClick();
-            Require(drawerStatesAtRequest.Count == 0 && tab.Visible && editor.IsDisposed && vault.HasSavedCredentials(),
-                "保存后返回高级设置，等待用户主动连接");
+            Require(drawerStatesAtRequest.Count == 0 && !tab.Visible && editor.IsDisposed && vault.HasSavedCredentials(),
+                "从首页进入后保存返回首页，等待用户主动连接");
             connect.PerformClick();
             Require(drawerStatesAtRequest.SequenceEqual([false]) && !tab.Visible, "读取保存项后先收起侧栏再请求 RDP");
             vault.Delete();
@@ -1013,12 +1025,15 @@ internal static class SettingsInteractionCheck
                     $"{action.Text} 的图标使用 Segoe MDL2 Assets");
                 continue;
             }
-            Require(face.Contains("HarmonyOS Sans", StringComparison.OrdinalIgnoreCase), $"{action.Text} 的 GDI 字体为 {face}");
+            // 中文 Windows 的 GDI 会返回随包字体的本地化字族名。
+            Require(face.Contains("HarmonyOS Sans", StringComparison.OrdinalIgnoreCase) ||
+                face == action.Font.FontFamily.GetName(0x0804) && face == "鸿蒙黑体", $"{action.Text} 的 GDI 字体为 {face}");
         }
+        window.DisplayPrivilegeCheck(true);
         CheckCredentialPage(window, screenshot);
         CheckClassicPasswordField(window);
         Descendants(paper).OfType<Button>().Single(button => button.Text == "高级设置").PerformClick();
-        Require(log.Visible && Descendants(window).OfType<Button>().Single(b => b.Text == "登录凭据").Visible, "侧栏设置");
+        Require(log.Visible && CredentialEntry(window).Visible, "侧栏设置");
         var drawer = Descendants(window).OfType<Panel>().Single(panel => panel.Parent?.Contains(paper) == true && panel.Contains(log) && !panel.Contains(paper));
         CheckCollapseHover(window, drawer, screenshot);
         var scaling = Descendants(drawer).OfType<ComboBox>().Single(combo => combo.AccessibleName == UiText.Scaling);
@@ -1032,7 +1047,7 @@ internal static class SettingsInteractionCheck
         var width = custom.Single(field => field.AccessibleName == "宽度");
         var height = custom.Single(field => field.AccessibleName == "高度");
         var settings = Descendants(window).OfType<ChildSessionPreviewPanel>().Single();
-        CheckPageScroll(window, Descendants(drawer).OfType<Button>().Single(b => b.Text == "登录凭据"), screenshot, "compact");
+        CheckPageScroll(window, CredentialEntry(window), screenshot, "compact");
         width.Focus();
         width.Text = "1728";
         height.Focus();
@@ -1049,7 +1064,7 @@ internal static class SettingsInteractionCheck
         if (screenshot != null) Capture(window, Path.ChangeExtension(screenshot, "overview.png"));
         CheckHover(scaling);
         CheckHover(Descendants(drawer).OfType<SettingsSwitch>().Single(s => s.Text == "保持宽高比"));
-        CheckHover(Descendants(drawer).OfType<Button>().Single(b => b.Text == "登录凭据"));
+        CheckHover(CredentialEntry(window));
         int originalIndex = scaling.SelectedIndex;
         nint labelPoint = Pack(new Point(20, scaling.Height / 2));
         SendMessage(scaling.Handle, 0x0201, 1, labelPoint);
@@ -1273,25 +1288,34 @@ internal static class SettingsInteractionCheck
             using var shot = new Bitmap(home.Width, home.Height);
             home.DrawToBitmap(shot, home.ClientRectangle);
             shot.Save(image, System.Drawing.Imaging.ImageFormat.Png);
-            foreach (string action in new[] { "取消", "仅关闭窗口" })
+            foreach (string action in new[] { UiText.Cancel, UiText.KeepSessionExit })
             {
                 bool prompted = false;
                 window.BeginInvoke(() =>
                 {
                     var dialog = Application.OpenForms.OfType<PaperDialog>().Single();
                     var controls = Descendants(dialog).ToArray();
-                    Require(controls.Any(c => c.Text == "子会话 9 尚未注销") &&
-                        controls.OfType<Button>().Count() == 2 && dialog.AcceptButton == dialog.CancelButton &&
-                        dialog.CancelButton is Button { Text: "取消" }, "关窗时明确提示保留目标且默认取消");
-                    var content = dialog.Controls[0];
-                    using var reminder = new Bitmap(content.Width, content.Height);
-                    content.DrawToBitmap(reminder, content.ClientRectangle);
-                    reminder.Save(Path.ChangeExtension(image, "close.png"), System.Drawing.Imaging.ImageFormat.Png);
-                    prompted = true;
-                    controls.OfType<Button>().Single(b => b.Text == action).PerformClick();
+                    try
+                    {
+                        Require(controls.Any(c => c.Text == string.Format(UiText.CloseTitle, Sidetto.App.Program.DisplayName)) &&
+                            dialog.AcceptButton is Button keep && keep.Text == UiText.KeepSessionExit &&
+                            dialog.CancelButton is Button cancel && cancel.Text == UiText.Cancel &&
+                            controls.OfType<Button>().Any(c => c.Text == UiText.SignOutClose),
+                            "已确认的子会话退出时可保留、注销或取消，回车保留");
+                        var content = dialog.Controls[0];
+                        using var reminder = new Bitmap(content.Width, content.Height);
+                        content.DrawToBitmap(reminder, content.ClientRectangle);
+                        reminder.Save(Path.ChangeExtension(image, "close.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        prompted = true;
+                        controls.OfType<Button>().Single(b => b.Text == action).PerformClick();
+                    }
+                    finally
+                    {
+                        if (dialog.Visible && dialog.DialogResult == DialogResult.None) dialog.DialogResult = DialogResult.Cancel;
+                    }
                 });
                 window.Close();
-                Require(prompted && window.IsDisposed == (action == "仅关闭窗口"), $"首页关窗选择「{action}」");
+                Require(prompted && window.IsDisposed == (action == UiText.KeepSessionExit), $"首页关窗选择「{action}」");
             }
         }
         return 0;
@@ -1366,7 +1390,7 @@ internal static class SettingsInteractionCheck
         Require(status.Text == (elevated ? "管理员" : warning), "首页显示启动进程的实际权限");
         window.DisplayPrivilegeCheck(false);
         Require(status.Text == warning && status.AccessibleDescription?.Contains("以管理员身份运行") == true
-            && log.Text.Contains("子会话启动项控制、主桌面恢复、UU 和 ToDesk 远控恢复") && connect.Enabled, "普通权限说明受限的功能，仍可连接");
+            && log.Text.Contains(UiText.StandardActive), "普通权限应说明需要管理员权限");
         if (screenshot is not null) Capture(window, Path.ChangeExtension(screenshot, "standard-user.png"));
         window.DisplayPrivilegeCheck(null);
         Require(status.Text == "权限未知" && connect.Enabled, "权限读取失败单独提示");
@@ -1426,7 +1450,7 @@ internal static class SettingsInteractionCheck
             editor.CreateControl();
             var children = Descendants(editor).ToArray();
             var user = children.OfType<TextBox>().Single(c => c.AccessibleName == "账户名");
-            var password = children.OfType<TextBox>().Single(c => c.AccessibleName == "密码");
+            var password = children.OfType<TextBox>().Single(c => c.AccessibleName == UiText.AccountPassword);
             var submit = children.OfType<Button>().Single(c => c.Text == "保存凭据");
             var remove = children.OfType<Button>().Single(c => c.Text == "删除已保存的凭据");
             var hint = children.OfType<SettingsCaption>().Single(c => c.Text.Contains("PIN"));
@@ -1526,12 +1550,12 @@ internal static class SettingsInteractionCheck
         var configure = Descendants(home).OfType<Button>().Single(b => b.Text == "配置登录凭据");
         Require(rdp.Text == "服务和控件就绪" && status.Text == "未保存 · 建议配置", "首页显示本机远程桌面和首次填写状态");
         Descendants(home).OfType<Button>().Single(b => b.Text == "连接").PerformClick();
-        Require(Field("账户名").Visible && Field("密码").PasswordChar == '\u00B7', "首次连接使用小圆点遮盖密码");
-        Require(Field("账户名").Text == Environment.UserName && Field("密码").TextLength == 0 &&
-            !Field("账户名").Focused && !Field("密码").Focused, "首次连接预填当前账户名，等待用户选择输入框");
+        Require(!Field("账户名").Visible && Field("账户名").ReadOnly && Field(UiText.AccountPassword).Visible && Field(UiText.AccountPassword).PasswordChar == '\u00B7', "首次连接使用小圆点遮盖密码");
+        Require(Field("账户名").Text == Environment.UserName && Field(UiText.AccountPassword).TextLength == 0 &&
+            !Field("账户名").Focused && !Field(UiText.AccountPassword).Focused, "首次连接预填当前账户名，等待用户选择输入框");
         Require(ButtonNamed("保存凭据").Visible, "从首页连接进入标准登录凭据页");
-        Field("密码").Text = "frame-check-discard";
-        var password = Field("密码");
+        Field(UiText.AccountPassword).Text = "frame-check-discard";
+        var password = Field(UiText.AccountPassword);
         password.Focus();
         password.Select(2, 4);
         var eye = ButtonNamed("显示密码");
@@ -1552,30 +1576,44 @@ internal static class SettingsInteractionCheck
         Require(!password.Focused, "点击首页纸面退出编辑");
         Click(password);
         Require(password.Focused, "再次点击输入区即可继续编辑");
-        Descendants(window).OfType<Button>().Single(b => b.AccessibleName == "返回高级设置").PerformClick();
-        ButtonNamed("登录凭据").PerformClick();
-        Require(Field("密码").TextLength == 0 && Field("密码").PasswordChar == '\u00B7' && !Field("所属域").Visible,
+        ButtonNamed(UiText.BackHome).PerformClick();
+        ButtonNamed(UiText.Advanced).PerformClick();
+        CredentialEntry(window).PerformClick();
+        Require(Field(UiText.AccountPassword).TextLength == 0 && Field(UiText.AccountPassword).PasswordChar == '\u00B7' && !Field("所属域").Visible,
             "重新进入时清空草稿、遮盖密码并收起域");
-        CheckHover(Field("密码").Parent!);
-        Field("密码").Text = "frame-check-close";
+        // 账户改为独立输入框。边线围住密码和眼睛按钮，行两端保留纸色。
+        var secret = Field(UiText.AccountPassword);
+        var row = secret.Parent!;
+        var frame = PaperFieldSurface.Content(row);
+        using (var image = new Bitmap(row.Width, row.Height))
+        {
+            row.DrawToBitmap(image, row.ClientRectangle);
+            int middle = secret.Top + secret.Height / 2;
+            var paper = PaperFieldSurface.Paper.ToArgb();
+            Require(image.GetPixel(3, middle).ToArgb() == paper && image.GetPixel(row.Width - 4, middle).ToArgb() == paper
+                && secret.BackColor.ToArgb() != paper && secret.Left > frame.Left && ButtonNamed("显示密码").Right < frame.Right
+                && new[] { frame.Left, frame.Right - 1 }.All(x => image.GetPixel(x, middle).R < secret.BackColor.R - 10),
+                "密码和显隐按钮在同一个完整框内");
+        }
+        Field(UiText.AccountPassword).Text = "frame-check-close";
         ButtonNamed("收起侧栏").PerformClick();
         Descendants(home).OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
-        ButtonNamed("登录凭据").PerformClick();
-        Require(Field("密码").TextLength == 0, "收起侧栏后重新进入凭据页，密码草稿已清除");
+        CredentialEntry(window).PerformClick();
+        Require(Field(UiText.AccountPassword).TextLength == 0, "收起侧栏后重新进入凭据页，密码草稿已清除");
         if (screenshot != null) Capture(window, Path.ChangeExtension(screenshot, "credentials.png"));
-        Field("账户名").Text = "PreviewFixture";
-        Field("密码").Text = "FrameCheck-only";
+        Require(Field("账户名").ReadOnly && Field("账户名").Text == Environment.UserName, "保存前仍绑定原账户");
+        Field(UiText.AccountPassword).Text = "FrameCheck-only";
         Descendants(window).OfType<CheckBox>().Single(b => b.Text == "高级选项（域账户）").Checked = true;
-        Field("所属域").Text = "TEST";
+        Field("所属域").Text = Environment.MachineName;
         ButtonNamed("保存凭据").PerformClick();
-        Require(status.Text == "已保存到本机" && !configure.Visible, "保存成功后立即更新首页并收起引导");
-        ButtonNamed("登录凭据").PerformClick();
-        Field("密码").Text = "FrameCheck-replacement";
+        CheckPresence(true);
+        CredentialEntry(window).PerformClick();
+        Field(UiText.AccountPassword).Text = "FrameCheck-replacement";
         ButtonNamed("保存凭据").PerformClick();
         Require(status.Text == "已保存到本机", "覆盖已有凭据后首页仍显示已保存");
-        ButtonNamed("登录凭据").PerformClick();
-        Require(Field("账户名").Text == Environment.UserName && Field("密码").TextLength == 0 && Field("所属域").TextLength == 0 &&
-            !Field("所属域").Visible && !Field("账户名").Focused && !Field("密码").Focused, "已有保存项时只预填当前账户名，等待用户点击");
+        CredentialEntry(window).PerformClick();
+        Require(Field("账户名").Text == Environment.UserName && Field(UiText.AccountPassword).TextLength == 0 && Field("所属域").TextLength == 0 &&
+            !Field("所属域").Visible && !Field("账户名").Focused && !Field(UiText.AccountPassword).Focused, "已有保存项时只预填当前账户名，等待用户点击");
         ButtonNamed("删除已保存的凭据").PerformClick();
         ButtonNamed("取消").PerformClick();
         Require(ButtonNamed("删除已保存的凭据").Visible && status.Text == "已保存到本机", "取消删除保留原凭据状态");
@@ -1583,9 +1621,22 @@ internal static class SettingsInteractionCheck
         Descendants(window).OfType<CheckBox>().Single(b => b.Text == "高级选项（域账户）").Checked = true;
         CheckPageScroll(window, ButtonNamed("确认删除"), screenshot, "compact-credentials");
         ButtonNamed("确认删除").PerformClick();
-        Require(status.Text == "未保存 · 建议配置" && configure.Visible, "确认删除后首页立即恢复配置入口");
-        Require(Field("账户名").TextLength == 0, "侧栏确认删除测试凭据");
+        Require(Field("账户名").Text == Environment.UserName && Field(UiText.AccountPassword).TextLength == 0, "删除凭据后保留账户并清空密码");
+
+        // 首页异步回读 Windows 保存项，完成前不把上一帧的状态当作最终结果。
+        void CheckPresence(bool saved)
+        {
+            if (!status.Visible)
+                Descendants(home).OfType<Button>().Single(b => b.Visible &&
+                    (b.Text.Contains(UiText.ChecksPassed) || b.Text == UiText.ChecksReview)).PerformClick();
+            bool Updated() => status.Visible && status.Text == (saved ? UiText.SavedLocally : UiText.CredentialsSuggested)
+                && configure.Visible != saved;
+            long deadline = Environment.TickCount64 + 2000;
+            while (!Updated() && Environment.TickCount64 < deadline) Wait(15);
+            Require(Updated(), $"凭据保存状态应为 {saved}，当前 {status.Text}、配置按钮可见 {configure.Visible}");
+        }
         ButtonNamed("收起侧栏").PerformClick();
+        CheckPresence(false);
     }
 
     /// <summary>经典窗口共用相同的遮盖和眼睛按钮。使用独立的测试目标名，仅在编辑器内切换显示。</summary>
@@ -1658,6 +1709,13 @@ internal static class SettingsInteractionCheck
         finally { window.Size = original; }
     }
 
+    /// <summary>首页和侧栏都能打开凭据页，此处只验收侧栏中的入口。</summary>
+    private static SettingsActionRow CredentialEntry(Form window)
+    {
+        var paper = Descendants(window).OfType<PaperSurface>().Single();
+        return Descendants(window).OfType<SettingsActionRow>().Single(b => b.Visible && b.Text == UiText.Credentials && !paper.Contains(b));
+    }
+
     /// <summary>在设置侧栏展开时点击真实标题栏按钮，检查还原后不保留高亮，重新悬停仍有反馈。</summary>
     internal static int CheckCaptionButtons(Form window)
     {
@@ -1668,7 +1726,7 @@ internal static class SettingsInteractionCheck
         try
         {
             Descendants(window).OfType<Button>().Single(b => b.Text == "高级设置").PerformClick();
-            var content = Descendants(window).OfType<Button>().Single(b => b.Text == "登录凭据");
+            var content = CredentialEntry(window);
             Require(content.Focus(), "先将键盘焦点放在设置侧栏");
             HoverCaption(minimize);
             Click(minimize);
@@ -1887,6 +1945,20 @@ internal static class SettingsInteractionCheck
     private static void CheckHover(Control row)
     {
         Point original = Cursor.Position;
+        // 自定义分辨率收起后列表仍可能停在原滚动位置，先保证上下分隔线都在视口内。
+        if (row.Parent is SettingsList group)
+        {
+            Control? ancestor = group.Parent;
+            while (ancestor is not null and not Panel { AutoScroll: true }) ancestor = ancestor.Parent;
+            if (ancestor is Panel viewport)
+            {
+                int y = viewport.PointToClient(row.PointToScreen(Point.Empty)).Y - viewport.AutoScrollPosition.Y;
+                viewport.AutoScrollPosition = new Point(0, Math.Max(0, y - viewport.ClientSize.Height / 2));
+                Wait(80);
+                Require(viewport.RectangleToScreen(viewport.ClientRectangle).Contains(row.RectangleToScreen(row.ClientRectangle)),
+                    $"悬停前显示完整的{row.AccessibleName ?? row.Text}行");
+            }
+        }
         Rectangle bounds = row.RectangleToScreen(row.ClientRectangle);
         using Bitmap strip = new(bounds.Width, 1);
         using Graphics graphics = Graphics.FromImage(strip);
@@ -1902,10 +1974,21 @@ internal static class SettingsInteractionCheck
                     PaperFieldSurface.Hover.ToArgb()), $"{row.AccessibleName ?? row.Text} 悬停 {x}，行首和行尾同色");
                 if (row.Top > 0 && row.Parent is SettingsList list && row.Bottom < list.Height)
                 {
-                    graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, strip.Size);
-                    Require(strip.GetPixel(bounds.Width / 2, 0).ToArgb() == PaperFieldSurface.Hover.ToArgb(), "悬停覆盖上分隔线");
-                    graphics.CopyFromScreen(bounds.Left, bounds.Bottom, 0, 0, strip.Size);
-                    Require(strip.GetPixel(bounds.Width / 2, 0).ToArgb() != Color.FromArgb(226, 216, 197).ToArgb(), "悬停隐藏下分隔线");
+                    // 浮动提示可能盖住中央，取短线范围内仍命中相邻可见行的像素。
+                    var next = list.Controls.Cast<Control>().Single(c => c.Visible && c.Top == row.Bottom);
+                    CheckEdge(row, PaperFieldSurface.Hover, "悬停覆盖上分隔线");
+                    CheckEdge(next, PaperFieldSurface.Paper, "悬停隐藏下分隔线");
+
+                    void CheckEdge(Control target, Color expected, string stage)
+                    {
+                        int y = target.PointToScreen(Point.Empty).Y;
+                        int inset = row.LogicalToDeviceUnits(PaperFieldSurface.TextInset + 3);
+                        var samples = new[] { inset, bounds.Width / 2, bounds.Width - inset - 1 }
+                            .Where(dx => WindowFromPoint(new Point(bounds.Left + dx, y)) == target.Handle).ToArray();
+                        Require(samples.Length > 0, $"{stage}：分隔线被遮挡");
+                        graphics.CopyFromScreen(bounds.Left, y, 0, 0, strip.Size);
+                        Require(samples.All(dx => strip.GetPixel(dx, 0).ToArgb() == expected.ToArgb()), stage);
+                    }
                 }
             }
         }
@@ -2145,21 +2228,19 @@ internal static class SettingsInteractionCheck
     private static void CheckClose()
     {
         SessionId id = new(7);
-        var active = (true, (SessionId?)id);
+        CloseTarget active = new(true, id, true);
         List<SessionId> calls = [];
-        static bool UnexpectedReminder(SessionId _) => throw new ApplicationException("意外出现后台子会话提醒");
-        Require(PreviewClose.Confirm(() => (false, null), _ => throw new InvalidOperationException(), calls.Add, UnexpectedReminder), "没有子会话时首页直接关闭");
-        Require(!PreviewClose.Confirm(() => active, _ => false, calls.Add, UnexpectedReminder), "取消保留连接");
-        Require(PreviewClose.Confirm(() => (true, null), x => x == null, calls.Add, UnexpectedReminder), "保留未核验目标");
+        Require(PreviewClose.Confirm(() => default, _ => throw new InvalidOperationException(), calls.Add), "没有子会话时首页直接关闭");
+        Require(!PreviewClose.Confirm(() => active, _ => ExitChoice.Cancel, calls.Add), "取消保留连接");
+        Require(PreviewClose.Confirm(() => new(true, null), _ => ExitChoice.Keep, calls.Add), "保留未核验目标");
         int reads = 0;
         try
         {
-            PreviewClose.Confirm(() => ++reads == 1 ? active : (true, new SessionId(8)),
-                _ => true, calls.Add, UnexpectedReminder);
+            PreviewClose.Confirm(() => ++reads == 1 ? active : new(true, new SessionId(8), true), _ => ExitChoice.SignOut, calls.Add);
             throw new ApplicationException("目标变化时仍然关闭");
         }
         catch (InvalidOperationException) { }
-        Require(calls.Count == 0 && PreviewClose.Confirm(() => active, target => target == id, calls.Add, UnexpectedReminder)
+        Require(calls.Count == 0 && PreviewClose.Confirm(() => active, _ => ExitChoice.SignOut, calls.Add)
             && calls.SequenceEqual([id]), "只注销经两次核验的目标");
     }
 

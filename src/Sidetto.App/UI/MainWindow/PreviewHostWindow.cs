@@ -4,17 +4,16 @@ namespace Sidetto.App;
 internal sealed class PreviewHostWindow : BronzeFramedForm
 {
     private bool _exiting;
-    protected override ParchmentPreviewForm Controller { get; }
-    internal ParchmentPreviewForm Home => Controller;
+    protected override IPreviewWindowCommands Controller { get; }
 
     /// <summary>与首页分别记忆尺寸。无 owner 关系，最小化首页不会隐藏预览。</summary>
-    internal PreviewHostWindow(ParchmentPreviewForm home)
+    internal PreviewHostWindow(IPreviewWindowCommands commands, Size initialSize, Size minimum)
     {
-        Controller = home;
+        Controller = commands;
         Program.ApplyIdentity(this);
         BackColor = BronzeWindowFrame.OuterInk;
-        Size = home.Size;
-        MinimumSize = home.MinimumSize;
+        Size = initialSize;
+        MinimumSize = minimum;
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = ResizeRedraw = true;
         BuildWindowFrame();
@@ -47,7 +46,7 @@ internal sealed class PreviewHostWindow : BronzeFramedForm
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
         Controller.HandlePreviewKey(keyData) || base.ProcessCmdKey(ref msg, keyData);
 
-    /// <summary>只关画面时继续保持连接；退出整个应用才释放宿主。</summary>
+    /// <summary>标题栏、Alt+F4 和任务栏关闭都走同一个选择入口；退出整个应用才释放宿主。</summary>
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (!_exiting && e.CloseReason == CloseReason.UserClosing)

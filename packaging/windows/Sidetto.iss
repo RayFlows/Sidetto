@@ -1,5 +1,5 @@
 ; 文件职责：将已验证的 Windows x64 自包含发布目录封装为全机安装包。
-; 安装范围：应用文件、开始菜单快捷方式和卸载记录。安装和卸载均不修改凭据、服务或会话。
+; 安装范围：应用文件、快捷方式和卸载记录。仅交互卸载可在用户确认后清理所列独立账户。
 ; 构建入口：同目录 Build-Installer.ps1 提供版本、发布目录、输出目录和简体中文语言文件。
 
 #ifndef LegacyManifest
@@ -75,8 +75,8 @@ Name: "{autoprograms}\{#ProductName} {cm:RepairTool}"; Filename: "{app}\{#FilePr
 Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#FilePrefix}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-; 从用户桌面打开，让主程序按自己的启动权限偏好运行。
-Filename: "{win}\explorer.exe"; Parameters: """{app}\{#FilePrefix}.exe"""; Description: "{cm:LaunchProgram,{#ProductName}}"; Flags: nowait postinstall skipifsilent
+; 仅手动安装提供启动选项。首次从应用内更新也能选目录，但仍由原更新器在清理旧目录后负责重启。
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#FilePrefix}.exe"""; Description: "{cm:LaunchProgram,{#ProductName}}"; Flags: nowait postinstall skipifsilent; Check: not IsAppUpdate
 
 [CustomMessages]
 zhcn.PersonalPath=这是个人文件夹。请选择其他安装位置，例如 %1。
@@ -89,8 +89,8 @@ zhcn.ParentPath=其他账户可以更改上级文件夹的权限，可能移走�
 en.ParentPath=Other users can change permissions on a parent folder and may be able to move or replace Sidetto.
 zhcn.ReplaceableParent=其他账户可以删除或重命名上级文件夹，可能移走或替换 Sidetto。
 en.ReplaceableParent=Other users can delete or rename a parent folder and may be able to move or replace Sidetto.
-zhcn.ParentDetail=%1%n%n%2%n%nSidetto 默认会请求管理员权限。建议安装到 %3。
-en.ParentDetail=%1%n%n%2%n%nSidetto requests administrator privileges by default. We recommend installing it in %3.
+zhcn.ParentDetail=%1%n%n%2%n%nSidetto 需要管理员权限。建议安装到 %3。
+en.ParentDetail=%1%n%n%2%n%nSidetto requires administrator privileges. We recommend installing it in %3.
 zhcn.ChooseAgain=重新选择文件夹
 en.ChooseAgain=Choose another folder
 zhcn.UseFolder=继续使用这个位置
@@ -105,10 +105,18 @@ zhcn.LinkedPath=这个路径经过了文件夹链接。请选择本机上的实�
 en.LinkedPath=This path includes a folder link. Choose a local folder directly, such as %1.
 zhcn.MoveDetail=原位置：%1%n新位置：%2%n%n新版安装成功后会清理原位置的程序文件，保留设置、登录凭据和活动日志。
 en.MoveDetail=Current folder: %1%nNew folder: %2%n%nAfter installation, Setup will remove the old program files and keep your settings, saved credentials and activity logs.
+zhcn.ChooseUpdateFolder=选择 Sidetto 的安装位置。以后的更新会沿用这个位置。
+en.ChooseUpdateFolder=Choose where to install Sidetto. Future updates will use this folder.
 zhcn.RepairTool=修复工具
 en.RepairTool=Repair Tool
-zhcn.RestoreFailed=尚有启动项未能恢复。请查看 %1，处理后重试。取消将停止卸载并保留恢复所需的文件。
-en.RestoreFailed=Some startup entries could not be restored. Check %1 and retry. Cancel stops uninstallation and keeps the recovery files.
+zhcn.RestoreFailed=尚有启动项未能恢复。请处理后重试。取消将停止卸载并保留恢复所需的文件。
+en.RestoreFailed=Some startup entries could not be restored. Resolve the issue and retry. Cancel stops uninstallation and keeps the recovery files.
+zhcn.RestoreReports=恢复报告：
+en.RestoreReports=Recovery reports:
+zhcn.MaintenanceFailed=Sidetto 未能完成卸载前的检查（退出码 %1）。请重试，或取消卸载。
+en.MaintenanceFailed=Sidetto could not finish the pre-uninstall checks (exit code %1). Retry or cancel uninstallation.
+zhcn.MaintenanceStartFailed=无法启动 Sidetto 执行卸载前的检查（Windows 错误 %1）。请重试，或取消卸载。
+en.MaintenanceStartFailed=Windows could not start Sidetto for the pre-uninstall checks (Windows error %1). Retry or cancel uninstallation.
 zhcn.UpgradeTitle=更新 {#ProductName}
 en.UpgradeTitle=Update {#ProductName}
 zhcn.RepairTitle=重新安装 {#ProductName}
@@ -158,22 +166,44 @@ var
   IsRepair, ReplacingSideStage, LegacyShortcutName, Migrating: Boolean;
   PreviousHive: Cardinal;
 
+{ 当前用户的两套启动项独立恢复；报告可能只有其中一份，写入失败时也可能没有报告。 }
+function RestoreFailureMessage: String;
+var
+  Path, Reports: String;
+begin
+  Result := CustomMessage('RestoreFailed');
+  Reports := '';
+  Path := ExpandConstant('{localappdata}\Sidetto\StartupGate\restore-errors.txt');
+  if FileExists(Path) then Reports := #13#10 + Path;
+  Path := ExpandConstant('{localappdata}\Sidetto\IndependentStartupGate\restore-errors.txt');
+  if FileExists(Path) then Reports := Reports + #13#10 + Path;
+  if Reports <> '' then Result := Result + #13#10#13#10 + CustomMessage('RestoreReports') + Reports;
+end;
+
 { 用户确认卸载后、移除文件前逐项恢复。静默卸载遇错直接停止；交互卸载可以重试。 }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Code: Integer;
-  Args, ReportPath: String;
+  Args, Failure: String;
+  Started: Boolean;
 begin
   if CurUninstallStep <> usUninstall then exit;
-  Args := '--restore-startup-items';
-  if UninstallSilent then Args := Args + ' --silent';
-  ReportPath := ExpandConstant('{localappdata}\Sidetto\StartupGate\restore-errors.txt');
+  { 交互时在同一进程内保存用户确认的账户名单，并先恢复启动项。静默卸载永远不走删除入口。 }
+  if UninstallSilent then Args := '--restore-startup-items --silent'
+  else Args := '--prepare-uninstall';
   repeat
-    if Exec(ExpandConstant('{app}\{#FilePrefix}.exe'), Args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then
+    Started := Exec(ExpandConstant('{app}\{#FilePrefix}.exe'), Args, ExpandConstant('{app}'), SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+    if Started then begin
       if Code = 0 then exit;
-    Log('Startup restore failed: ' + IntToStr(Code));
+      Log('Sidetto maintenance exit code: ' + IntToStr(Code));
+      { 已取消、身份变化或部分删除时，客户端已说明详情。不能对新名单自动重试。 }
+      if Code = 2 then Abort;
+    end else Log('Sidetto maintenance could not start, Windows error: ' + IntToStr(Code));
     if UninstallSilent then Abort;
-    if MsgBox(FmtMessage(CustomMessage('RestoreFailed'), [ReportPath]), mbError, MB_RETRYCANCEL) <> IDRETRY then Abort;
+    if not Started then Failure := FmtMessage(CustomMessage('MaintenanceStartFailed'), [IntToStr(Code)])
+    else if Code = 1 then Failure := RestoreFailureMessage
+    else Failure := FmtMessage(CustomMessage('MaintenanceFailed'), [IntToStr(Code)]);
+    if MsgBox(Failure, mbError, MB_RETRYCANCEL) <> IDRETRY then Abort;
   until False;
 end;
 
@@ -207,6 +237,12 @@ function IsAppUpdate: Boolean;
 begin
   Result := (ExpandConstant('{param:SIDETTOUPDATE|0}') = '1') or
             (ExpandConstant('{param:SIDESTAGEUPDATE|0}') = '1');
+end;
+
+{ 应用内已确认版本。首次迁移直接从目录页开始，保留旧位置和新位置的最终对照。 }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := Migrating and IsAppUpdate and (PageID = wpWelcome);
 end;
 
 { 旧版登记和向导选项可能只有末尾的反斜杠不同。 }
@@ -306,6 +342,8 @@ begin
       WizardForm.WelcomeLabel2.Caption := Detail + #13#10#13#10 +
         FmtMessage(CustomMessage('KeepData'), [RemoveBackslashUnlessRoot(WizardDirValue)]);
     end;
+    wpSelectDir: if Migrating then
+      WizardForm.PageDescriptionLabel.Caption := CustomMessage('ChooseUpdateFolder');
     wpReady: begin
       WizardForm.PageNameLabel.Caption := ModeMessage('UpgradeReady', 'RepairReady');
       WizardForm.PageDescriptionLabel.Caption := Title;
@@ -356,7 +394,7 @@ end;
 function ConfirmParent(const Destination, Reason: String): Boolean;
 begin
   Result := False;
-  if WizardSilent or IsAppUpdate then exit;
+  if WizardSilent or (IsAppUpdate and not Migrating) then exit;
   Result := TaskDialogMsgBox(CustomMessage('ParentTitle'),
     FmtMessage(CustomMessage('ParentDetail'), [Destination, Reason, ExpandConstant('{autopf}\{#ProductName}')]),
     mbConfirmation, MB_YESNO, [CustomMessage('ChooseAgain'), CustomMessage('UseFolder')], 0) = IDNO;

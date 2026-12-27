@@ -9,5 +9,5 @@ internal static class Program
 {
     /// <summary>核对目标会话和主进程，收到第一份状态后才显示助手。</summary>
     [STAThread]
-    private static int Main(string[] args) => AssistantLink.Run(args);
+    private static int Main(string[] args) => AssistantWorker.Run(args);
 }

@@ -24,6 +24,8 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     private readonly Action<WindowsChildSessionCredentials> _save;
     private readonly Action _delete;
     private readonly SettingsActionRow? _connectOnce;
+    private readonly Action<WindowsChildSessionCredentials>? _once;
+    private readonly Func<bool>? _confirmConnection;
     private readonly PasswordVisibilityButton _eye;
     private readonly LoginAccount? _owner;
     private readonly bool _separate;
@@ -38,12 +40,15 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         CredentialSaveCheck check, Action<WindowsChildSessionCredentials> save, Action delete, LoginAccount? owner = null, bool separate = false,
         Action<WindowsChildSessionCredentials>? once = null,
         Action<WindowsChildSessionCredentials>? validateOwner = null, SettingsList? accountOptions = null, bool retained = false,
-        Action? deleteAccount = null, Label? loginHeading = null, Control? management = null)
+        Action? deleteAccount = null, Label? loginHeading = null, Control? management = null,
+        Func<bool>? confirmConnection = null)
     {
         Font = font;
         Dock = DockStyle.Fill;
         _check = check;
         _save = save;
+        _once = once;
+        _confirmConnection = confirmConnection;
         _delete = delete;
         _owner = owner;
         _validateOwner = validateOwner;
@@ -134,6 +139,30 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
 
     /// <summary>显示账户操作确认前隐藏密码，取消时保留尚未提交的内容。</summary>
     internal void MaskPassword() => _eye.SetRevealed(false);
+
+    /// <summary>两种账户都用「仅本次连接」提交新输入的密码。留空时交给调用方查找原保存项。</summary>
+    internal bool TryConnectDraft()
+    {
+        if (_confirm.Visible)
+        {
+            RestorePosition(CapturePosition(), _confirm);
+            _confirm.Controls[0].Focus();
+            return true;
+        }
+        if (_check.IsChecking) { ShowError(UiText.CheckInProgress); return true; }
+        if (_once == null || _password.TextLength == 0) return false;
+        Submit(_once);
+        return true;
+    }
+
+    /// <summary>就地显示缺少凭据或回读失败，确认不存在保存项时才收起删除入口。</summary>
+    internal void PromptForPassword(string message, bool missing)
+    {
+        if (missing) _remove.Visible = false;
+        _password.PlaceholderText = UiText.WindowsPassword;
+        _password.Focus();
+        ShowError(message);
+    }
 
     /// <summary>创建带有可访问名称的输入行，使用弹性列给长账户名保留编辑空间。</summary>
     private SettingsInputRow InputRow(string name, TextBox input, string placeholder, Button? trailingAction = null)
@@ -243,8 +272,10 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         if (_password.TextLength == 0) { _password.Focus(); ShowError(UiText.EnterPassword); return; }
         try
         {
-            _feedback.Text = string.Empty;
             _eye.SetRevealed(false);
+            // 先确认本次连接再取出草稿。取消时保留密码框和撤销状态。
+            if (connectOnce != null && (_confirmConnection?.Invoke() == false || IsDisposed || Disposing)) return;
+            _feedback.Text = string.Empty;
             string domain = _separate ? _owner!.Domain : _advanced.Checked ? _domain.Text : "";
             using var credentials = CredentialInputDialog.ReadFields(_account, domain, _password);
             _validateOwner?.Invoke(credentials);

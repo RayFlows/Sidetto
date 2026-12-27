@@ -32,7 +32,7 @@ internal sealed class FrameAccounts : ILocalAccounts
     public bool Delete(LoginAccount account, bool administrator) => throw new NotSupportedException();
 }
 
-internal static class AccountHomeCheck
+internal static partial class AccountHomeCheck
 {
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -58,7 +58,10 @@ internal static class AccountHomeCheck
         using var home = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(id), Path.GetDirectoryName(image),
             pollSessions: false, sessionInspector: sessions, settingsKey: key, updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null),
             localAccounts: accounts, vault: vault, accountHome: true, registerDesktopKeys: false,
-            requestPreviewConnection: _ => throw new NotSupportedException(), readRemoteApps: () => default)
+            enableChildSessions: sessions.EnableAsync, signOutSession: _ => throw new NotSupportedException(),
+            requestPreviewConnection: _ => throw new NotSupportedException(), readRemoteApps: () => default,
+            showAccountDialog: interactive ? null : dialog =>
+                dialog is SessionWindowDialog ? DialogResult.OK : dialog.ShowDialog())
         {
             SettingsWorkArea = Program.RightEdge, TopMost = true
         };
@@ -123,6 +126,8 @@ internal static class AccountHomeCheck
         var host = Get<PreviewHostWindow>("_previewHost");
         Check(home.Visible && !host.Visible && home.Text == Sidetto.App.Program.DisplayName && tile.Visible &&
             tile.Text == UiText.ConnectChild, "主页只保留品牌标题");
+        Check(tile.Watch is { Visible: true, Enabled: true } && tile.Watch.Text == UiText.WatchMode,
+            "首次连接前可直接选观看模式");
         Save(home);
         CheckHomeSurfaceEdges(home, Get<Panel>("_centerCard"), image, backdrop.BackColor);
         Check(Get<bool>("_rdpPrepared") && preview.IsHandleCreated, "隐藏预览窗也能准备原生控件");
@@ -178,11 +183,11 @@ internal static class AccountHomeCheck
         Save(home, "general");
         var general = All(home).OfType<PaperScrollPage>().Single(page => page.Visible);
         var settings = All(general).Where(item => item.Visible).ToArray();
-        Check(settings.OfType<SettingsSwitch>().Any(row => row.Text == UiText.RunAsAdmin) &&
+        Check(settings.OfType<SectionHeadingCaption>().Any(row => row.Text == UiText.HomePreferences) &&
             settings.OfType<SettingsActionRow>().Any(row => row.Text == UiText.ToggleWatch) &&
             settings.OfType<SettingsStyleOption>().Any() &&
             settings.OfType<SectionHeadingCaption>().Any(row => row.Text == UiText.HomeUpdates),
-            "权限、快捷键、按钮样式和更新直接在通用设置页展示");
+            "偏好、快捷键、按钮样式和更新直接在通用设置页展示");
         CheckConnectionRows(general);
         var defaults = settings.OfType<SectionHeadingCaption>().Single(row => row.Text == UiText.HomeDefaults);
         int offset = general.PointToClient(defaults.PointToScreen(Point.Empty)).Y + general.CapturePosition().Y;
@@ -216,15 +221,19 @@ internal static class AccountHomeCheck
         sessions.ReadChild = () => new(new(9), SessionConnectionState.Disconnected, true, DateTimeOffset.UtcNow);
         accounts.Owner = null;
         Call("RefreshSessionStatus");
-        Check(!tile.Enabled && !Get<Button>("_homeSignOut").Enabled, "未知归属不能重连或注销");
+        Check(!tile.Enabled && !tile.Watch.Enabled && !Get<Button>("_homeSignOut").Enabled, "未知归属不能重连、观看或注销");
         accounts.Owner = "admin";
         Call("RefreshSessionStatus");
-        Check(tile.Enabled && tile.Text == UiText.Reconnect && Get<Button>("_homeSignOut").Enabled, "已断开可重连对应账户");
+        Check(tile.Enabled && tile.Text == UiText.Reconnect && tile.Watch is { Visible: true, Enabled: true } &&
+            Get<Button>("_homeSignOut").Enabled, "已断开可重连或观看对应账户");
         Save(home, "reconnect");
         sessions.ReadChild = () => new(new(9), SessionConnectionState.Active, true, DateTimeOffset.UtcNow) { IsLocked = false };
-        typeof(ParchmentPreviewForm).GetField("_connectingAccount", Hidden)!.SetValue(home, accounts.Registered[0]);
         typeof(ChildSessionPreviewControl).GetField("_connectionTarget", Hidden)!.SetValue(preview, new SessionId(9));
         typeof(ChildSessionPreviewControl).GetProperty("LoginCompleted")!.SetValue(preview, true);
+        var linkState = Get<SessionConnection>("_connection");
+        var binding = Get<SessionAccounts>("_accounts").Binding;
+        long requestId = Get<ConnectionCoordinator>("_coordinator").Begin(watch: false);
+        linkState.Observe(requestId, binding, ready: true, locked: false, watching: false);
         home.UpdateHeaderStatus(RdpPreviewConnectionState.Connected, new(9));
         home.UpdateSessionCommands(true, true);
         Check(home.Text == Sidetto.App.Program.DisplayName && host.Text.Contains(string.Format(UiText.ConnectedSession, 9)),
@@ -237,7 +246,8 @@ internal static class AccountHomeCheck
             "连接状态点随已连接状态显示为绿色");
         Call("RefreshHome");
         Check(host.Visible && home.Visible && host.Owner == null && panel.FindForm() == host && tile.Visible &&
-            tile.Watch.Visible && preview.Handle == handle, "两窗同时显示且原生句柄不变");
+            tile.Text == UiText.HomeEnter && tile.Watch is { Visible: true, Enabled: true } &&
+            preview.Handle == handle, "两窗同时显示，可进入或观看，原生句柄不变");
         int previewInset = BronzeWindowFrame.ContentInset(host.DeviceDpi / 96f, false);
         Check(host.Padding == new Padding(previewInset,
                 previewInset + host.LogicalToDeviceUnits(WindowCaption.HeightDip), previewInset, previewInset),
@@ -255,8 +265,11 @@ internal static class AccountHomeCheck
         Check(!host.Parked && host.Visible && preview.Handle == handle, "整张卡片可唤回后台画面");
         // 没有真实登录的控件必须拒绝观看，保留保护层。下一次状态变更取消排队中的错误弹窗。
         tile.Watch.PerformClick();
-        Check(!Get<bool>("_watching") && Get<bool>("_watchGuard") && preview.LastInputBlockFailure != null,
-            "隔离未确认时不误报观看成功");
+        Check(!home.Watching && Get<bool>("_watchGuard") && preview.LastInputBlockFailure != null &&
+            Get<WatchSurface>("_watchSurface").Visible, "隔离未确认时不误报观看成功，并保留本地输入保护层");
+        Check(panel.InputHeld && !preview.Enabled, "阻断未确认时 RDP 保持遮挡并禁用输入");
+        typeof(ParchmentPreviewForm).GetField("_retryInput", Hidden)!.SetValue(home, null);
+        panel.ReleaseInputHold();
         Call("UpdateWatchDisplay", true, true);
         host.Size += new Size(44, 32);
         Program.Settle();
@@ -275,13 +288,17 @@ internal static class AccountHomeCheck
         var clipboard = drawer.OfType<SettingsSwitch>().Single(item => item.Text == UiText.ShareClipboard);
         SaveEnd(host, "watch-more", drawer.OfType<SettingsActionRow>().Single(item => item.Text == UiText.HomeGeneral));
         drawer.OfType<SettingsActionRow>().Single(item => item.Text == UiText.HomeSettings).PerformClick();
-        Check(resolution.Visible && clipboard.Visible && resolution.FindForm() == home && clipboard.FindForm() == home &&
-            accounts.SelectedSid == "admin", "抽屉的账户设置直达原账户，首页收回同一套画面和输入控件");
+        var homeResolution = All(home).OfType<PaperComboBox>().Single(x => x.Visible && x.AccessibleName == UiText.RemoteResolution);
+        var homeClipboard = All(home).OfType<SettingsSwitch>().Single(x => x.Visible && x.Text == UiText.ShareClipboard);
+        Check(homeResolution != resolution && homeClipboard != clipboard && homeClipboard.Checked == clipboard.Checked &&
+            homeResolution.ConfirmedItem?.ToString() == resolution.ConfirmedItem?.ToString() && accounts.SelectedSid == "admin",
+            "抽屉直达原账户，两套设置同步但不跨窗口移动");
         CheckConnectionRows(home);
         CheckRows(home);
         Save(home, "options");
         SaveEnd(home, "options-end", Get<SettingsActionRow>("_restoreRow"));
         Click(UiText.HomeDesktop);
+        linkState.SetWatch(requestId, false);
         Call("UpdateWatchDisplay", false, false);
         host.Close();
         home.SwitchMainView(RdpPreviewConnectionState.Connected);
@@ -316,7 +333,7 @@ internal static class AccountHomeCheck
         Call("RefreshSessionStatus");
         home.Close();
         Check(home.IsDisposed && host.IsDisposed && preview.IsDisposed, "退出首页同时释放隐藏的预览窗和原生控件");
-        return 0;
+        return CheckConnectionScenarios(activityLog: false);
     }
 
     /// <summary>主桌面和独立账户都只提供四个二级标签，在固定宽度下保持单行排列。</summary>

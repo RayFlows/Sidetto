@@ -12,7 +12,7 @@ internal sealed record LoginAccount(string Name, string Sid, string Domain)
 /// <summary>管理员身份来自本机实际组成员关系。无法核实时保留登记，禁止拿它当作空位。</summary>
 internal sealed record LocalProfile(LoginAccount Account, bool? Administrator)
 {
-    internal const int Limit = 2;
+    internal const int Limit = Sidetto.SessionIdentity.ChildSessionProof.Limit;
 
     /// <summary>创建和更改类型共用上限；更改时排除账户自身。</summary>
     internal static bool Available(IReadOnlyList<LocalProfile> profiles, bool admin, LoginAccount? editing = null) =>
@@ -39,6 +39,7 @@ internal interface ILocalAccounts
 internal sealed class SessionAccounts(ILocalAccounts local)
 {
     internal LoginAccount Desktop => local.Desktop;
+    internal IRemoteLogon? RemoteLogon => local as IRemoteLogon;
     internal IReadOnlyList<LocalProfile> Profiles { get; private set; } = [];
     internal LoginAccount Selected { get; private set; } = local.Desktop;
     internal bool Separate => Selected != Desktop;
@@ -50,7 +51,35 @@ internal sealed class SessionAccounts(ILocalAccounts local)
     private bool _desktopVerified;
     internal bool HasSession { get; private set; }
     internal SessionId? Existing { get; private set; }
-    internal bool UnsafeTarget => Problem != null || Separate;
+    private SessionId _parent;
+    internal AccountAccess Access => new(!_desktopVerified || Problem != null ? AccountIdentity.Unknown :
+        Separate ? AccountIdentity.Independent : AccountIdentity.Desktop);
+    internal SessionBinding Binding => Access.Verified
+        ? new(_parent, Selected.Sid, Existing) : throw new InvalidOperationException(UiText.OwnerMismatch);
+
+    /// <summary>独立读取副本不写主窗口状态。等待期间可以同步核验另一次用户操作。</summary>
+    internal SessionObservation Inspect(ISessionInspector inspector)
+    {
+        var next = new SessionAccounts(local);
+        bool enabled = inspector.IsChildSessionsEnabled();
+        var parent = inspector.GetCurrentSession();
+        var child = inspector.TryGetChildSession();
+        next.Refresh(parent, child);
+        return new(enabled, parent, child, next);
+    }
+
+    /// <summary>定时刷新只接收本主桌面的完整快照，未知归属不会覆盖原来的账户选择。</summary>
+    internal void Apply(SessionAccounts next)
+    {
+        if (next.Desktop != Desktop) throw new InvalidOperationException(UiText.OwnerMismatch);
+        _desktopVerified = next._desktopVerified;
+        _parent = next._parent;
+        HasSession = next.HasSession;
+        Existing = next.Existing;
+        Profiles = next.Profiles;
+        Problem = next.Problem;
+        if (next.Access.Verified) Selected = next.Selected;
+    }
 
     /// <summary>名称只用于显示和传给 Windows，不能用来接管已有账户。</summary>
     internal string? NameError(string name)
@@ -73,7 +102,22 @@ internal sealed class SessionAccounts(ILocalAccounts local)
     /// <summary>已有会话优先于上次选择。无法确认归属时，不能按主桌面账户兜底。</summary>
     internal void Refresh(SessionSnapshot parent, SessionSnapshot? child)
     {
-        Problem = null;
+        try { ResolveOwner(parent, child); }
+        catch
+        {
+            _desktopVerified = false;
+            Problem = UiText.OwnerMismatch;
+            throw;
+        }
+    }
+
+    /// <summary>只有完成主桌面和已存在子会话的检查，才会产生有效的账户绑定。</summary>
+    private void ResolveOwner(SessionSnapshot parent, SessionSnapshot? child)
+    {
+        // 任何读取中断都不能沿用上一轮已核验的身份。
+        _desktopVerified = false;
+        Problem = UiText.OwnerMismatch;
+        _parent = parent.Id;
         HasSession = child != null;
         Existing = SessionStatus.ExistingChildId(child, parent.Id);
         Profiles = [];
@@ -84,6 +128,7 @@ internal sealed class SessionAccounts(ILocalAccounts local)
             return;
         }
         ReadProfiles();
+        Problem = null;
         if (child != null)
         {
             if (Existing == null || child.StateQueryError != null) Problem = UiText.OwnerMismatch;
@@ -106,7 +151,7 @@ internal sealed class SessionAccounts(ILocalAccounts local)
     /// <summary>在需要凭据、重连和注销的最后一步，重新确认账户和原会话编号。</summary>
     internal void Require(LoginAccount account, SessionId? session)
     {
-        if (Problem != null || Selected != account || Existing != session || HasSession != session.HasValue)
+        if (!Access.Verified || Selected != account || Existing != session || HasSession != session.HasValue)
             throw new InvalidOperationException(Problem ?? UiText.OwnerMismatch);
     }
 
@@ -156,8 +201,28 @@ internal sealed class SessionAccounts(ILocalAccounts local)
         if (Administrator != admin) throw new InvalidOperationException(UiText.LocalChanged);
     }
 
+    /// <summary>真实删除在工作线程独立核验，避免目录离线或工作区锁占用阻塞界面。不在工作线程操作窗口的账户状态。</summary>
+    internal Task<string?> DeleteConfirmedAsync(LoginAccount account, bool administrator, AccountVault vault,
+        ISessionInspector inspector)
+    {
+        if (local is not WindowsLocalAccounts)
+        {
+            Delete(account, administrator, vault);
+            return Task.FromResult<string?>(null);
+        }
+        return Task.Run<string?>(() =>
+        {
+            var state = new SessionAccounts(local);
+            state.Refresh(inspector.GetCurrentSession(), inspector.TryGetChildSession());
+            state.Require(account, null);
+            try { state.Delete(account, administrator, vault); }
+            catch (InvalidOperationException ex) when (!state.Separate) { return ex.Message; }
+            return null;
+        });
+    }
+
     /// <summary>仅删除确认时的独立账户。先绑定它的凭据目标，避免切回主桌面后误清主桌面的密码。</summary>
-    internal void Delete(LoginAccount account, bool administrator, AccountVault vault)
+    internal void Delete(LoginAccount account, bool administrator, AccountVault vault, AccountCleanup? cleanup = null)
     {
         Require(account, null);
         if (!_desktopVerified || !Separate || account.Sid == Desktop.Sid || local.SelectedSid != account.Sid)
@@ -165,20 +230,14 @@ internal sealed class SessionAccounts(ILocalAccounts local)
         ReadProfiles();
         if (Administrator != administrator) throw new InvalidOperationException(UiText.LocalChanged);
         var entry = vault.For(this);
+        cleanup ??= AccountCleanup.For(local);
+        var work = cleanup.Prepare(account);
         bool unregistered = local.Delete(account, administrator);
 
-        // Windows 已经删除账户。其余步骤相互独立，其中一项失败也要继续清理另外两项。
+        // 清理失败时仍要告诉界面，Windows 账户已经删除。
         Selected = Desktop;
-        List<string> issues = [];
         if (unregistered) Profiles = Profiles.Where(p => p.Account != account).ToArray();
-        else issues.Add(UiText.LocalRegistrationLeft);
-        try { entry.Delete(); }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
-        { issues.Add(UiText.LocalCredentialLeft); }
-        try { local.SelectedSid = Desktop.Sid; }
-        catch (InvalidOperationException) { issues.Add(UiText.LocalSelectFailed); }
-        if (issues.Count != 0)
-            throw new InvalidOperationException(UiText.LocalDeleted + "\n" + string.Join("\n", issues));
+        cleanup.Complete(local, work with { Registration = !unregistered }, entry.Delete);
     }
 
     /// <summary>拒绝来自其他身份的旧条目，连同已读出的密码一起释放。</summary>

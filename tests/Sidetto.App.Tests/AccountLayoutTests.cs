@@ -50,7 +50,7 @@ public sealed class AccountLayoutTests
                 StringAssert.Contains(summary, UiText.StandardGrant);
                 confirmed = true;
                 return false;
-            }, (_, _, _) => Assert.Fail("Canceled"));
+            }, (_, _, _, _) => Assert.Fail("Canceled"));
         panel.Controls.Add(editor);
         panel.CreateControl();
         var items = All(panel).ToArray();
@@ -58,7 +58,9 @@ public sealed class AccountLayoutTests
         password = items.OfType<TextBox>().Single(x => x.AccessibleName == UiText.AccountPassword);
         var roles = items.OfType<AccountChoice>().OrderBy(x => x.Top).ToArray();
         var submit = items.OfType<Button>().Single(x => x.Text == UiText.ConfirmOwn);
-        var save = items.OfType<SettingsSwitch>().Single();
+        var save = items.OfType<SettingsSwitch>().Single(x => x.Text == UiText.StoreHere);
+        var remote = items.OfType<SettingsSwitch>().Single(x => x.Text == UiText.RemoteLogon);
+        Assert.IsFalse(remote.Visible || remote.Checked);
         Assert.IsTrue(save.Checked);
         var note = items.OfType<SettingsCaption>().Single(x => x.Text == UiText.StoreNote);
         Assert.AreEqual("Sidetto", name.Text);
@@ -80,6 +82,15 @@ public sealed class AccountLayoutTests
         password.Text = Guid.NewGuid().ToString("N");
         Assert.AreEqual(before, queries, "Password edits must not check Windows account names");
         roles[1].PerformClick();
+        Assert.IsTrue(remote.Visible);
+        Assert.IsFalse(remote.Checked);
+        remote.Checked = true;
+        roles[0].PerformClick();
+        Assert.IsFalse(remote.Visible || remote.Checked);
+        roles[1].PerformClick();
+        Assert.IsFalse(remote.Checked);
+        StringAssert.Contains(AccountEditor.Confirmation("Test", true, false, true), UiText.RemoteLogonScope);
+        Assert.IsFalse(AccountEditor.Confirmation("Test", true, true, true).Contains(UiText.RemoteLogonScope));
         save.Checked = false;
         Assert.AreEqual(UiText.NoStoreNote, note.Text);
         Assert.AreEqual("Custom", name.Text);

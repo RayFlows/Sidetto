@@ -15,13 +15,11 @@ internal sealed class AssistantWindow : Form
     private readonly Font _heading = TheatreTypography.Create(11, FontStyle.Bold);
     private readonly Font _body = TheatreTypography.Create(11);
     private readonly Font _note = TheatreTypography.Create(9);
-    private readonly SettingsCaption _connection, _uu, _toDesk, _notice, _activity;
-    private readonly SettingsList _restoreUu, _restoreToDesk;
-    private readonly SettingsList _pauseList = new();
-    private readonly PaperComboBox _pause = new(UiText.RecoveryAction);
-    private readonly SettingsCaption _pauseTitle;
+    private readonly SettingsCaption _connection, _screen;
+    private readonly Action<AssistantStatus>? _updateRemote;
     private readonly Action<AssistantAction> _send;
     private readonly int _session;
+    private readonly string _user;
     private BronzeCornerEdges? _edges;
     private bool _closing;
     private (AssistantAction Action, PaperDialog Dialog)? _confirmation;
@@ -53,9 +51,10 @@ internal sealed class AssistantWindow : Form
     private static extern bool DestroyIcon(nint handle);
 
     /// <summary>顶部沿用主窗口标题栏，下方使用外展设置的纸面和滚动页。</summary>
-    internal AssistantWindow(int session, Action<AssistantAction> send)
+    internal AssistantWindow(int session, Action<AssistantAction> send, AssistantMode mode = AssistantMode.Linked, string? user = null)
     {
         _session = session;
+        _user = user ?? UiText.DesktopAccount;
         _send = send;
         Program.ApplyIdentity(this);
         Text = Caption;
@@ -82,20 +81,17 @@ internal sealed class AssistantWindow : Form
         content.SuspendLayout();
         _connection = SettingsCaption.Footnote("", _note);
         content.Controls.Add(_connection);
-        (_uu, _restoreUu) = AddRemote(content, UiText.UuName, RemoteAppIcon.Uu(), AssistantAction.RestoreUu);
-        (_toDesk, _restoreToDesk) = AddRemote(content, "ToDesk", RemoteAppIcon.ToDesk(), AssistantAction.RestoreToDesk);
-        _notice = SettingsCaption.Footnote("", _note);
-        DrawerMetrics.Margin(_notice, 12, 12, 12, 8);
-        content.Controls.Add(_notice);
-        _pauseTitle = Section(UiText.AutoRecovery);
-        content.Controls.Add(_pauseTitle);
-        _pause.Font = _body;
-        AssistantPause.Fill(_pause, Send);
-        _pauseList.AddRow(_pause);
-        content.Controls.Add(_pauseList);
-        content.Controls.Add(Section(UiText.ActivityLog));
-        _activity = SettingsCaption.Footnote("", _note);
-        content.Controls.Add(_activity);
+        _screen = SettingsCaption.Footnote("", _note);
+        content.Controls.Add(_screen);
+        if (mode == AssistantMode.Linked) _updateRemote = BuildRemoteOptions(content);
+        else if (mode == AssistantMode.Independent)
+        {
+            var startup = new SettingsList(topGap: 12);
+            startup.AddRow(new SettingsActionRow(UiText.StartupApps, _body, (_, _) => IndependentStartupTool.Run(this)));
+            content.Controls.Add(startup);
+            content.Controls.Add(SettingsCaption.Footnote(UiText.IndependentStartupScope, _note));
+        }
+        else content.Controls.Add(SettingsCaption.Footnote(UiText.AssistantSameAccount, _note));
         // 状态变化时会隐藏整行，固定行号可以让托盘还原后的小标题仍在对应控件上方。
         content.RowCount = content.Controls.Count;
         for (int i = 0; i < content.RowCount; i++)
@@ -108,6 +104,41 @@ internal sealed class AssistantWindow : Form
     }
 
     protected override bool ShowWithoutActivation => true;
+
+    /// <summary>只有由主桌面启动并连上状态通道的助手才显示远控、恢复和日志。</summary>
+    private Action<AssistantStatus> BuildRemoteOptions(TableLayoutPanel content)
+    {
+        var (uu, restoreUu) = AddRemote(content, UiText.UuName, RemoteAppIcon.Uu(), AssistantAction.RestoreUu);
+        var (toDesk, restoreToDesk) = AddRemote(content, "ToDesk", RemoteAppIcon.ToDesk(), AssistantAction.RestoreToDesk);
+        var notice = SettingsCaption.Footnote("", _note);
+        DrawerMetrics.Margin(notice, 12, 12, 12, 8);
+        content.Controls.Add(notice);
+        var pauseTitle = Section(UiText.AutoRecovery);
+        content.Controls.Add(pauseTitle);
+        var pause = new PaperComboBox(UiText.RecoveryAction) { Font = _body };
+        AssistantPause.Fill(pause, Send);
+        var pauseList = new SettingsList();
+        pauseList.AddRow(pause);
+        content.Controls.Add(pauseList);
+        content.Controls.Add(Section(UiText.ActivityLog));
+        var activity = SettingsCaption.Footnote("", _note);
+        content.Controls.Add(activity);
+        return state =>
+        {
+            uu.Text = state.Uu;
+            toDesk.Text = state.ToDesk;
+            restoreUu.Visible = CanRestore(AssistantAction.RestoreUu);
+            restoreToDesk.Visible = CanRestore(AssistantAction.RestoreToDesk);
+            notice.Text = !state.Authorized ? UiText.AssistantPermission : state.Pause;
+            notice.Visible = notice.Text.Length != 0;
+            pauseTitle.Visible = pauseList.Visible = state.Authorized && state.Automatic;
+            AssistantPause.Select(pause, state.PauseChoice);
+            activity.Text = state.Activity;
+            bool attention = state.CanRestoreUu || state.CanRestoreToDesk;
+            _tray.Icon = attention ? _attention ??= WithWarning(Icon!) : Icon;
+            _tray.Text = attention ? string.Format(UiText.RemoteInChild, Caption) : Caption;
+        };
+    }
 
     /// <summary>自动恢复和日志分组沿用远控标题的字号和行距。</summary>
     private SettingsCaption Section(string text)
@@ -184,6 +215,16 @@ internal sealed class AssistantWindow : Form
         Activate();
     }
 
+    /// <summary>同一子会话里的开始菜单和托盘复用同一窗口，切回该窗口的界面线程。</summary>
+    internal void RequestOpen() => Post(OpenFromTray);
+
+    /// <summary>唤回与交接都是在线程池收到的信号；晚于关窗到达时丢弃。</summary>
+    internal void Post(Action action)
+    {
+        try { BeginInvoke(() => { if (!_closing && !IsDisposed) action(); }); }
+        catch (InvalidOperationException) { }
+    }
+
     /// <summary>屏幕切换或 RDP 分辨率变化时，按当前工作区重新定位，给任务栏留出空间。</summary>
     private void ShowAtEdge()
     {
@@ -200,7 +241,8 @@ internal sealed class AssistantWindow : Form
         int edge = BronzeWindowFrame.ContentInset(scale, false, SettingsPlacement.WingPaperInset);
         int gap = LogicalToDeviceUnits(12);
         int width = Math.Min(work.Width - 2 * gap, LogicalToDeviceUnits(SettingsPlacement.WingContentWidth) + 2 * edge);
-        int height = Math.Min(work.Height - 2 * gap, LogicalToDeviceUnits(_state is { Authorized: true, Automatic: true } ? 464 : 390));
+        int height = Math.Min(work.Height - 2 * gap, LogicalToDeviceUnits(_updateRemote == null ? 300 :
+            _state is { Authorized: true, Automatic: true } ? 494 : 420));
         int left = suggested.HasValue ? Math.Clamp(suggested.Value.Left, work.Left, work.Right - width) : work.Right - width - gap;
         int top = suggested.HasValue ? Math.Clamp(suggested.Value.Top, work.Top, work.Bottom - height) : work.Bottom - height - gap;
         Bounds = new(left, top, width, height);
@@ -230,25 +272,20 @@ internal sealed class AssistantWindow : Form
         _state = state;
         if (_confirmation is { } pending && (open || !CanRestore(pending.Action))) CancelConfirmation();
         _connection.Text = string.Format(UiText.ChildStatus, _session, state.Connection);
-        _uu.Text = state.Uu;
-        _toDesk.Text = state.ToDesk;
-        _restoreUu.Visible = CanRestore(AssistantAction.RestoreUu);
-        _restoreToDesk.Visible = CanRestore(AssistantAction.RestoreToDesk);
-        _notice.Text = !state.Authorized ? UiText.AssistantPermission
-            : state.Pause;
-        _notice.Visible = _notice.Text.Length != 0;
-        _pauseTitle.Visible = state.Authorized && state.Automatic;
-        _pauseList.Visible = state.Authorized && state.Automatic;
-        AssistantPause.Select(_pause, state.PauseChoice);
-        _activity.Text = state.Activity;
-        bool attention = state.CanRestoreUu || state.CanRestoreToDesk;
-        _tray.Icon = attention ? _attention ??= WithWarning(Icon!) : Icon;
-        _tray.Text = attention ? string.Format(UiText.RemoteInChild, Caption) : Caption;
+        UpdateScreen();
+        _updateRemote?.Invoke(state);
         if (open)
         {
             ShowAtEdge();
             if (Visible) ShownOnDesktop?.Invoke();
         }
+    }
+
+    /// <summary>显示当前子会话登录者和分辨率，窗口收进托盘期间也跟随分辨率变化。</summary>
+    private void UpdateScreen()
+    {
+        var bounds = Screen.PrimaryScreen?.Bounds ?? Rectangle.Empty;
+        _screen.Text = string.Format(UiText.AssistantScreen, _user, bounds.Width, bounds.Height);
     }
 
     /// <summary>助手只提交固定的操作选项。主程序已经退出时一起收回托盘图标。</summary>
@@ -297,7 +334,11 @@ internal sealed class AssistantWindow : Form
             return;
         }
         base.WndProc(ref m);
-        if (m.Msg == displayChanged && Visible) PlaceWindow();
+        if (m.Msg == displayChanged && _screen != null)
+        {
+            UpdateScreen();
+            if (Visible) PlaceWindow();
+        }
     }
 
     /// <summary>切换缩放比例时同时更新纸面四周的留白和圆角。</summary>

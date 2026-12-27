@@ -123,13 +123,12 @@ internal static partial class LiveInputSwitchCheck
         if (target?.ConnectionState != SessionConnectionState.Disconnected)
             throw new InvalidOperationException($"需要已断开的原子会话，当前状态 {target?.ConnectionState}。");
         var store = new WindowsChildSessionCredentialStore();
-        using var credentials = store.Read();
-        if (credentials is null) throw new InvalidOperationException("验收需要已保存的本机登录凭据。");
         string key = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
+        using var pointer = new TestPointer();
         var pref = new PreviewPreferences(key);
         pref.SaveOpenSettingsKey(SettingsHotkey.Default);
         using var window = new ParchmentPreviewForm(store, Path.Combine(Path.GetTempPath(), "Sidetto.FrameCheck", Guid.NewGuid().ToString("N")),
-            settingsKey: key) { SettingsWorkArea = Program.RightEdge };
+            settingsKey: key) { SettingsWorkArea = Program.RightEdge, TopMost = true };
         var controls = Descendants(window).ToArray();
         var preview = controls.OfType<ChildSessionPreviewPanel>().Single().PreviewControl;
         var mouse = controls.OfType<CheckBox>().Single(c => c.Text == "游戏鼠标模式（实验版）");
@@ -141,11 +140,9 @@ internal static partial class LiveInputSwitchCheck
         {
             try
             {
-                preview.ReconnectPreview(target.Id, credentials);
-                await WaitAsync(() => preview.LoginCompleted && preview.Enabled &&
-                    new WindowsSessionInspector().TryGetChildSession()?.IsDesktopReady == true);
-                var session = preview.VerifyConnectedChildSession();
-                Console.WriteLine($"已连接既有子会话 {session.Id}。");
+                // 通过连接协调器登记本次请求，避免直接调用控件后丢失会话归属。
+                var session = await ConnectWatchAsync(window, preview, store, target.Id, watch: false);
+                Console.WriteLine($"已连接既有子会话 {session}。");
                 await WaitAsync(() => preview.LoginCompleted && preview.Enabled && mouse.Enabled);
                 for (int i = 0; i < 2; i++)
                 {
@@ -159,7 +156,7 @@ internal static partial class LiveInputSwitchCheck
                 Console.WriteLine("同一连接已连续两次开启及关闭代理，子会话接收输入。");
                 mouse.Checked = true;
                 await WaitAsync(() => log.Text.Split("游戏鼠标模式已开启").Length > 3);
-                Program.SetForegroundWindow(window.Handle);
+                await pointer.ActivateAsync(window);
                 window.Activate();
                 preview.Focus();
                 await WaitAsync(() => PreviewInputFocus.Inside(window, preview));
@@ -215,7 +212,7 @@ internal static partial class LiveInputSwitchCheck
             }
         };
         Application.Run(window);
-        Registry.CurrentUser.DeleteSubKey(key, false);
+        Registry.CurrentUser.DeleteSubKeyTree(key, false);
         return result;
     }
 

@@ -18,6 +18,27 @@ namespace Sidetto.Core.Tests.Processes;
 [TestClass]
 public sealed class ProcessTransportTests
 {
+    /// <summary>仅创建临时管道，用模拟 SID 检查目标可读写，但没有修改权限或改属主的能力。</summary>
+    [TestMethod]
+    public void SessionPipe_IndependentMouseGrantsOnlyOneAdditionalReaderWriter()
+    {
+        var target = new SecurityIdentifier("S-1-5-21-101-102-103-1002");
+        using var current = WindowsIdentity.GetCurrent();
+        using var pipe = WindowsTaskSchedulerChildSessionProcessStarter.CreateSessionPipe($"Sidetto.Test.{Guid.NewGuid():N}", target);
+        var security = pipe.GetAccessControl();
+        Assert.AreEqual(current.User, security.GetOwner(typeof(SecurityIdentifier)));
+        Assert.IsTrue(security.AreAccessRulesProtected);
+        var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<PipeAccessRule>().ToArray();
+        var allowed = rules.Where(rule => rule.AccessControlType == AccessControlType.Allow).ToArray();
+        Assert.HasCount(2, allowed);
+        Assert.IsTrue(allowed.Any(rule => rule.IdentityReference == current.User));
+        var peer = allowed.Single(rule => rule.IdentityReference == target);
+        Assert.AreEqual(PipeAccessRights.ReadWrite, peer.PipeAccessRights & PipeAccessRights.ReadWrite);
+        Assert.AreEqual((PipeAccessRights)0, peer.PipeAccessRights & (PipeAccessRights.ChangePermissions | PipeAccessRights.TakeOwnership));
+        var network = new SecurityIdentifier(WellKnownSidType.NetworkSid, null);
+        Assert.IsTrue(rules.Any(rule => rule.AccessControlType == AccessControlType.Deny && rule.IdentityReference == network));
+    }
+
     /// <summary>代理使用同一 Windows 账户的普通权限。管道所有者和允许项均须指向用户本人。</summary>
     [TestMethod]
     public void SessionPipe_OnlyAllowsLocalAccount()

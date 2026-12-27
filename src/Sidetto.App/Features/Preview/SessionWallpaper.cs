@@ -19,9 +19,9 @@ internal static class SessionWallpaper
     }
 
     /// <summary>按 Windows 身份保存连接标记，删除账户时同步移除。保存失败仍可用本次的内存缓存。</summary>
-    internal static void Remember(string settingsKey, string sid, bool connected)
+    internal static bool Remember(string settingsKey, string sid, bool connected)
     {
-        AccountPreviewPreferences.TryChange(() =>
+        return AccountPreviewPreferences.TryChange(() =>
         {
             using var key = Registry.CurrentUser.CreateSubKey(settingsKey);
             string name = "SessionWallpaper." + sid;

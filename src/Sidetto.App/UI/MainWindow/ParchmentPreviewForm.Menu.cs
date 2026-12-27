@@ -23,7 +23,7 @@ internal sealed partial class ParchmentPreviewForm
     private const uint MenuDisabled = 0x0001;
 
     /// <summary>在本窗口独有的系统菜单中增加会话操作，每次创建新句柄时调用一次。</summary>
-    internal void InstallSessionMenu(nint handle)
+    public void InstallSessionMenu(nint handle)
     {
         IntPtr menu = GetSystemMenu(handle, false);
         if (menu == IntPtr.Zero) return;
@@ -51,7 +51,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>原生命令发回实际被点击的窗口，断开和注销共用现有的目标校验。</summary>
-    internal bool HandleSessionMessage(BronzeFramedForm host, ref Message message)
+    public bool HandleSessionMessage(BronzeFramedForm host, ref Message message)
     {
         if (message.Msg == 0x00ff && _gameMouse.Channel != null && CanCaptureGameMouse())
             _gameMouse.Read(message.LParam); // WM_INPUT 仍需交给默认窗口过程清理。

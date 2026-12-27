@@ -47,10 +47,12 @@ dotnet run --project tests/Sidetto.App.FrameCheck -c Release --no-build -- --lan
 
 ## 那已经连进子会话之后呢？
 
+看到以前的单窗口界面时，可以先看进程名。这里用的是当前源码编译的 `Sidetto.App.FrameCheck.exe`，沿用经典窗口测输入和画面。要验收新版首页和独立连接窗口的完整流程，请另外从本次试用目录或安装目录打开 `Sidetto.exe`，核对产品版本中 `+` 后的提交号。`account-home` 的模拟账户和下面的真实连接不能拼成一次完整的新版验收。
+
 下面这几项会**实际连接本机子会话**，登录时可能会把您平时的启动项也打开。测试前请先确认这台电脑上没有正在用的子会话或脚本。
 
-1. `--live-sharing` 会在子会话播放一段测试音，在主桌面切换静音，再核对共享开关对双向复制的影响。测试会覆盖两个桌面的剪贴板，记得先把要用的内容存好。已有断开的子会话时，在命令后加上编号即可，见 [LiveSharingCheck.cs](./LiveSharingCheck.cs)。
-2. `--live-adaptive-size`、`--live-resize`、`--live-drawer-jump` 分别测真实画面的自适应、拖边和侧栏展开后快速放大，见 [ConnectedResizeCheck.cs](./ConnectedResizeCheck.cs)。
+1. `--live-sharing` 会在子会话播放一段测试音，在主桌面切换静音，再核对共享开关对双向复制的影响。没有播放设备的基本会话可用 `--live-clipboard` 单独验收共享、隔离、重新共享三轮，不计入静音验收。测试会覆盖两个桌面的剪贴板，记得先把要用的内容存好。已有断开的子会话时，在命令后加上编号即可，见 [LiveSharingCheck.cs](./LiveSharingCheck.cs)。
+2. `--live-adaptive-size`、`--live-resize`、`--live-drawer-jump` 分别测真实画面的自适应、拖边和侧栏展开后快速放大，见 [ConnectedResizeCheck.cs](./ConnectedResizeCheck.cs)。工作区高度不足 1300 像素时，自适应测试会在临时设置中请求 1280 × 720 的远端桌面。请确保最大化后能把画面放大。
 3. `--live-input-switch` 需要本机已有一个断开的子会话，并且已保存登录凭据。它会连回这个子会话，切换游戏鼠标模式、改快捷键，再断开连接，见 [LiveInputSwitchCheck.cs](./LiveInputSwitchCheck.cs)。
 4. `--live-watch` 会用本机保存的凭据连接子会话，在里面打开一个显示色块的测试窗口。中间的色块一直变色，另外四块分别记录 F8、滚轮、鼠标右键和左键的次数。打开观看模式后，中间的色块还会继续变色，其他四块的次数应该保持不变。测试还会在收起高级设置后马上按快捷键切换游戏鼠标，看看按键会不会传到里面的应用。最后会测一下最大化、最小化和断开后重连，关掉色块窗口，断开连接，保留子会话。见 [LiveWatchCheck.cs](./LiveWatchCheck.cs)。
 5. `--live-uu` 会连回指定的已断开子会话，核对 UU 串流是否在主桌面，再主动断开并保留子会话。详见 [UuRecoveryCheck.cs](./UuRecoveryCheck.cs)。这项需要管理员权限和已保存的登录凭据。**假如 UU 串流在子会话里，恢复时会中断 UU 远控。** 建议人在电脑前、子会话里没有在跑任务时再测。

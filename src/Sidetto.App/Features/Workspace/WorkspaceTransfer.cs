@@ -1,4 +1,4 @@
-// 文件职责：规划并执行同卷/跨卷迁移事务，处理冲突、校验、undo、回滚与异常恢复。
+// 文件职责：按规划执行同卷移动或分阶段复制，记录事务、验证副本并在失败时回滚。
 using System.Security.Cryptography;
 using System.Text.Json;
 using Sidetto.Windows.Platform.Workspace;
@@ -7,10 +7,8 @@ namespace Sidetto.App;
 
 internal enum WorkspaceTransferMode { Move, Copy }
 internal enum WorkspaceConflictChoice { Skip, Overwrite, Rename, Cancel }
-internal enum WorkspaceConflictKind { FileExists, DirectoryExists, FileVsDirectory, DirectoryVsFile }
 internal enum WorkspaceTransferOutcome { Succeeded, Canceled, Failed, RolledBack, RollbackFailed }
 
-internal sealed record WorkspaceConflict(string RelativePath, WorkspaceConflictKind Kind);
 internal sealed record WorkspaceProgress(string Phase, int Completed, int Total, long BytesDone, long BytesTotal, string CurrentPath);
 internal sealed record WorkspaceLockedFile(string Path, IReadOnlyList<string> Processes);
 
@@ -23,7 +21,8 @@ internal sealed record WorkspaceTransferRequest(
     bool TargetIsPublicRoot = false,
     Action? CommitConfig = null,
     string? ConfigPath = null,
-    string? SourceItemPath = null);
+    string? SourceItemPath = null,
+    IReadOnlySet<WorkspaceConflict>? ApprovedOverwrites = null);
 
 internal sealed record WorkspaceTransferPlan(
     string SourceRoot,
@@ -46,26 +45,30 @@ internal sealed record WorkspaceTransferResult(
     int Skipped,
     IReadOnlyList<string> LockedFiles,
     IReadOnlyList<string> RollbackResidue,
-    string? Error);
+    string? Error,
+    string? CleanupWarning = null,
+    int CreatedDirectories = 0);
 
-internal sealed class WorkspaceTransferEngine
+internal sealed partial class WorkspaceTransferEngine
 {
     private readonly IWorkspacePlatform _platform;
     private readonly IWorkspaceLockInspector _locks;
     private readonly Action<string, LogLevel> _log;
     private readonly string? _journalRoot;
+    private readonly string? _personalJournalRoot;
     private readonly string? _publicRoot;
     private readonly Func<string?>? _journalRootProvider;
     private readonly Func<string?>? _publicRootProvider;
 
     internal WorkspaceTransferEngine(IWorkspacePlatform platform, IWorkspaceLockInspector locks,
         Action<string, LogLevel> log, string? journalRoot = null, string? publicRoot = null,
-        Func<string?>? journalRootProvider = null, Func<string?>? publicRootProvider = null)
+        Func<string?>? journalRootProvider = null, Func<string?>? publicRootProvider = null, string? personalJournalRoot = null)
     {
         _platform = platform;
         _locks = locks;
         _log = log;
         _journalRoot = journalRoot;
+        _personalJournalRoot = personalJournalRoot;
         _publicRoot = publicRoot;
         _journalRootProvider = journalRootProvider;
         _publicRootProvider = publicRootProvider;
@@ -75,52 +78,11 @@ internal sealed class WorkspaceTransferEngine
     internal Func<string, string, Exception?>? FaultInjector { get; set; }
 
     internal string? PublicRoot => _publicRoot ?? _publicRootProvider?.Invoke();
-    private string? JournalRoot => _journalRoot ?? _journalRootProvider?.Invoke();
+    // 普通权限无法写入公共配置区。按运行权限分别保存和恢复，管理员进程绝不执行个人目录里的恢复记录。
+    private string? JournalRoot => _personalJournalRoot != null && !_platform.IsAdministrator
+        ? _personalJournalRoot : _journalRoot ?? _journalRootProvider?.Invoke();
 
-    internal async Task<WorkspaceTransferPlan> PlanAsync(WorkspaceTransferRequest request, CancellationToken cancellationToken = default) =>
-        await Task.Run(() => PlanCore(request, cancellationToken), cancellationToken).ConfigureAwait(false);
-
-    internal async Task<WorkspaceTransferResult> ExecuteAsync(WorkspaceTransferRequest request,
-        IProgress<WorkspaceProgress>? progress, CancellationToken cancellationToken = default) =>
-        await Task.Run(() => ExecuteCore(request, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
-
-    internal WorkspaceTransferPlan PlanCore(WorkspaceTransferRequest request, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var (source, target, error) = ValidateRoots(request);
-            if (error != null) return EmptyPlan(request, error);
-            if (request.Conflicts == WorkspaceConflictChoice.Cancel)
-                return EmptyPlan(request, UiText.WorkspaceConflictCanceled);
-            var walk = WalkSource(source, request, cancellationToken);
-            if (walk.Error != null) return EmptyPlan(request, walk.Error);
-            var conflicts = CollectConflicts(source, target, request, cancellationToken);
-            var lockedFiles = Array.Empty<WorkspaceLockedFile>();
-            if (walk.Files.Count > 0)
-            {
-                var found = _locks.FindLockedAsync(walk.Files.Select(item => item.FullPath).ToArray(), cancellationToken)
-                    .GetAwaiter().GetResult();
-                lockedFiles = found.Select(item => new WorkspaceLockedFile(item.Path, item.Processes)).ToArray();
-            }
-            bool sameVolume = IsSameVolume(source, target);
-            bool needsCopy = request.Mode == WorkspaceTransferMode.Copy || !sameVolume;
-            if (needsCopy && _platform.IsDriveReady(target))
-            {
-                long available = _platform.GetAvailableFreeSpace(target);
-                if (available > 0 && walk.TotalBytes > available)
-                    return new(source, target, request.Mode, conflicts, walk.TotalBytes, walk.Files.Count, sameVolume,
-                        lockedFiles, string.Format(UiText.WorkspaceDiskSpace, target, walk.TotalBytes, available));
-            }
-            return new(source, target, request.Mode, conflicts, walk.TotalBytes, walk.Files.Count, sameVolume,
-                lockedFiles, null);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
-        {
-            return EmptyPlan(request, ex.Message);
-        }
-    }
-
+    /// <summary>在调用方持有的工作区写锁下执行一个来源的事务，提交后保留任何清理警告。</summary>
     internal WorkspaceTransferResult ExecuteCore(WorkspaceTransferRequest request,
         IProgress<WorkspaceProgress>? progress, CancellationToken cancellationToken = default)
     {
@@ -149,7 +111,6 @@ internal sealed class WorkspaceTransferEngine
 
             if (!targetExists) Directory.CreateDirectory(target);
             var build = BuildOperations(source, target, request, cancellationToken);
-            if (build.Error != null) return Failed(0, 0, build.Error);
             var journal = new WorkspaceJournal
             {
                 Id = id,
@@ -166,14 +127,8 @@ internal sealed class WorkspaceTransferEngine
             Directory.CreateDirectory(rollbackDirectory);
             if (undoDirectory != null) Directory.CreateDirectory(undoDirectory);
             string? journalPath = JournalPath(id);
-            try { PersistJournal(journalPath, journal); }
-            catch (Exception ex) when ((ex is UnauthorizedAccessException or System.Security.SecurityException) && journalPath != null)
-            {
-                // 普通权限窗口无法写入公共元数据时，把事务日志降级保存在目标事务目录，仍可完成进程内回滚。
-                journalPath = Path.Combine(transactionDirectory, "journal.json");
-                PersistJournal(journalPath, journal);
-                _log(string.Format(UiText.WorkspaceCleanupWarning, target, ex.Message), LogLevel.Warning);
-            }
+            // 无法持久化可供重启恢复的记录时，不开始移动文件。
+            PersistJournal(journalPath, journal);
 
             int completed = 0;
             try
@@ -188,8 +143,12 @@ internal sealed class WorkspaceTransferEngine
 
                 cancellationToken.ThrowIfCancellationRequested();
                 ThrowFault("before-config", target);
+                // 从复制到移动原件之间，编辑器可能已保存了新版本。此时两份都要保留。
+                if (undoDirectory != null && !CommittedCopiesIntact(journal))
+                    throw new IOException(string.Format(UiText.WorkspaceVerifyFailed, target));
                 request.CommitConfig?.Invoke();
                 journal.Committed = true;
+                string? warning = null;
                 try { PersistJournal(journalPath, journal); }
                 catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex))
                 {
@@ -198,20 +157,24 @@ internal sealed class WorkspaceTransferEngine
                 try
                 {
                     ThrowFault("cleanup", transactionDirectory);
-                    DeleteDirectoryIfExists(transactionDirectory);
+                    // 配置已提交，不能再回滚；原件或目录内容在提交期间变化时，保留日志和撤销区。
+                    if (!KnownTransactionContents(journal, transactionDirectory) ||
+                        !CommittedCopiesIntact(journal))
+                        throw new IOException(string.Format(UiText.WorkspaceVerifyFailed, undoDirectory ?? transactionDirectory));
                     if (undoDirectory != null) DeleteDirectoryIfExists(undoDirectory);
+                    DeleteDirectoryIfExists(transactionDirectory);
                     if (request.Mode == WorkspaceTransferMode.Move)
-                    {
-                        if (request.SourceItemPath != null) DeleteEmptySourceItem(request.SourceItemPath);
-                        else DeleteEmptySourceDirectories(source, request.SourceContainsMetadata);
-                    }
+                        DeleteMovedDirectories(source, build.Operations);
                     DeleteJournal(journalPath);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException && WorkspaceConfigStore.IsRecoverable(ex))
+                catch (Exception ex) when (ex is OperationCanceledException || WorkspaceConfigStore.IsRecoverable(ex))
                 {
-                    _log(string.Format(UiText.WorkspaceCleanupWarning, target, ex.Message), LogLevel.Warning);
+                    warning = string.Format(UiText.WorkspaceCleanupPending,
+                        undoDirectory == null ? transactionDirectory : transactionDirectory + "\n" + undoDirectory, ex.Message);
+                    _log(warning, LogLevel.Warning);
                 }
-                return new(WorkspaceTransferOutcome.Succeeded, build.FileCount - build.Skipped, build.Skipped, [], [], null);
+                return new(WorkspaceTransferOutcome.Succeeded, build.FileCount, build.Skipped, [], [], null,
+                    warning, journal.Operations.Count(op => op.Kind == "dir-created"));
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException
                 or System.Security.SecurityException or InvalidOperationException or System.ComponentModel.Win32Exception
@@ -219,6 +182,12 @@ internal sealed class WorkspaceTransferEngine
             {
                 var residue = new List<string>();
                 bool rollbackFailed = !Rollback(journal, journalPath, residue, cancellationToken: CancellationToken.None);
+                if (!rollbackFailed && !KnownTransactionContents(journal, transactionDirectory))
+                {
+                    residue.Add(transactionDirectory);
+                    if (undoDirectory != null) residue.Add(undoDirectory);
+                    rollbackFailed = true;
+                }
                 if (rollbackFailed)
                 {
                     string message = string.Format(UiText.WorkspaceRollbackFailed, target, string.Join("\n", residue));
@@ -292,6 +261,7 @@ internal sealed class WorkspaceTransferEngine
         var files = build.Operations.Where(op => !op.IsDirectory).ToArray();
         long bytesDone = 0, bytesTotal = build.TotalBytes;
         int copied = 0;
+        var fingerprints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string phase = request.Mode == WorkspaceTransferMode.Copy ? UiText.WorkspacePhaseCopying : UiText.WorkspacePhaseCopyingMove;
         foreach (var op in files)
         {
@@ -300,7 +270,7 @@ internal sealed class WorkspaceTransferEngine
             string sourcePath = Path.Combine(source, op.SourceRelative);
             string stagedPath = Path.Combine(stagingDirectory, op.SourceRelative);
             EnsureParent(stagedPath);
-            long length = CopyAndVerify(sourcePath, stagedPath, ct, chunk =>
+            fingerprints[op.SourceRelative] = CopyAndVerify(sourcePath, stagedPath, ct, chunk =>
             {
                 bytesDone += chunk;
                 progress?.Report(new(phase, copied, files.Length, bytesDone, bytesTotal, op.SourceRelative));
@@ -334,7 +304,8 @@ internal sealed class WorkspaceTransferEngine
             File.Move(stagedPath, targetPath);
             Record(journal, journalPath, new JournalOperation
             {
-                Kind = "target-file-committed", TargetPath = targetPath,
+                Kind = "target-file-committed", TargetPath = targetPath, SourcePath = Path.Combine(source, op.SourceRelative),
+                Fingerprint = fingerprints[op.SourceRelative],
             });
         }
 
@@ -361,7 +332,10 @@ internal sealed class WorkspaceTransferEngine
     private void PrepareOverwrite(PlannedOperation op, string targetPath, string rollbackDirectory,
         WorkspaceJournal journal, string? journalPath)
     {
-        if (!op.OverwriteTarget) return;
+        // 清点到写入之间，项目里的子目录也可能被替换为链接。合并目录和新增文件同样需要复核。
+        if (!SafeLocalPath(targetPath))
+            throw new IOException(string.Format(UiText.WorkspaceReparsePoint, targetPath));
+        if (op.Overwrite is not { } overwrite) return;
         bool exists = File.Exists(targetPath) || Directory.Exists(targetPath);
         if (!exists) return;
         string backupPath = Path.Combine(rollbackDirectory, op.TargetRelative);
@@ -372,13 +346,16 @@ internal sealed class WorkspaceTransferEngine
         Record(journal, journalPath, new JournalOperation
         {
             Kind = "target-backed-up", TargetPath = targetPath, BackupPath = backupPath,
+            BackupSnapshot = overwrite.Snapshot,
         });
+        // 移到撤销区后复核实际拿到的文件。若写入期间被替换，沿正常回滚路径还原，不能清理这份备份。
+        if (overwrite.Snapshot != WorkspaceConflict.SnapshotAt(backupPath, _platform, CancellationToken.None))
+            throw new IOException(UiText.WorkspaceConflictChanged);
     }
 
-    private static long CopyAndVerify(string sourcePath, string destinationPath, CancellationToken ct, Action<long> progressed)
+    private static string CopyAndVerify(string sourcePath, string destinationPath, CancellationToken ct, Action<long> progressed)
     {
         string sourceHash, destinationHash;
-        long length = 0;
         const int bufferSize = 128 * 1024;
         byte[] buffer = new byte[bufferSize];
         using (var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize, FileOptions.SequentialScan))
@@ -391,7 +368,6 @@ internal sealed class WorkspaceTransferEngine
                 ct.ThrowIfCancellationRequested();
                 hash.AppendData(buffer, 0, read);
                 output.Write(buffer, 0, read);
-                length += read;
                 progressed(read);
             }
             output.Flush(flushToDisk: true);
@@ -410,316 +386,8 @@ internal sealed class WorkspaceTransferEngine
         }
         if (!string.Equals(sourceHash, destinationHash, StringComparison.Ordinal))
             throw new IOException(string.Format(UiText.WorkspaceVerifyFailed, sourcePath));
-        return length;
+        return destinationHash;
     }
-
-    private (string Source, string Target, string? Error) ValidateRoots(WorkspaceTransferRequest request)
-    {
-        if (!WorkspacePaths.IsSupportedLocalPath(request.SourceRoot) || !WorkspacePaths.IsSupportedLocalPath(request.TargetRoot))
-            return ("", "", UiText.WorkspacePathUnsupported);
-        string target = WorkspacePaths.Normalize(request.TargetRoot);
-        string source;
-        if (request.SourceItemPath != null)
-        {
-            if (!WorkspacePaths.IsSupportedLocalPath(request.SourceItemPath)) return ("", target, UiText.WorkspacePathUnsupported);
-            string item = WorkspacePaths.Normalize(request.SourceItemPath);
-            if (!File.Exists(item) && !Directory.Exists(item)) return (Path.GetDirectoryName(item) ?? item, target, UiText.WorkspaceMissing);
-            source = Path.GetDirectoryName(item) ?? Path.GetPathRoot(item) ?? item;
-            if (File.Exists(target)) return (source, target, UiText.WorkspaceTargetIsFile);
-            if (WorkspacePaths.EqualsPath(item, target)) return (source, target, UiText.WorkspaceTargetSame);
-            if (WorkspacePaths.IsSameOrInside(item, target)) return (source, target, UiText.WorkspaceTargetInside);
-            if (WorkspacePaths.IsSameOrInside(target, item)) return (source, target, UiText.WorkspaceTargetContains);
-            return (source, target, null);
-        }
-        source = WorkspacePaths.Normalize(request.SourceRoot);
-        if (!Directory.Exists(source)) return (source, target, UiText.WorkspaceMissing);
-        if (File.Exists(target)) return (source, target, UiText.WorkspaceTargetIsFile);
-        if (WorkspacePaths.EqualsPath(source, target)) return (source, target, UiText.WorkspaceTargetSame);
-        if (WorkspacePaths.IsSameOrInside(source, target)) return (source, target, UiText.WorkspaceTargetInside);
-        if (WorkspacePaths.IsSameOrInside(target, source)) return (source, target, UiText.WorkspaceTargetContains);
-        return (source, target, null);
-    }
-
-    private SourceWalk WalkSource(string source, WorkspaceTransferRequest request, CancellationToken ct)
-    {
-        var files = new List<SourceItem>();
-        var all = new List<SourceItem>();
-        var reparse = new List<string>();
-        long total = 0;
-        void AddEntry(string entry, string rel)
-        {
-            ct.ThrowIfCancellationRequested();
-            bool isDir = Directory.Exists(entry);
-            var info = isDir ? null : new FileInfo(entry);
-            var item = new SourceItem(entry, rel, isDir, info?.Length ?? 0);
-            all.Add(item);
-            if (isDir)
-            {
-                if (_platform.IsReparsePoint(entry)) reparse.Add(rel);
-                else Visit(entry, rel);
-            }
-            else
-            {
-                if (_platform.IsReparsePoint(entry)) reparse.Add(rel);
-                else { files.Add(item); total += item.Length; }
-            }
-        }
-        void Visit(string directory, string relative)
-        {
-            ct.ThrowIfCancellationRequested();
-            foreach (string entry in Directory.EnumerateFileSystemEntries(directory).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
-            {
-                ct.ThrowIfCancellationRequested();
-                string name = Path.GetFileName(entry);
-                string rel = relative.Length == 0 ? name : Path.Combine(relative, name);
-                if (relative.Length == 0 && ShouldSkipSourceRootEntry(name, request)) continue;
-                AddEntry(entry, rel);
-            }
-        }
-        if (request.SourceItemPath != null)
-        {
-            string item = WorkspacePaths.Normalize(request.SourceItemPath);
-            AddEntry(item, Path.GetFileName(item));
-        }
-        else Visit(source, "");
-        if (reparse.Count > 0)
-            return new SourceWalk(files, all, total, string.Format(UiText.WorkspaceReparsePoint, string.Join("\n", reparse)));
-        return new SourceWalk(files, all, total, null);
-    }
-
-    private List<WorkspaceConflict> CollectConflicts(string source, string target, WorkspaceTransferRequest request, CancellationToken ct)
-    {
-        var conflicts = new List<WorkspaceConflict>();
-        if (!Directory.Exists(target)) return conflicts;
-        void CheckEntry(string entry, string name, string rel, string targetDir)
-        {
-            ct.ThrowIfCancellationRequested();
-            bool sourceIsDir = Directory.Exists(entry);
-            string targetEntry = Path.Combine(targetDir, name);
-            bool targetIsDir = Directory.Exists(targetEntry);
-            bool targetIsFile = File.Exists(targetEntry);
-            if (!targetIsDir && !targetIsFile) return;
-            if (IsReservedTarget(rel, request))
-            {
-                WorkspaceConflictKind reservedKind = sourceIsDir
-                    ? targetIsDir ? WorkspaceConflictKind.DirectoryExists : WorkspaceConflictKind.DirectoryVsFile
-                    : targetIsDir ? WorkspaceConflictKind.FileVsDirectory : WorkspaceConflictKind.FileExists;
-                conflicts.Add(new(rel, reservedKind));
-                return;
-            }
-            if (sourceIsDir && targetIsDir)
-            {
-                Visit(entry, targetEntry, rel);
-                return;
-            }
-            WorkspaceConflictKind kind = sourceIsDir
-                ? WorkspaceConflictKind.DirectoryVsFile
-                : targetIsDir ? WorkspaceConflictKind.FileVsDirectory : WorkspaceConflictKind.FileExists;
-            conflicts.Add(new(rel, kind));
-        }
-        void Visit(string sourceDir, string targetDir, string relative)
-        {
-            ct.ThrowIfCancellationRequested();
-            foreach (string entry in Directory.EnumerateFileSystemEntries(sourceDir).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
-            {
-                string name = Path.GetFileName(entry);
-                string rel = relative.Length == 0 ? name : Path.Combine(relative, name);
-                if (relative.Length == 0 && ShouldSkipSourceRootEntry(name, request)) continue;
-                CheckEntry(entry, name, rel, targetDir);
-            }
-        }
-        if (request.SourceItemPath != null)
-        {
-            string item = WorkspacePaths.Normalize(request.SourceItemPath);
-            CheckEntry(item, Path.GetFileName(item), Path.GetFileName(item), target);
-        }
-        else Visit(source, target, "");
-        return conflicts;
-    }
-
-    private PlanBuild BuildOperations(string source, string target, WorkspaceTransferRequest request, CancellationToken ct)
-    {
-        var operations = new List<PlannedOperation>();
-        var reservedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int fileCount = 0, skipped = 0;
-        long totalBytes = 0;
-
-        void AddDirectory(string targetRelative, bool overwrite)
-        {
-            if (operations.Any(op => op.IsDirectory && string.Equals(op.TargetRelative, targetRelative, StringComparison.OrdinalIgnoreCase)))
-                return;
-            operations.Add(new PlannedOperation("", targetRelative, true, overwrite));
-        }
-
-        void HandleEntry(string entry, string sourceRel, string targetRel)
-        {
-            ct.ThrowIfCancellationRequested();
-            string name = Path.GetFileName(entry);
-            bool sourceIsDir = Directory.Exists(entry);
-            if (_platform.IsReparsePoint(entry))
-                throw new InvalidOperationException(string.Format(UiText.WorkspaceReparsePoint, sourceRel));
-            string targetPath = Path.Combine(target, targetRel);
-            bool targetIsDir = Directory.Exists(targetPath);
-            bool targetIsFile = File.Exists(targetPath);
-            bool reserved = IsReservedTarget(targetRel, request);
-            bool conflict = targetIsDir || targetIsFile;
-
-            if (reserved && conflict && request.Conflicts != WorkspaceConflictChoice.Rename)
-            {
-                int count = sourceIsDir ? CountSourceFiles(entry, ct) : 1;
-                fileCount += count;
-                skipped += count;
-                return;
-            }
-            if (reserved && conflict && sourceIsDir)
-            {
-                string parentTargetRelReserved = Path.GetDirectoryName(targetRel) ?? "";
-                string parentTargetDirReserved = parentTargetRelReserved.Length == 0 ? target : Path.Combine(target, parentTargetRelReserved);
-                string renamedReserved = UniqueTargetName(parentTargetDirReserved, targetRel, true, reservedTargets);
-                AddDirectory(renamedReserved, false);
-                reservedTargets.Add(renamedReserved);
-                Visit(entry, Path.Combine(target, renamedReserved), sourceRel, renamedReserved);
-                return;
-            }
-            if (reserved && conflict)
-            {
-                string parentTargetRelReserved = Path.GetDirectoryName(targetRel) ?? "";
-                string parentTargetDirReserved = parentTargetRelReserved.Length == 0 ? target : Path.Combine(target, parentTargetRelReserved);
-                string renamedReserved = UniqueTargetName(parentTargetDirReserved, targetRel, false, reservedTargets);
-                reservedTargets.Add(renamedReserved);
-                operations.Add(new PlannedOperation(sourceRel, renamedReserved, false, false));
-                fileCount++;
-                totalBytes += new FileInfo(entry).Length;
-                return;
-            }
-
-            if (sourceIsDir)
-            {
-                if (conflict && targetIsFile)
-                {
-                    if (request.Conflicts == WorkspaceConflictChoice.Skip)
-                    {
-                        skipped += CountSourceFiles(entry, ct);
-                        return;
-                    }
-                    if (request.Conflicts == WorkspaceConflictChoice.Rename)
-                    {
-                        string parentTargetRel = Path.GetDirectoryName(targetRel) ?? "";
-                        string parentTargetDir = parentTargetRel.Length == 0 ? target : Path.Combine(target, parentTargetRel);
-                        string renamed = UniqueTargetName(parentTargetDir, targetRel, true, reservedTargets);
-                        AddDirectory(renamed, false);
-                        reservedTargets.Add(renamed);
-                        Visit(entry, Path.Combine(target, renamed), sourceRel, renamed);
-                        return;
-                    }
-                    AddDirectory(targetRel, true);
-                    Visit(entry, targetPath, sourceRel, targetRel);
-                    return;
-                }
-                if (conflict && targetIsDir)
-                {
-                    AddDirectory(targetRel, false);
-                    Visit(entry, targetPath, sourceRel, targetRel);
-                    return;
-                }
-                AddDirectory(targetRel, false);
-                reservedTargets.Add(targetRel);
-                Visit(entry, targetPath, sourceRel, targetRel);
-                return;
-            }
-
-            var info = new FileInfo(entry);
-            fileCount++;
-            totalBytes += info.Length;
-            if (!conflict)
-            {
-                operations.Add(new PlannedOperation(sourceRel, targetRel, false, false));
-                return;
-            }
-            if (request.Conflicts == WorkspaceConflictChoice.Skip)
-            {
-                skipped++;
-                return;
-            }
-            if (request.Conflicts == WorkspaceConflictChoice.Rename)
-            {
-                string parentTargetRel = Path.GetDirectoryName(targetRel) ?? "";
-                string parentTargetDir = parentTargetRel.Length == 0 ? target : Path.Combine(target, parentTargetRel);
-                string renamed = UniqueTargetName(parentTargetDir, targetRel, false, reservedTargets);
-                reservedTargets.Add(renamed);
-                operations.Add(new PlannedOperation(sourceRel, renamed, false, false));
-                return;
-            }
-            operations.Add(new PlannedOperation(sourceRel, targetRel, false, true));
-        }
-
-        void Visit(string sourceDir, string targetDir, string sourceRelative, string targetRelative)
-        {
-            ct.ThrowIfCancellationRequested();
-            foreach (string entry in Directory.EnumerateFileSystemEntries(sourceDir).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
-            {
-                string name = Path.GetFileName(entry);
-                string sourceRel = sourceRelative.Length == 0 ? name : Path.Combine(sourceRelative, name);
-                if (sourceRelative.Length == 0 && ShouldSkipSourceRootEntry(name, request)) continue;
-                string targetRel = targetRelative.Length == 0 ? name : Path.Combine(targetRelative, name);
-                HandleEntry(entry, sourceRel, targetRel);
-            }
-        }
-        if (request.SourceItemPath != null)
-        {
-            string item = WorkspacePaths.Normalize(request.SourceItemPath);
-            string name = Path.GetFileName(item);
-            HandleEntry(item, name, name);
-        }
-        else Visit(source, target, "", "");
-        return new PlanBuild(operations, fileCount, skipped, totalBytes, null);
-    }
-
-    private static string UniqueTargetName(string targetDirectory, string targetRelative, bool directory, HashSet<string> reserved)
-    {
-        string fileName = Path.GetFileName(targetRelative);
-        string parentRel = Path.GetDirectoryName(targetRelative) ?? "";
-        string stem = directory ? fileName : Path.GetFileNameWithoutExtension(fileName);
-        string extension = directory ? "" : Path.GetExtension(fileName);
-        for (int index = 1; index < 100_000; index++)
-        {
-            string candidateName = $"{stem} ({index}){extension}";
-            string candidateRel = parentRel.Length == 0 ? candidateName : Path.Combine(parentRel, candidateName);
-            if (reserved.Contains(candidateRel)) continue;
-            string candidatePath = Path.Combine(targetDirectory, candidateName);
-            if (File.Exists(candidatePath) || Directory.Exists(candidatePath)) continue;
-            return candidateRel;
-        }
-        throw new IOException(UiText.WorkspaceRenameFailed);
-    }
-
-    private static int CountSourceFiles(string directory, CancellationToken ct)
-    {
-        int count = 0;
-        foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-        {
-            ct.ThrowIfCancellationRequested();
-            count++;
-        }
-        return count;
-    }
-
-    private static bool ShouldSkipSourceRootEntry(string name, WorkspaceTransferRequest request) =>
-        request.SourceContainsMetadata && string.Equals(name, WorkspacePaths.MetadataFolderName, StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith(WorkspacePaths.TransactionPrefix, StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith(WorkspacePaths.UndoPrefix, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsReservedTarget(string targetRelative, WorkspaceTransferRequest request)
-    {
-        if (targetRelative.Contains(Path.DirectorySeparatorChar)) return false;
-        if (targetRelative.StartsWith(WorkspacePaths.TransactionPrefix, StringComparison.OrdinalIgnoreCase) ||
-            targetRelative.StartsWith(WorkspacePaths.UndoPrefix, StringComparison.OrdinalIgnoreCase)) return true;
-        return request.TargetIsPublicRoot &&
-               string.Equals(targetRelative, WorkspacePaths.MetadataFolderName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private bool IsSameVolume(string source, string target) =>
-        string.Equals(_platform.GetVolumeIdentity(source), _platform.GetVolumeIdentity(target), StringComparison.OrdinalIgnoreCase);
 
     internal string? JournalPath(string id)
     {
@@ -763,7 +431,12 @@ internal sealed class WorkspaceTransferEngine
                 switch (op.Kind)
                 {
                     case "target-file-committed":
-                        if (op.TargetPath != null && File.Exists(op.TargetPath)) File.Delete(op.TargetPath);
+                        if (op.TargetPath != null && File.Exists(op.TargetPath))
+                        {
+                            // 再次恢复时不能删掉用户已替换的文件，或把上次恢复的旧版本当作新副本。
+                            if (!StillOurCopy(op)) { residue.Add(op.TargetPath); ok = false; }
+                            else File.Delete(op.TargetPath);
+                        }
                         break;
                     case "source-moved-target":
                         if (op.TargetPath != null && op.SourcePath != null && File.Exists(op.TargetPath))
@@ -806,88 +479,6 @@ internal sealed class WorkspaceTransferEngine
         return ok;
     }
 
-    /// <summary>启动/加载时恢复未完成事务：已提交则清理，未提交则回滚。</summary>
-    internal void RecoverPending(Action<string>? log = null)
-    {
-        string? journalRoot = JournalRoot;
-        if (string.IsNullOrWhiteSpace(journalRoot) || !Directory.Exists(journalRoot)) return;
-        foreach (string file in Directory.EnumerateFiles(journalRoot!, "*.json"))
-        {
-            try
-            {
-                var journal = JsonSerializer.Deserialize<WorkspaceJournal>(File.ReadAllText(file));
-                if (journal == null || journal.Version != 1 || string.IsNullOrWhiteSpace(journal.SourceRoot) ||
-                    string.IsNullOrWhiteSpace(journal.TargetRoot)) continue;
-                bool committed = journal.Committed || ConfigPointsTo(journal.ConfigPath, journal.TargetRoot);
-                if (committed)
-                {
-                    DeleteDirectoryIfExists(journal.StagingDirectory);
-                    DeleteDirectoryIfExists(journal.RollbackDirectory);
-                    DeleteDirectoryIfExists(journal.UndoDirectory);
-                    if (journal.StagingDirectory != null) DeleteDirectoryIfExists(Path.GetDirectoryName(journal.StagingDirectory)!);
-                    else if (journal.RollbackDirectory != null) DeleteDirectoryIfExists(Path.GetDirectoryName(journal.RollbackDirectory)!);
-                    File.Delete(file);
-                    log?.Invoke(string.Format(UiText.WorkspaceRecoveryCleaned, journal.TargetRoot));
-                }
-                else
-                {
-                    if (!ValidateJournalPaths(journal))
-                    {
-                        log?.Invoke(string.Format(UiText.WorkspaceRecoveryInvalid, file));
-                        continue;
-                    }
-                    var residue = new List<string>();
-                    if (Rollback(journal, file, residue))
-                    {
-                        DeleteDirectoryIfExists(journal.StagingDirectory);
-                        DeleteDirectoryIfExists(journal.RollbackDirectory);
-                        DeleteDirectoryIfExists(journal.UndoDirectory);
-                        if (journal.StagingDirectory != null) DeleteDirectoryIfExists(Path.GetDirectoryName(journal.StagingDirectory)!);
-                        else if (journal.RollbackDirectory != null) DeleteDirectoryIfExists(Path.GetDirectoryName(journal.RollbackDirectory)!);
-                        File.Delete(file);
-                        log?.Invoke(string.Format(UiText.WorkspaceRecoveryRolledBack, journal.TargetRoot));
-                    }
-                    else log?.Invoke(string.Format(UiText.WorkspaceRollbackFailed, journal.TargetRoot, string.Join("\n", residue)));
-                }
-            }
-            catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex) || ex is JsonException)
-            {
-                log?.Invoke(string.Format(UiText.WorkspaceRecoveryFailed, file, ex.Message));
-            }
-        }
-    }
-
-    private static bool ValidateJournalPaths(WorkspaceJournal journal)
-    {
-        static bool Under(string? path, string? root) =>
-            !string.IsNullOrWhiteSpace(path) && !string.IsNullOrWhiteSpace(root) &&
-            WorkspacePaths.IsSameOrInside(root!, path!);
-        bool targetTxnValid = journal.StagingDirectory == null || Under(journal.StagingDirectory, journal.TargetRoot);
-        bool rollbackValid = Under(journal.RollbackDirectory, journal.TargetRoot);
-        bool undoValid = journal.UndoDirectory == null ||
-                         WorkspacePaths.IsSameOrInside(journal.SourceRoot, journal.UndoDirectory);
-        if (!targetTxnValid || !rollbackValid || !undoValid) return false;
-        foreach (var op in journal.Operations)
-        {
-            switch (op.Kind)
-            {
-                case "target-file-committed" or "dir-created":
-                    if (!Under(op.TargetPath, journal.TargetRoot)) return false;
-                    break;
-                case "source-moved-target":
-                    if (!Under(op.SourcePath, journal.SourceRoot) || !Under(op.TargetPath, journal.TargetRoot)) return false;
-                    break;
-                case "source-moved-undo":
-                    if (!Under(op.SourcePath, journal.SourceRoot) || !Under(op.UndoPath, journal.UndoDirectory)) return false;
-                    break;
-                case "target-backed-up":
-                    if (!Under(op.TargetPath, journal.TargetRoot) || !Under(op.BackupPath, journal.RollbackDirectory)) return false;
-                    break;
-            }
-        }
-        return true;
-    }
-
     private static bool ConfigPointsTo(string? configPath, string targetRoot)
     {
         if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath)) return false;
@@ -903,35 +494,20 @@ internal sealed class WorkspaceTransferEngine
         return false;
     }
 
-    private static void DeleteEmptySourceItem(string itemPath)
+    /// <summary>只清理此次确实迁移过的空目录。不能遍历并删除用户选择跳过的目录或操作中途出现的新目录。</summary>
+    private void DeleteMovedDirectories(string source, IReadOnlyList<PlannedOperation> operations)
     {
-        try
+        foreach (var op in operations.Reverse())
         {
-            if (!Directory.Exists(itemPath)) return;
-            DeleteEmptySourceDirectories(itemPath, false);
-            if (!Directory.EnumerateFileSystemEntries(itemPath).Any()) Directory.Delete(itemPath);
-        }
-        catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex)) { }
-    }
-
-    private static void DeleteEmptySourceDirectories(string source, bool containsMetadata)
-    {
-        bool Delete(string directory, bool root)
-        {
-            bool empty = true;
-            foreach (string child in Directory.EnumerateDirectories(directory))
+            if (!op.IsDirectory) continue;
+            string path = Path.Combine(source, op.SourceRelative);
+            try
             {
-                if (root && containsMetadata && string.Equals(Path.GetFileName(child), WorkspacePaths.MetadataFolderName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (!Delete(child, false)) empty = false;
+                if (SafeLocalPath(path) && Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+                    Directory.Delete(path);
             }
-            if (Directory.EnumerateFiles(directory).Any()) empty = false;
-            if (!empty || root) return false;
-            try { Directory.Delete(directory); return true; }
-            catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex)) { return false; }
+            catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex)) { }
         }
-        try { if (Directory.Exists(source)) Delete(source, true); }
-        catch (Exception ex) when (WorkspaceConfigStore.IsRecoverable(ex)) { }
     }
 
     private static void DeleteDirectoryIfExists(string? directory)
@@ -964,16 +540,8 @@ internal sealed class WorkspaceTransferEngine
         return [];
     }
 
-    private static WorkspaceTransferPlan EmptyPlan(WorkspaceTransferRequest request, string error) =>
-        new(request.SourceRoot, request.TargetRoot, request.Mode, [], 0, 0, false, [], error);
-
     private static WorkspaceTransferResult Failed(int moved, int skipped, string error) =>
         new(WorkspaceTransferOutcome.Failed, moved, skipped, [], [], error);
-
-    private sealed record SourceItem(string FullPath, string RelativePath, bool IsDirectory, long Length);
-    private sealed record SourceWalk(IReadOnlyList<SourceItem> Files, IReadOnlyList<SourceItem> All, long TotalBytes, string? Error);
-    private sealed record PlannedOperation(string SourceRelative, string TargetRelative, bool IsDirectory, bool OverwriteTarget);
-    private sealed record PlanBuild(IReadOnlyList<PlannedOperation> Operations, int FileCount, int Skipped, long TotalBytes, string? Error);
 
     internal sealed class WorkspaceJournal
     {
@@ -996,7 +564,8 @@ internal sealed class WorkspaceTransferEngine
         public string? SourcePath { get; set; }
         public string? TargetPath { get; set; }
         public string? BackupPath { get; set; }
+        public string? BackupSnapshot { get; set; }
         public string? UndoPath { get; set; }
+        public string? Fingerprint { get; set; }
     }
 }
-

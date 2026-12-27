@@ -18,10 +18,27 @@ internal static class StartupUninstallFixture
         try
         {
             DisplayLanguage.Apply(DisplayLanguage.Read(key, initialize: true, registration: registration));
+            var sessions = new Program.FirstUseSessions();
+            var vault = new AccountVault(_ => new(() => false, () => null,
+                _ => throw new NotSupportedException(), () => throw new NotSupportedException()));
+            using var client = new HttpClient();
             using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore($"Sidetto.Tests.{id:N}"),
-                root, pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key);
+                root, pollSessions: false, sessionInspector: sessions, settingsKey: key,
+                updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null), localAccounts: new FrameAccounts(),
+                vault: vault, accountHome: true, registerDesktopKeys: false, enableChildSessions: sessions.EnableAsync,
+                signOutSession: _ => throw new NotSupportedException(), requestPreviewConnection: _ => throw new NotSupportedException(),
+                readRemoteApps: () => default);
+            Program.DrainLogOnDispose(window);
+            bool ready = false;
+            window.Shown += (_, _) =>
+            {
+                // 新版主窗标题只有品牌名。另核对账户首页实际可见，不允许试装期间误操作里面的工具。
+                var home = window.Controls.Find("AccountHome", true).Single();
+                ready = home.Visible && window.Text == Sidetto.App.Program.DisplayName;
+                home.Enabled = false;
+            };
             Application.Run(window);
-            return 0;
+            return ready ? 0 : 1;
         }
         finally
         {
@@ -37,7 +54,9 @@ internal static class StartupUninstallFixture
         string gate = Path.Combine(root, "Gate");
         string target = Path.Combine(root, "fixture.exe");
         string command = $"\"{target}\" /?";
-        var rules = new StartupRegistrations(key, gate, Path.Combine(root, "Startup"), Path.Combine(root, "Common"));
+        // 只测临时 Run 登记的备份和还原。禁止沿正常恢复路径枚举本机计划任务。
+        var rules = new StartupRegistrations(key, gate, Path.Combine(root, "Startup"), Path.Combine(root, "Common"),
+            personalOnly: true);
         switch (action)
         {
             case "prepare":

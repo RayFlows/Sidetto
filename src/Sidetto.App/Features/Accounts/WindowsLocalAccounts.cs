@@ -1,4 +1,4 @@
-// 文件职责：仅通过本机 Windows API 创建和删除独立账户、核实身份、调整内置组。不更改登录策略或远程桌面用户组。
+// 文件职责：通过本机 Windows API 管理独立账户。远程登录分组必须另行确认，不更改登录策略或远程桌面服务。
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
@@ -9,10 +9,11 @@ using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
 
-internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
+internal sealed partial class WindowsLocalAccounts(string settingsKey) : ILocalAccounts, IRemoteLogon
 {
     public LoginAccount Desktop { get; } = CurrentIdentity();
-    private const string Registration = @"SOFTWARE\Sidetto\SessionAccounts";
+    internal string SettingsKey => settingsKey;
+    private const string Registration = Sidetto.SessionIdentity.ChildSessionProof.Registration;
     private const string Preference = "ChildAccountSid";
     private static readonly Lazy<string> Admins = new(() => Group(WellKnownSidType.BuiltinAdministratorsSid));
     private static readonly Lazy<string> Users = new(() => Group(WellKnownSidType.BuiltinUsersSid));
@@ -31,18 +32,11 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
     internal static IReadOnlyList<LoginAccount> ParseRegistration(string owner, object? value)
     {
         if (value == null) return [];
-        if (value is not string[] entries || entries.Length is 0 or > LocalProfile.Limit * 2 || entries.Length % 2 != 0)
+        if (value is not string[] entries || !Sidetto.SessionIdentity.ChildSessionProof.ValidPairs(owner, entries))
             throw new InvalidOperationException(UiText.LocalChanged);
         var accounts = new List<LoginAccount>();
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { owner };
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < entries.Length; i += 2)
-        {
-            string sid = entries[i], name = entries[i + 1];
-            if (string.IsNullOrWhiteSpace(sid) || string.IsNullOrWhiteSpace(name) || !ids.Add(sid) || !names.Add(name))
-                throw new InvalidOperationException(UiText.LocalChanged);
-            accounts.Add(new(name, sid, Environment.MachineName));
-        }
+            accounts.Add(new(entries[i + 1], entries[i], Environment.MachineName));
         return accounts;
     }
 
@@ -137,12 +131,18 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
     public bool IsAdministrator(LoginAccount account)
     {
         Validate(account);
-        int error = NetUserGetLocalGroups(0, account.Name, 0, 1, out nint data, -1, out int count, out _);
+        return InGroup(account, Admins.Value, includeIndirect: true);
+    }
+
+    /// <summary>查询本机组。判断已有权限时包括间接成员，撤销前则必须确认是直接成员。</summary>
+    private static bool InGroup(LoginAccount account, string group, bool includeIndirect)
+    {
+        int error = NetUserGetLocalGroups(0, account.Name, 0, includeIndirect ? 1 : 0, out nint data, -1, out int count, out _);
         try
         {
             if (error != 0) throw Failure(error);
             for (int i = 0; i < count; i++)
-                if (string.Equals(Marshal.PtrToStringUni(Marshal.ReadIntPtr(data, i * IntPtr.Size)), Admins.Value,
+                if (string.Equals(Marshal.PtrToStringUni(Marshal.ReadIntPtr(data, i * IntPtr.Size)), group,
                     StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
@@ -210,15 +210,19 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         return account;
     });
 
-    /// <summary>核对本机登记、创建标记及所有桌面的使用情况。只删除本机用户，不删除用户配置文件。</summary>
-    public bool Delete(LoginAccount account, bool administrator) => WithRegistration(accounts =>
+    /// <summary>卸载前检查所有待删账户的占用和创建标记，不改变用户已选择的登录账户。</summary>
+    internal void CheckRemovable(LoginAccount account, bool administrator) => WithRegistration(accounts =>
     {
-        if (!accounts.Contains(account) || SelectedSid != account.Sid || account.Sid == Desktop.Sid ||
+        RequireRemovable(accounts, account, administrator, selected: false);
+        return true;
+    });
+
+    /// <summary>每一次真正删除前都重复检查；预检通过并不能证明稍后仍无人使用。</summary>
+    private void RequireRemovable(IReadOnlyList<LoginAccount> accounts, LoginAccount account, bool administrator, bool selected)
+    {
+        if (!accounts.Contains(account) || (selected && SelectedSid != account.Sid) || account.Sid == Desktop.Sid ||
             account.Domain != Environment.MachineName || IsAdministrator(account) != administrator)
             throw new InvalidOperationException(UiText.LocalChanged);
-        using var key = Registry.LocalMachine.OpenSubKey(Registration, writable: true)
-            ?? throw new InvalidOperationException(UiText.LocalChanged);
-        var remaining = accounts.Where(a => a != account).SelectMany(a => new[] { a.Sid, a.Name }).ToArray();
         var inspector = new WindowsSessionInspector();
         var parent = inspector.GetCurrentSession();
         if (!parent.IsDesktopReady || !Matches(Desktop, parent.Id)) throw new InvalidOperationException(UiText.OwnerMismatch);
@@ -227,7 +231,7 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         var stations = ParentRecoverySessions.ReadSessions();
         RequireUnused(account, stations.Select(s => s.User), Registry.Users.GetSubKeyNames());
         if (!stations.Any(s => s.Id == parent.Id.Value && s.State == 0 && s.BelongsTo(Desktop.Qualified)) ||
-            !accounts.SequenceEqual(Registered) || SelectedSid != account.Sid)
+            !accounts.SequenceEqual(Registered) || (selected && SelectedSid != account.Sid))
             throw new InvalidOperationException(UiText.OwnerMismatch);
 
         // 登记里的域固定为本机名，还要让 Windows 通过 SID 确认实际所属域。
@@ -240,19 +244,56 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
         catch (IdentityNotMappedException) { throw new InvalidOperationException(UiText.LocalChanged); }
 
         // Windows 的删除接口接受名称，最后一步重新核对 SID 和本应用创建时写入的标记。
+        CreationMarker(account);
+    }
+
+    /// <summary>删除及远程登录授权均需核对创建时写入的随机标记，拒绝已禁用或同名重建的账户。</summary>
+    private static string CreationMarker(LoginAccount account)
+    {
         if (ReadUser(account.Name) is not { } live || live.Identity != account || (live.Flags & 2) != 0 ||
             !HasCreationMarker(live.Comment)) throw new InvalidOperationException(UiText.LocalChanged);
+        return live.Comment!;
+    }
+
+    /// <summary>核对本机登记、创建标记及所有桌面的使用情况。只删除本机用户，不删除用户配置文件。</summary>
+    public bool Delete(LoginAccount account, bool administrator) => WithRegistration(accounts =>
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(Registration, writable: true)
+            ?? throw new InvalidOperationException(UiText.LocalChanged);
+        RequireRemovable(accounts, account, administrator, selected: true);
         int error = NetUserDel(0, account.Name);
         if (error != 0) throw new InvalidOperationException(string.Format(UiText.LocalDeleteFailed, error));
         try
         {
-            if (remaining.Length == 0) key.DeleteValue(Desktop.Sid, throwOnMissingValue: false);
-            else key.SetValue(Desktop.Sid, remaining, RegistryValueKind.MultiString);
+            ForgetRegistration(key, accounts, account);
             return true;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         { return false; }
     });
+
+    /// <summary>账户删除成功但登记写回失败时，只补写原 SID 的登记，不重复调用 Windows 删除接口。</summary>
+    internal void RetryRegistration(LoginAccount account) => WithRegistration(accounts =>
+    {
+        if (accounts.Contains(account))
+        {
+            if (ReadUser(account.Name) is { } live && live.Identity.Sid == account.Sid)
+                throw new InvalidOperationException(UiText.LocalChanged);
+            using var key = Registry.LocalMachine.OpenSubKey(Registration, writable: true)
+                ?? throw new InvalidOperationException(UiText.LocalChanged);
+            ForgetRegistration(key, accounts, account);
+        }
+        return true;
+    });
+
+    /// <summary>保留其他独立账户的登记。</summary>
+    private void ForgetRegistration(RegistryKey key, IReadOnlyList<LoginAccount> accounts, LoginAccount account)
+    {
+        key.DeleteValue(RemoteLogonKey(account), throwOnMissingValue: false);
+        var remaining = accounts.Where(a => a != account).SelectMany(a => new[] { a.Sid, a.Name }).ToArray();
+        if (remaining.Length == 0) key.DeleteValue(Desktop.Sid, throwOnMissingValue: false);
+        else key.SetValue(Desktop.Sid, remaining, RegistryValueKind.MultiString);
+    }
 
     /// <summary>包括锁定、断开的桌面和仍被后台进程加载的用户配置；同名且域不明时也先停止。</summary>
     internal static void RequireUnused(LoginAccount account, IEnumerable<string?> users, IEnumerable<string> loadedProfiles)
@@ -267,8 +308,8 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
     internal static bool HasCreationMarker(string? comment) => comment is { Length: 40 } &&
         comment.StartsWith("Sidetto ", StringComparison.Ordinal) && Guid.TryParseExact(comment.AsSpan(8), "N", out _);
 
-    /// <summary>用 SID 而非可能已被替换的用户名变更单个成员，保留其他组。</summary>
-    private void UpdateGroup(LoginAccount account, string group, bool add)
+    /// <summary>用 SID 变更单个成员。返回 false 表示原本就是成员，不能把这次请求记作新增授权。</summary>
+    private bool UpdateGroup(LoginAccount account, string group, bool add)
     {
         if (!StartupElevation.IsAdministrator()) throw new InvalidOperationException(UiText.LocalAdminRequired);
         Validate(account);
@@ -281,7 +322,9 @@ internal sealed class WindowsLocalAccounts(string settingsKey) : ILocalAccounts
             nint member = handle.AddrOfPinnedObject();
             int result = add ? NetLocalGroupAddMembers(0, group, 0, ref member, 1)
                 : NetLocalGroupDelMembers(0, group, 0, ref member, 1);
-            if (result != 0 && !(add && result == 1378)) throw Failure(result);
+            if (add && result == 1378) return false;
+            if (result != 0) throw Failure(result);
+            return true;
         }
         finally { handle.Free(); }
     }

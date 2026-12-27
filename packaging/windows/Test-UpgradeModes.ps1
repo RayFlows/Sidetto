@@ -7,7 +7,7 @@
 .PARAMETER Iscc
     Inno Setup 6.x 编译器路径；运行 Build-Installer.ps1 后可复用已校验的中文语言文件。
 .PARAMETER VerifyInteractiveElevation
-    无参数打开正式安装入口。授权后由隔离向导报告实际权限，再退出，不安装程序。
+    显式请求一次 Windows 授权。只由隔离向导报告实际权限，再退出，不安装程序。
 #>
 [CmdletBinding()]
 param([string] $Iscc = 'ISCC.exe', [switch] $VerifyInteractiveElevation)
@@ -72,16 +72,18 @@ if (-not $source.Contains("AppId={{$id}") -or $source.Contains($realId) -or $sou
     throw '测试向导尚未完全隔离，拒绝继续。'
 }
 # 只在临时向导内模拟用户点一次「继续使用这个位置」。后续静默操作必须自行核对登记。
-$source = $source.Replace('  if WizardSilent or IsAppUpdate then exit;', @'
+$parentGuard = '  if WizardSilent or (IsAppUpdate and not Migrating) then exit;'
+if (!$source.Contains($parentGuard)) { throw '未找到隔离向导的安装位置确认入口。' }
+$source = $source.Replace($parentGuard, @"
   if ExpandConstant('{param:TRIALCONFIRM|0}') = '1' then begin Result := True; exit; end;
-  if WizardSilent or IsAppUpdate then exit;
-'@)
-# 无参数才记录向导实际拿到的令牌，随后停止在任何安装写入之前。授权调用保持生产实现。
+$parentGuard
+"@)
+# 只有专用采样标记才记录向导实际拿到的令牌，随后停止在任何安装写入之前。
 $requestFile = Join-Path $run 'wizard-elevation.txt'
 $beforeRead = "  if not RegQueryStringValue(HKA, UninstallKey, 'InstallLocation'"
 if (!$source.Contains($beforeRead)) { throw '未找到隔离向导的权限采样位置。' }
 $source = $source.Replace($beforeRead, @"
-  if ParamCount = 0 then begin
+  if ExpandConstant('{param:TRIALELEVATION|0}') = '1' then begin
     if IsAdmin then SaveStringToFile('$($requestFile.Replace("'","''"))', 'administrator', False)
     else SaveStringToFile('$($requestFile.Replace("'","''"))', 'standard', False);
     Result := False;
@@ -126,15 +128,16 @@ function Test-Mode([string] $Name, [string] $Version, [string] $Mode, [string] $
 try {
     if ($VerifyInteractiveElevation) {
         $entryPoint = Join-Path $run 'Sidetto-ElevationCheck.exe'
-        & "$PSScriptRoot/New-SetupEntry.ps1" -Payload "$run/Fixture-0.1.0-beta.2-Setup-x64.exe" -Destination $entryPoint `
+        # 不能让封装入口读取或迁移正式安装。固定语言也避免读取个人设置。
+        & "$PSScriptRoot/New-SetupEntry.ps1" -IsolatedFixture -Payload "$run/Fixture-0.1.0-beta.2-Setup-x64.exe" -Destination $entryPoint `
             -Version '0.1.0-beta.2' -FileVersion '0.1.0.0'
-        $probe = Start-Process -FilePath $entryPoint -PassThru -WindowStyle Hidden
+        $probe = Start-Process -FilePath $entryPoint -ArgumentList '/TRIALELEVATION=1 /LANG=zhcn /SP-' -PassThru -WindowStyle Hidden
         $probe.WaitForExit()
         if ($probe.ExitCode -eq 1223) { throw 'Windows 授权已取消。' }
         if (!(Test-Path -LiteralPath $requestFile) -or (Get-Content -Raw -LiteralPath $requestFile) -cne 'administrator' -or (Test-Path -LiteralPath $key)) {
             throw "安装向导未取得管理员权限，入口退出码 $($probe.ExitCode)。"
         }
-        Write-Output '无参数打开安装包后，隔离向导实际取得了管理员权限。'
+        Write-Output '隔离安装入口发起授权后，向导实际取得了管理员权限。'
     }
     Test-Mode '未确认的静默安装' '0.1.0-beta.2' 'install' '' $false
     Test-Mode '首次安装' '0.1.0-beta.2' 'install' '0.1.0-beta.2' $true '/TRIALCONFIRM=1'

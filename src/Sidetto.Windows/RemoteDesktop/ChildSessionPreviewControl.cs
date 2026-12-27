@@ -98,6 +98,10 @@ public sealed class ChildSessionPreviewControl : AxHost
     /// <summary>本预览显式选择的游戏鼠标模式。每个新宿主默认使用普通桌面操作。</summary>
     public bool RelativeMouseMode { get; private set; }
 
+    /// <summary>账户窗口只提交本次选择。由原有连接配置步骤应用，不提前创建控件。</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool? RelativeMouseForConnection { get; set; }
+
     /// <summary>
     /// 在建立连接前协商 ActiveX 自身的鼠标坐标模式。已连接时的热切换由 <see cref="ChildMouseRelay"/> 提供。
     /// </summary>
@@ -254,26 +258,34 @@ public sealed class ChildSessionPreviewControl : AxHost
     }
 
     /// <summary>配置 Windows 的相对输入协商与坐标模式。旧版控件只提供后者，实际游戏兼容性由宿主试用判断。</summary>
-    private static void ConfigureRelativeMouse(object activeX, bool enabled)
+    private void ConfigureRelativeMouse(object activeX, bool enabled)
     {
-        object settings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException(UiText.MouseSettingsMissing);
         try
         {
+            object settings = GetComProperty(activeX, "AdvancedSettings9")
+                ?? throw new InvalidOperationException(UiText.MouseSettingsMissing);
             object value = enabled;
             try
             {
                 ((IMsRdpExtendedSettings)activeX).SetProperty("AllowRelativeMouseMode", ref value);
+                // 下面的坐标模式可能单独失败。下次连接必须重新协商，不能把半生效的设置带给另一个账户。
+                _relativeMouseConfigured = true;
             }
             catch (COMException ex) when (ex.HResult is unchecked((int)0x80070057) or unchecked((int)0x80020006)
                 or unchecked((int)0x80020003) or unchecked((int)0x80004001))
             {
                 // 较早的 mstscax 没有独立的协商开关，继续核对其 AdvancedSettings 相对坐标模式。
             }
-            SetComProperty(settings, "RelativeMouseMode", enabled);
+            if (enabled || Convert.ToBoolean(GetComProperty(settings, "RelativeMouseMode"),
+                    System.Globalization.CultureInfo.InvariantCulture))
+            {
+                SetComProperty(settings, "RelativeMouseMode", enabled);
+                _relativeMouseConfigured = true;
+            }
             VerifyBooleanProperty(settings, "RelativeMouseMode", enabled);
         }
-        catch (Exception ex) when (ex is TargetInvocationException or COMException or MissingMethodException)
+        catch (Exception ex) when (ex is TargetInvocationException or COMException or MissingMethodException
+            or InvalidCastException or InvalidOperationException)
         {
             throw new InvalidOperationException(UiText.MouseRejected, UnwrapComException(ex));
         }
@@ -631,6 +643,9 @@ public sealed class ChildSessionPreviewControl : AxHost
     public void PreparePreview()
     {
         EnsureUiThread();
+        // 首页尚未显示连接窗口时，CreateControl 可能只创建 COM 对象。
+        // 在实际宿主中直接准备句柄，让首次连接和环境检查使用同一条路径。
+        if (Parent != null && !IsHandleCreated) _ = Handle;
         CreateControl();
 
         if (_isPrepared)
@@ -780,6 +795,29 @@ public sealed class ChildSessionPreviewControl : AxHost
     public void ReconnectPreview(SessionId expected, WindowsChildSessionCredentials? credentials = null) =>
         StartPreviewConnection(credentials, expected);
 
+    /// <summary>复用同一个已准备、未连接的控件时，完整应用本次账户选项。此步骤不处理登录或凭据。</summary>
+    internal void ApplyConnectionOptions()
+    {
+        EnsureUiThread();
+        if (!_isPrepared || GetConnectionState() != RdpPreviewConnectionState.Disconnected)
+            throw new InvalidOperationException(UiText.AlreadyConnected);
+        // 控件可能已准备过；每次连接前重写模式，确保运行时切换在重连后生效。
+        ConfigureAudioMode(GetActiveXOrThrow(), _audioMode);
+        ConfigureClipboard(GetActiveXOrThrow());
+        ConfigureDisplaySettings(GetActiveXOrThrow(), _settings);
+        // ActiveX 会跨连接复用，先恢复登录页的快捷键归属和输入窗口。
+        if (!TryApplyKeyboardHookMode(false, out var failure))
+            throw new InvalidOperationException(string.Format(UiText.RestoreKeyboard, failure));
+        _ = RdpInputWindowControl.SetEnabled(Handle, enabled: true);
+        bool relative = RelativeMouseForConnection ?? RelativeMouseMode;
+        if (_relativeMouseConfigured || relative)
+        {
+            ConfigureRelativeMouse(GetActiveXOrThrow(), relative);
+            RelativeMouseMode = relative;
+            _relativeMouseConfigured = relative || RelativeMouseForConnection == null;
+        }
+    }
+
     /// <summary>将本次连接绑定到预期子会话；普通新连接则在首次核验时绑定。凭据只在本次调用中使用。</summary>
     private void StartPreviewConnection(WindowsChildSessionCredentials? credentials, SessionId? expected)
     {
@@ -809,15 +847,7 @@ public sealed class ChildSessionPreviewControl : AxHost
 
         try
         {
-            // 控件可能已准备过；每次连接前重写模式，确保运行时切换在重连后生效。
-            ConfigureAudioMode(GetActiveXOrThrow(), _audioMode);
-            ConfigureClipboard(GetActiveXOrThrow());
-            ConfigureDisplaySettings(GetActiveXOrThrow(), _settings);
-            // ActiveX 会跨连接复用，先恢复登录页的快捷键归属和输入窗口。
-            if (!TryApplyKeyboardHookMode(false, out var failure))
-                throw new InvalidOperationException(string.Format(UiText.RestoreKeyboard, failure));
-            _ = RdpInputWindowControl.SetEnabled(Handle, enabled: true);
-            if (_relativeMouseConfigured) ConfigureRelativeMouse(GetActiveXOrThrow(), RelativeMouseMode);
+            ApplyConnectionOptions();
             _expectedConnectionTarget = expected;
             _connectionTarget = null;
             LastLogonNotice = FatalError = DisconnectReason = ExtendedDisconnectReason = null;
@@ -900,9 +930,22 @@ public sealed class ChildSessionPreviewControl : AxHost
         }
 
         ISessionInspector inspector = CreateSessionInspector();
-        SessionSnapshot parentSession = inspector.GetCurrentSession();
-        SessionSnapshot? childSession = inspector.TryGetChildSession();
+        return BindChild(inspector.GetCurrentSession(), inspector.TryGetChildSession());
+    }
 
+    /// <summary>仅供显示使用：复用当前请求本轮已核对账户的状态，不在 UI 线程重复查询 WTS。
+    /// 发起操作仍使用 VerifyConnectedChildSession 实时读取；登录画面也保留原生复查。</summary>
+    internal SessionSnapshot VerifyObservedChild(SessionSnapshot parentSession, SessionSnapshot? childSession)
+    {
+        EnsureUiThread();
+        if (GetConnectionState() != RdpPreviewConnectionState.Connected || DisconnectPending)
+            throw new InvalidOperationException(UiText.VerifyAfterConnect);
+        return BindChild(parentSession, childSession);
+    }
+
+    /// <summary>不论快照来源，均检查父子关系、原连接目标、活动状态和锁定状态。</summary>
+    private SessionSnapshot BindChild(SessionSnapshot parentSession, SessionSnapshot? childSession)
+    {
         if (childSession is null)
         {
             throw new InvalidOperationException(
@@ -1225,14 +1268,15 @@ public sealed class ChildSessionPreviewControl : AxHost
     /// </summary>
     private int ReadExtendedDisconnectReason()
     {
-        if (GetOcx() is not { } activeX) return 0;
         try
         {
+            if (GetOcx() is not { } activeX) return 0;
             object? value = GetComProperty(activeX, "ExtendedDisconnectReason");
             return value is null ? 0 : Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
         }
         catch (Exception exception) when (exception is COMException or TargetInvocationException
-            or InvalidCastException or FormatException or OverflowException)
+            or InvalidCastException or FormatException or OverflowException or MissingMemberException
+            or InvalidComObjectException or InvalidOperationException)
         {
             return 0;
         }

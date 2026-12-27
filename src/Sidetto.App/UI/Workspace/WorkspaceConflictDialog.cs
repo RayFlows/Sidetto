@@ -7,7 +7,8 @@ internal sealed class WorkspaceConflictDialog : PaperDialog
     private WorkspaceConflictChoice _choice = WorkspaceConflictChoice.Skip;
 
     internal WorkspaceConflictDialog(IReadOnlyList<WorkspaceConflict> conflicts)
-        : base(Program.DisplayName, UiText.WorkspaceConflictTitle, UiText.WorkspaceConflictBody, width: 460)
+        : base(Program.DisplayName, UiText.WorkspaceConflictTitle, CanOverwrite(conflicts) ?
+            UiText.WorkspaceConflictBody : UiText.WorkspaceBatchConflictBody, width: 460)
     {
         var options = new TableLayoutPanel
         {
@@ -26,6 +27,7 @@ internal sealed class WorkspaceConflictDialog : PaperDialog
         var choices = new SettingsList(topGap: 0);
         _skip = Choice(UiText.WorkspaceConflictSkip, WorkspaceConflictChoice.Skip, true);
         _overwrite = Choice(UiText.WorkspaceConflictOverwrite, WorkspaceConflictChoice.Overwrite, false);
+        _overwrite.Enabled = CanOverwrite(conflicts);
         _rename = Choice(UiText.WorkspaceConflictRename, WorkspaceConflictChoice.Rename, false);
         choices.AddRow(_skip);
         choices.AddRow(_overwrite);
@@ -46,11 +48,16 @@ internal sealed class WorkspaceConflictDialog : PaperDialog
     internal SettingsActionRow OverwriteOption => _overwrite;
     internal SettingsActionRow RenameOption => _rename;
 
+    /// <summary>一个选择适用于整批；不同来源的同名文件和配置目录只能跳过或另存。</summary>
+    private static bool CanOverwrite(IReadOnlyList<WorkspaceConflict> conflicts) =>
+        !conflicts.Any(item => item.Kind is WorkspaceConflictKind.Batch or WorkspaceConflictKind.Reserved);
+
     private SettingsActionRow Choice(string text, WorkspaceConflictChoice choice, bool selected) =>
         new(text, Font, (_, _) => Select(choice), selected: selected);
 
     private void Select(WorkspaceConflictChoice choice)
     {
+        if (choice == WorkspaceConflictChoice.Overwrite && !_overwrite.Enabled) return;
         _choice = choice;
         _skip.SetSelected(choice == WorkspaceConflictChoice.Skip);
         _overwrite.SetSelected(choice == WorkspaceConflictChoice.Overwrite);
@@ -59,6 +66,8 @@ internal sealed class WorkspaceConflictDialog : PaperDialog
 
     private static string KindLabel(WorkspaceConflictKind kind) => kind switch
     {
+        WorkspaceConflictKind.Batch => UiText.WorkspaceConflictKindBatch,
+        WorkspaceConflictKind.Reserved => UiText.WorkspaceConflictKindReserved,
         WorkspaceConflictKind.FileExists => UiText.WorkspaceConflictKindFileExists,
         WorkspaceConflictKind.DirectoryExists => UiText.WorkspaceConflictKindDirectoryExists,
         WorkspaceConflictKind.FileVsDirectory => UiText.WorkspaceConflictKindFileVsDirectory,

@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/MouseInputPermissions.cs" Link="Input/MouseInputPermissions.cs" />
+    <Compile Include="../Sidetto.App/Features/Accounts/ChildSessionProof.cs" Link="Input/ChildSessionProof.cs" />
     <Compile Include="../Shared/SettingsHotkey.cs" Link="Input/SettingsHotkey.cs" />
     <Compile Include="../Shared/DisplayLanguage.cs" Link="DisplayLanguage.cs" />
     <ProjectReference Include="../Sidetto.Core/Sidetto.Core.csproj" />

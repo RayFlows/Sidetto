@@ -93,17 +93,15 @@ internal static class HotkeyInteractionCheck
         var host = entry.FindForm()!;
         var controls = ControlsOf(host).ToArray();
         var back = controls.OfType<Button>().Single(b => b.AccessibleName == "返回高级设置");
-        var note = controls.OfType<Label>().Single(c => c.Text == "建议开启，否则某些功能无法使用。");
         var remote = controls.OfType<SettingsActionRow>().Single(c => c.Text == "远程连接与主桌面");
         var assistant = controls.OfType<SettingsActionRow>().Single(c => c.Text == "子会话助手");
         var decoration = controls.OfType<SettingsActionRow>().Single(c => c.Text == "装饰");
         var updates = controls.OfType<SettingsSwitch>().Single(c => c.Text == "启动时检查更新");
         if (entry.Parent != remote.Parent || remote.Parent != assistant.Parent || assistant.Parent != decoration.Parent ||
             entry.Bottom != remote.Top || remote.Bottom != assistant.Top || assistant.Bottom != decoration.Top ||
-            note.PointToScreen(new(0, note.Height)).Y > entry.PointToScreen(Point.Empty).Y ||
             decoration.PointToScreen(new(0, decoration.Height)).Y > updates.PointToScreen(Point.Empty).Y ||
             controls.Any(c => c.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix))
-            throw new InvalidOperationException("管理员权限说明与更新设置之间应依次显示快捷键、远程连接与主桌面、子会话助手、装饰四个入口。");
+            throw new InvalidOperationException("更新设置之前应依次显示快捷键、远程连接与主桌面、子会话助手、装饰四个入口。");
 
         var viewport = controls.OfType<Panel>().Single(c => c.AutoScroll && c.Contains(entry));
         viewport.ScrollControlIntoView(updates);
@@ -122,7 +120,7 @@ internal static class HotkeyInteractionCheck
             throw new InvalidOperationException("点击快捷键行未进入录入状态。");
         back.PerformClick();
         if (!entry.ContainsFocus || rows.Any(c => !c.IsDisposed) || viewport.AutoScrollPosition != offset)
-            throw new InvalidOperationException("返回后应释放录入行，并保留入口焦点和总览滚动位置。");
+            throw new InvalidOperationException($"返回后应释放录入行，并保留入口焦点和总览滚动位置。已释放={rows.All(c => c.IsDisposed)}，焦点={entry.ContainsFocus}，位置={offset}→{viewport.AutoScrollPosition}。");
     }
 
     /// <summary>只绘制测试控件，保留当前字号和滚动位置，便于复核两级设置的排版。</summary>

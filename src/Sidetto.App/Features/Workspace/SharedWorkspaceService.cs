@@ -8,7 +8,8 @@ internal sealed record WorkspaceSwitchRequest(
     string Target,
     bool TransferFiles,
     bool KeepOriginal,
-    WorkspaceConflictChoice Conflicts);
+    WorkspaceConflictChoice Conflicts,
+    IReadOnlySet<WorkspaceConflict>? ApprovedOverwrites = null);
 
 internal sealed record WorkspaceSwitchResult(
     WorkspaceTransferOutcome Outcome,
@@ -17,7 +18,8 @@ internal sealed record WorkspaceSwitchResult(
     IReadOnlyList<string> LockedFiles,
     IReadOnlyList<string> RollbackResidue,
     string? Error,
-    WorkspaceLocation? Location)
+    WorkspaceLocation? Location,
+    string? CleanupWarning = null)
 {
     internal bool Succeeded => Outcome == WorkspaceTransferOutcome.Succeeded;
 }
@@ -45,9 +47,12 @@ internal sealed record WorkspaceDropResult(
     IReadOnlyList<string> LockedFiles,
     IReadOnlyList<string> RollbackResidue,
     string? Error,
-    bool Ignored)
+    bool Ignored,
+    string? CleanupWarning = null,
+    int CreatedDirectories = 0)
 {
     internal bool Succeeded => Outcome == WorkspaceTransferOutcome.Succeeded;
+    internal bool Imported => Succeeded && !Ignored && (MovedOrCopied > 0 || CreatedDirectories > 0);
 }
 
 internal interface ISharedWorkspaceService
@@ -64,8 +69,8 @@ internal interface ISharedWorkspaceService
     Task<WorkspaceSwitchResult> SwitchAsync(WorkspaceSwitchRequest request,
         IProgress<WorkspaceProgress>? progress = null, CancellationToken cancellationToken = default);
     Task<WorkspaceSwitchResult> SwitchWithoutMigrationAsync(string target, CancellationToken cancellationToken = default);
-    Task<WorkspaceDropPlan> PlanDropAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default);
-    Task<WorkspaceDropResult> ImportDroppedAsync(IReadOnlyList<string> paths, WorkspaceConflictChoice conflicts,
+    Task<WorkspaceDropPlan> PlanDropAsync(WorkspaceDropRequest request, CancellationToken cancellationToken = default);
+    Task<WorkspaceDropResult> ImportDroppedAsync(WorkspaceDropRequest request, WorkspaceConflictChoice conflicts,
         IProgress<WorkspaceProgress>? progress = null, CancellationToken cancellationToken = default);
     void OpenCurrentFolder();
     Task<WorkspaceAccessReport> RefreshAfterAccountChangedAsync(CancellationToken cancellationToken = default);
@@ -169,6 +174,9 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
                 SourceContainsMetadata: WorkspacePaths.EqualsPath(location.CurrentPath, location.PublicRoot),
                 TargetIsPublicRoot: WorkspacePaths.EqualsPath(target, location.PublicRoot)), cancellationToken).ConfigureAwait(false);
             if (preflight.Error != null) return SwitchFailed(location, preflight.Error);
+            if (request.Conflicts == WorkspaceConflictChoice.Overwrite &&
+                !WorkspaceConflict.AllowsOverwrite(preflight.Conflicts, request.ApprovedOverwrites))
+                return SwitchFailed(location, UiText.WorkspaceConflictChanged);
             if (preflight.LockedFiles.Count > 0)
                 return new(WorkspaceTransferOutcome.Failed, 0, 0,
                     preflight.LockedFiles.Select(item => item.Path).ToArray(), [],
@@ -196,84 +204,77 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
                 SourceContainsMetadata: WorkspacePaths.EqualsPath(latest.CurrentPath, latest.PublicRoot),
                 TargetIsPublicRoot: WorkspacePaths.EqualsPath(normalizedTarget, latest.PublicRoot),
                 CommitConfig: () => _configStore.SaveCore(normalizedTarget, sid),
-                ConfigPath: latest.ConfigPath);
+                ConfigPath: latest.ConfigPath,
+                ApprovedOverwrites: request.ApprovedOverwrites);
             var transferResult = _engine.ExecuteCore(transfer, progress, cancellationToken);
             if (transferResult.Outcome != WorkspaceTransferOutcome.Succeeded)
                 return new WorkspaceSwitchResult(transferResult.Outcome, transferResult.MovedOrCopied, transferResult.Skipped,
                     transferResult.LockedFiles, transferResult.RollbackResidue, transferResult.Error, null);
             return new WorkspaceSwitchResult(WorkspaceTransferOutcome.Succeeded, transferResult.MovedOrCopied,
                 transferResult.Skipped, [], [], null,
-                latest with { CurrentPath = normalizedTarget, UsingFallback = false, LoadWarning = null });
+                latest with { CurrentPath = normalizedTarget, UsingFallback = false, LoadWarning = null },
+                transferResult.CleanupWarning);
         }, cancellationToken).ConfigureAwait(false);
 
-        if (result.Succeeded)
-        {
-            _current = result.Location;
-            _log(string.Format(UiText.WorkspaceSwitchSuccess, target), LogLevel.Info);
-        }
+        // 另一个窗口抢先切换时，返回的是锁内读到的实际位置，下一次操作应基于它重新确认。
+        if (result.Location != null) _current = result.Location;
+        if (result.Succeeded) _log(string.Format(UiText.WorkspaceSwitchSuccess, target), LogLevel.Info);
         else if (result.Error != null) _log(string.Format(UiText.WorkspaceMoveFailedLog, target, result.Error), LogLevel.Warning);
         return result;
     }
 
+    /// <summary>仅切换目录也要在写入锁内核对原位置，与迁移共用权限检查和配置提交。</summary>
     public async Task<WorkspaceSwitchResult> SwitchWithoutMigrationAsync(string target, CancellationToken cancellationToken = default)
     {
         var location = await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!_platform.IsAdministrator) return SwitchFailed(location, UiText.LocalAdminRequired);
-        string? pathError = CheckSwitchPath(location.CurrentPath, target, location.PublicRoot, out string normalized);
-        if (pathError != null) return SwitchFailed(location, pathError);
-        var access = await _access.CheckAsync(normalized, cancellationToken).ConfigureAwait(false);
-        if (!access.AllAllowed) return SwitchFailed(location, WorkspaceAccessService.ReportMissing(access));
-        var result = await _configStore.Gate.RunAsync<WorkspaceSwitchResult>(() =>
-        {
-            var latest = _configStore.LoadCore();
-            string? latestError = CheckSwitchPath(latest.CurrentPath, normalized, latest.PublicRoot, out string checkedTarget);
-            if (latestError != null) return SwitchFailed(latest, latestError);
-            _configStore.SaveCore(checkedTarget, _platform.GetCurrentUserSid());
-            return new WorkspaceSwitchResult(WorkspaceTransferOutcome.Succeeded, 0, 0, [], [], null,
-                latest with { CurrentPath = checkedTarget, UsingFallback = false, LoadWarning = null });
-        }, cancellationToken).ConfigureAwait(false);
-        if (result.Succeeded)
-        {
-            _current = result.Location;
-            _log(string.Format(UiText.WorkspaceSwitchSuccess, normalized), LogLevel.Info);
-        }
-        return result;
+        return await SwitchAsync(new(location, target, false, false, WorkspaceConflictChoice.Skip),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<WorkspaceDropPlan> PlanDropAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+    /// <summary>把路径探测与文件清点都放到后台；用户确认时看到的目录必须与正在使用的工作区一致。</summary>
+    public async Task<WorkspaceDropPlan> PlanDropAsync(WorkspaceDropRequest request, CancellationToken cancellationToken = default)
     {
         var location = await LoadAsync(cancellationToken).ConfigureAwait(false);
-        var selection = _drop.Prepare(paths, location.CurrentPath, location.PublicRoot);
-        if (selection.Ignored || selection.Error != null)
-            return new(selection, [], [], 0, 0, selection.Error);
-        return await Task.Run(() => _drop.Plan(selection, location.CurrentPath,
-            WorkspacePaths.EqualsPath(location.CurrentPath, location.PublicRoot), cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() =>
+        {
+            var selection = WorkspacePaths.EqualsPath(request.Target, location.CurrentPath)
+                ? _drop.Prepare(request.Paths, location.CurrentPath, location.PublicRoot)
+                : new WorkspaceDropSelection([], false, UiText.WorkspaceChangedConcurrently);
+            return _drop.Plan(selection, location.CurrentPath,
+                WorkspacePaths.EqualsPath(location.CurrentPath, location.PublicRoot), request.Mode, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<WorkspaceDropResult> ImportDroppedAsync(IReadOnlyList<string> paths, WorkspaceConflictChoice conflicts,
+    /// <summary>取得工作区写入权后复核目录及来源，避免用户选择操作后导入到被其他窗口改过的目录。</summary>
+    public async Task<WorkspaceDropResult> ImportDroppedAsync(WorkspaceDropRequest request, WorkspaceConflictChoice conflicts,
         IProgress<WorkspaceProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var location = await LoadAsync(cancellationToken).ConfigureAwait(false);
-        var selection = _drop.Prepare(paths, location.CurrentPath, location.PublicRoot);
-        if (selection.Ignored) return new(WorkspaceTransferOutcome.Succeeded, 0, 0, [], [], null, true);
-        if (selection.Error != null) return DropFailed(selection.Error);
         if (conflicts == WorkspaceConflictChoice.Cancel)
             return new(WorkspaceTransferOutcome.Canceled, 0, 0, [], [], UiText.WorkspaceConflictCanceled, false);
         var result = await _configStore.Gate.RunAsync<WorkspaceDropResult>(() =>
         {
             var latest = _configStore.LoadCore();
-            if (!WorkspacePaths.EqualsPath(latest.CurrentPath, location.CurrentPath))
+            if (!WorkspacePaths.EqualsPath(latest.CurrentPath, location.CurrentPath) ||
+                !WorkspacePaths.EqualsPath(latest.CurrentPath, request.Target))
                 return DropFailed(UiText.WorkspaceChangedConcurrently);
+            var selection = _drop.Prepare(request.Paths, latest.CurrentPath, latest.PublicRoot);
+            if (selection.Ignored) return new(WorkspaceTransferOutcome.Succeeded, 0, 0, [], [], null, true);
+            if (selection.Error != null) return DropFailed(selection.Error);
             bool targetIsPublic = WorkspacePaths.EqualsPath(latest.CurrentPath, latest.PublicRoot);
-            var dropped = _drop.ExecuteAsync(selection, latest.CurrentPath, targetIsPublic, conflicts, progress, cancellationToken)
-                .GetAwaiter().GetResult();
+            var dropped = _drop.ExecuteCore(selection, latest.CurrentPath, targetIsPublic, request.Mode, conflicts,
+                progress, cancellationToken, request.ApprovedOverwrites);
             return new WorkspaceDropResult(dropped.Outcome, dropped.MovedOrCopied, dropped.Skipped, dropped.LockedFiles,
-                dropped.RollbackResidue, dropped.Error, false);
+                dropped.RollbackResidue, dropped.Error, false, dropped.CleanupWarning, dropped.CreatedDirectories);
         }, cancellationToken).ConfigureAwait(false);
         if (result.Succeeded)
         {
             if (result.Ignored) _log(UiText.WorkspaceDropIgnored, LogLevel.Info);
-            else _log(string.Format(UiText.WorkspaceMoveSuccess, result.MovedOrCopied, location.CurrentPath), LogLevel.Info);
+            else if (!result.Imported) _log(UiText.WorkspaceDropUnchanged, LogLevel.Info);
+            else if (result.CreatedDirectories > 0 || result.Skipped > 0)
+                _log(string.Format(UiText.WorkspaceDropSummary, result.MovedOrCopied, result.CreatedDirectories, result.Skipped), LogLevel.Info);
+            else _log(string.Format(request.Mode == WorkspaceTransferMode.Copy ? UiText.WorkspaceCopySuccess :
+                UiText.WorkspaceMoveSuccess, result.MovedOrCopied), LogLevel.Info);
         }
         else if (result.Error != null) _log(string.Format(UiText.WorkspaceMoveFailedLog, location.CurrentPath, result.Error), LogLevel.Warning);
         return result;
@@ -299,7 +300,9 @@ internal sealed class SharedWorkspaceService : ISharedWorkspaceService
 
     public async Task RemoveAccountAsync(string sid, CancellationToken cancellationToken = default)
     {
-        await _access.RemoveAccountAsync(_current?.CurrentPath, PublicRoot, sid, cancellationToken).ConfigureAwait(false);
+        var folders = await _configStore.Gate.RunAsync(_configStore.CleanupPathsCore, cancellationToken).ConfigureAwait(false);
+        if (folders.Length > 0)
+            await _access.RemoveAccountAsync(folders.Last(), PublicRoot, sid, cancellationToken).ConfigureAwait(false);
     }
 
     private string? CheckSwitchPath(string current, string target, string publicRoot, out string normalized)

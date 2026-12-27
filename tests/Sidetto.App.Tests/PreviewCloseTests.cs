@@ -10,8 +10,108 @@ namespace Sidetto.App.Tests;
 [TestClass]
 public sealed class PreviewCloseTests
 {
+    /// <summary>最小化与用户隐藏分开。稳定轮询、暂时读不到状态及自动恢复都不能抢走焦点。</summary>
+    [TestMethod]
+    public void HiddenSessionStaysHiddenUntilExplicitResumeOrSignIn()
+    {
+        var transitions = new List<bool>();
+        var presenter = new SessionWindowPresenter(() => transitions.Add(true), () => transitions.Add(false));
+        presenter.Present(SessionSurface.Desktop);
+        presenter.Present(SessionSurface.Desktop);
+        presenter.Dismiss();
+        presenter.Present(SessionSurface.Waiting);
+        presenter.Present(SessionSurface.Reconnecting);
+        presenter.Present(SessionSurface.Desktop);
+        Assert.IsFalse(presenter.Showing);
+        presenter.Resume();
+        presenter.Present(SessionSurface.Desktop);
+        presenter.Dismiss();
+        presenter.Present(SessionSurface.SignIn);
+        Assert.IsTrue(presenter.Showing);
+        presenter.Dismiss();
+        presenter.Present(SessionSurface.Idle);
+        presenter.Present(SessionSurface.Desktop);
+        CollectionAssert.AreEqual(new[] { true, false, true, false, true, false, true }, transitions);
+    }
+
     private static readonly SessionSnapshot Parent = new(new(1), SessionConnectionState.Active, false, DateTimeOffset.UtcNow);
     private static readonly SessionSnapshot Child = Parent with { Id = new(2), IsChildSession = true };
+    private static readonly SessionWindowTarget Ready = new(7, new("Example", "fake", "test"),
+        new(true, Child.Id, true), true, true);
+
+    /// <summary>只在勾选且操作成功后沿用；选过隐藏或断开也不更改首页退出行为。</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RememberOnlyCompletedWindowActions(bool remember)
+    {
+        foreach (var action in Enum.GetValues<SessionWindowAction>())
+        {
+            List<SessionWindowAction> actions = [];
+            int asked = 0;
+            var saved = SessionWindowAction.Ask;
+            for (int i = 0; i < 2; i++)
+                SessionWindowClose.Run(saved, () => Ready, _ => { asked++; return new(action, remember); },
+                    actual => { Assert.IsTrue(actual); actions.Add(SessionWindowAction.Hide); },
+                    () => { actions.Add(SessionWindowAction.Disconnect); return true; },
+                    (account, id) =>
+                    {
+                        Assert.AreEqual(Ready.Account, account);
+                        Assert.AreEqual(Child.Id, id);
+                        actions.Add(SessionWindowAction.SignOut);
+                    }, value => saved = value);
+            Assert.AreEqual(remember ? action : SessionWindowAction.Ask, saved);
+            Assert.AreEqual(saved == SessionWindowAction.Ask ? 2 : 1, asked);
+            Assert.AreEqual(action == SessionWindowAction.Ask ? 0 : 2, actions.Count);
+            Assert.IsTrue(actions.All(x => x == action));
+        }
+    }
+
+    /// <summary>同一 Windows 编号重连、换账户、锁屏、拒绝断开或注销失败时不保存或误操作。</summary>
+    [TestMethod]
+    public void RejectStaleOrFailedCommands()
+    {
+        foreach (var next in new[] { Ready with { Request = 8 }, Ready with { CanHide = false },
+            Ready with { Account = new("Example", "changed", "test") } })
+        {
+            var target = Ready;
+            Assert.ThrowsExactly<InvalidOperationException>(() => SessionWindowClose.Run(default, () => target,
+                _ => { target = next; return new(SessionWindowAction.SignOut, true); },
+                _ => Assert.Fail(), () => throw new AssertFailedException(), (_, _) => Assert.Fail(), _ => Assert.Fail()));
+        }
+        SessionWindowClose.Run(default, () => Ready, _ => new(SessionWindowAction.Disconnect, true),
+            _ => Assert.Fail(), () => false, (_, _) => Assert.Fail(), _ => Assert.Fail());
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => SessionWindowClose.Run(default, () => Ready,
+            _ => new(SessionWindowAction.SignOut, true), _ => Assert.Fail(), () => false,
+            (_, _) => throw new UnauthorizedAccessException(), _ => Assert.Fail()));
+    }
+
+    /// <summary>非桌面状态不能沿用自动注销；最小化允许回到登录画面，单击取消不保存。</summary>
+    [STATestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void DialogOffersOnlyValidActions(bool ready)
+    {
+        var target = Ready with { CanHide = ready };
+        using var dialog = new SessionWindowDialog(target);
+        Assert.AreEqual(DialogResult.OK, dialog.AcceptButton!.DialogResult);
+        Assert.AreEqual(DialogResult.Cancel, dialog.CancelButton!.DialogResult);
+        var grid = dialog.Controls.OfType<TableLayoutPanel>().Single();
+        var remember = grid.Controls.OfType<CheckBox>().SingleOrDefault();
+        Assert.AreEqual(ready, remember != null);
+        Assert.IsFalse(dialog.Choice(DialogResult.OK).Remember);
+        if (remember != null) remember.Checked = true;
+        Assert.AreEqual(default(SessionWindowChoice), dialog.Choice(DialogResult.Cancel));
+        Assert.AreEqual(new SessionWindowChoice(SessionWindowAction.Disconnect, ready), dialog.Choice(DialogResult.No));
+        var buttons = grid.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>();
+        Assert.AreEqual(ready, buttons.Any(b => b.DialogResult == DialogResult.Yes));
+        Assert.IsFalse(dialog.IsHandleCreated);
+        if (ready) return;
+        bool minimized = false;
+        SessionWindowClose.Run(SessionWindowAction.SignOut, () => target, _ => dialog.Choice(DialogResult.OK),
+            canHide => minimized = !canHide, () => false, (_, _) => Assert.Fail(), _ => Assert.Fail());
+        Assert.IsTrue(minimized);
+    }
 
     /// <summary>活动、锁屏或断开后保留的子会话都可以重新连接。监听器和正在销毁的会话没有可返回的桌面。</summary>
     [TestMethod]
@@ -31,26 +131,36 @@ public sealed class PreviewCloseTests
         Assert.IsNull(Existing(Child with { ConnectionState = SessionConnectionState.Down }));
     }
 
-    /// <summary>首页上即使确认关闭，子会话编号也只用于提醒，绝不交给注销操作。</summary>
+    /// <summary>未核实的后台会话只有保留或取消，即使错误地返回注销也不能结束会话。</summary>
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void BackgroundChildIsOnlyUsedForReminder(bool confirm)
+    public void UnverifiedSessionCannotBeSignedOut()
     {
-        int reminders = 0;
-        bool close = PreviewClose.Confirm(() => (false, Child.Id), _ => throw new InvalidOperationException(),
-            _ => throw new InvalidOperationException(), id =>
+        foreach (var target in new CloseTarget[] { new(false, Child.Id), new(true, null), new(true, Child.Id) })
+        foreach (ExitChoice choice in Enum.GetValues<ExitChoice>())
+        {
+            bool close = PreviewClose.Confirm(() => target, actual =>
             {
-                reminders++;
-                Assert.AreEqual(Child.Id, id);
-                return confirm;
-            });
-        Assert.AreEqual(confirm, close);
-        Assert.AreEqual(1, reminders);
+                Assert.AreEqual(target, actual);
+                return choice;
+            }, _ => Assert.Fail());
+            Assert.AreEqual(choice == ExitChoice.Keep, close);
+        }
     }
 
-    /// <summary>其他关窗场景都不需要保留提示。</summary>
-    private static bool UnexpectedReminder(SessionId id) => throw new InvalidOperationException($"意外提醒子会话 {id.Value}");
+    /// <summary>两种连接状态下默认都保留，取消不退出，未核实的目标没有注销操作。</summary>
+    [STATestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void ExitDialogDefaultsToKeepingApps(bool active, bool verified)
+    {
+        using var dialog = ParchmentPreviewForm.ExitDialog(new(active, Child.Id, verified), "Example");
+        Assert.AreEqual(DialogResult.OK, dialog.AcceptButton!.DialogResult);
+        Assert.AreSame(dialog.AcceptButton, dialog.ActiveControl as IButtonControl);
+        Assert.AreEqual(DialogResult.Cancel, dialog.CancelButton!.DialogResult);
+        Assert.AreEqual(verified, dialog.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>().Any(b => b.DialogResult == DialogResult.Yes));
+        Assert.IsFalse(dialog.IsHandleCreated);
+    }
 
     /// <summary>只有系统确认的、属于当前连接的非主桌面子会话可以成为注销目标。</summary>
     [TestMethod]
@@ -75,22 +185,27 @@ public sealed class PreviewCloseTests
     {
         int reads = 0, logoffs = 0;
         Assert.ThrowsExactly<InvalidOperationException>(() => PreviewClose.Confirm(
-            () => ++reads == 1 ? (true, Child.Id) : (stillConnected, stillConnected ? new SessionId(3) : null),
-            target => target == Child.Id, _ => logoffs++, UnexpectedReminder));
+            () => ++reads == 1 ? new(true, Child.Id, true) : new(stillConnected, stillConnected ? new SessionId(3) : null, true),
+            _ => ExitChoice.SignOut, _ => logoffs++));
         Assert.AreEqual(2, reads);
         Assert.AreEqual(0, logoffs);
     }
 
-    /// <summary>用户取消保留窗口；允许关闭未核验的连接也不授予注销能力。</summary>
+    /// <summary>只有明确确认的原账户才能注销。保留直接退出，失败仍交给调用方显示。</summary>
     [TestMethod]
-    public void OnlyExplicitlyConfirmedBoundTargetIsLoggedOff()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OnlyExplicitlyConfirmedBoundTargetIsLoggedOff(bool active)
     {
         var calls = new List<SessionId>();
-        Assert.IsFalse(PreviewClose.Confirm(() => (true, Child.Id), _ => false, calls.Add, UnexpectedReminder));
-        Assert.IsTrue(PreviewClose.Confirm(() => (true, null), id => id == null, calls.Add, UnexpectedReminder));
-        Assert.IsTrue(PreviewClose.Confirm(() => (false, null), _ => throw new InvalidOperationException(), calls.Add, UnexpectedReminder));
+        CloseTarget Read() => new(active, Child.Id, true);
+        Assert.IsFalse(PreviewClose.Confirm(Read, _ => ExitChoice.Cancel, calls.Add));
+        Assert.IsTrue(PreviewClose.Confirm(Read, _ => ExitChoice.Keep, calls.Add));
+        Assert.IsTrue(PreviewClose.Confirm(() => default, _ => throw new InvalidOperationException(), calls.Add));
         Assert.IsEmpty(calls);
-        Assert.IsTrue(PreviewClose.Confirm(() => (true, Child.Id), id => id == Child.Id, calls.Add, UnexpectedReminder));
+        Assert.IsTrue(PreviewClose.Confirm(Read, _ => ExitChoice.SignOut, calls.Add));
         CollectionAssert.AreEqual(new[] { Child.Id }, calls);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => PreviewClose.Confirm(Read, _ => ExitChoice.SignOut,
+            _ => throw new UnauthorizedAccessException()));
     }
 }

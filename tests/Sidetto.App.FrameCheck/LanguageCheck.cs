@@ -41,6 +41,7 @@ internal static class LanguageCheck
                 ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(70, 80),
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, 900, 100) : Program.RightEdge(bounds)
             };
+            Program.DrainLogOnDispose(window);
             window.Size = window.MinimumSize;
             window.Show();
             window.DisplayPrivilegeCheck(true);
@@ -91,7 +92,7 @@ internal static class LanguageCheck
                 ("assistant-settings", UiText.Assistant), ("appearance", UiText.Appearance), ("credentials", UiText.Credentials),
                 ("startup", UiText.StartupApps) })
             {
-                var entry = controls.OfType<SettingsActionRow>().Single(b => b.Text == title);
+                var entry = controls.OfType<SettingsActionRow>().Single(b => page.Contains(b) && b.Text == title);
                 page.ScrollControlIntoView(entry);
                 entry.PerformClick();
                 if (!back.Visible) throw new InvalidOperationException(title);
@@ -183,6 +184,7 @@ internal static class LanguageCheck
             using var reopened = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(temp.Name), temp.FullName,
                 pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: key, updateFeed: feed,
                 readRemoteApps: () => new(false, false, false));
+            Program.DrainLogOnDispose(reopened);
             reopened.Show();
             var restored = Children(reopened).OfType<PaperComboBox>().Single(c => c.AccessibleName == UiText.Language);
             if (restored.SelectedIndex != (next == "en-US" ? 2 : 1) ||
@@ -236,6 +238,7 @@ internal static class LanguageCheck
                 using var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(temp.Name), temp.FullName,
                     pollSessions: false, sessionInspector: new Program.FirstUseSessions(), settingsKey: SettingsKey(id),
                     updateFeed: new ReleaseUpdateFeed(client, "0.3.2", null), readRemoteApps: () => new(false, false, false));
+                Program.DrainLogOnDispose(window);
                 window.Show();
                 if (!window.Visible || !Children(window).Any(c => c.Text == (choice == "en-US" ? "Connect" : "连接")))
                     return 1;

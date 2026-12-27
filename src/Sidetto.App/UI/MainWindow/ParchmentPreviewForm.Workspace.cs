@@ -8,10 +8,11 @@ internal sealed partial class ParchmentPreviewForm
     private readonly ISharedWorkspaceService _sharedWorkspace;
     private Button? _workspaceRow;
     private PaperScrollPage? _workspacePage;
-    private WorkspaceDropBox? _workspaceDropBox;
+    private WorkspaceImportControls? _workspaceImport;
     private SettingsCaption? _workspacePathLabel, _workspaceStatus;
     private SettingsActionRow? _workspaceOpenRow, _workspaceChangeRow, _workspaceGrantRow;
     private bool _workspaceBusy;
+    private bool _workspaceRefreshRequested;
 
     /// <summary>组装本机工作区服务，接入账户核验、目录权限、文件迁移和活动日志。</summary>
     private ISharedWorkspaceService CreateDefaultWorkspaceService()
@@ -25,7 +26,8 @@ internal sealed partial class ParchmentPreviewForm
         var engine = new WorkspaceTransferEngine(platform, new WindowsFileLockInspector(),
             AppendWorkspaceLog,
             journalRootProvider: () => WorkspacePaths.TransactionsDirectory(config.PublicRoot),
-            publicRootProvider: () => config.PublicRoot);
+            publicRootProvider: () => config.PublicRoot,
+            personalJournalRoot: Path.Combine(UserDataMigration.Root, "WorkspaceTransactions"));
         return new SharedWorkspaceService(platform, config, access, engine, new WindowsWorkspaceFolderOpener(),
             AppendWorkspaceLog);
     }
@@ -46,21 +48,9 @@ internal sealed partial class ParchmentPreviewForm
         AppendLog(message, level);
     }
 
-    /// <summary>账户快照来自 Windows 会话和账户状态，必须在 UI 线程读取后再交给后台权限检查。</summary>
-    private WorkspaceAccountSnapshot CaptureWorkspaceAccounts()
-    {
-        if (!InvokeRequired)
-        {
-            ReadAccounts();
-            return WorkspaceAccountSnapshot.Capture(_accounts);
-        }
-        if (!IsHandleCreated || IsDisposed || Disposing) return WorkspaceAccountSnapshot.Capture(_accounts);
-        return (WorkspaceAccountSnapshot)Invoke(new Func<WorkspaceAccountSnapshot>(() =>
-        {
-            ReadAccounts();
-            return WorkspaceAccountSnapshot.Capture(_accounts);
-        }));
-    }
+    /// <summary>用独立副本核对 Windows 会话和账户，不等待窗口线程，也不改动首页的当前选择。</summary>
+    private WorkspaceAccountSnapshot CaptureWorkspaceAccounts() =>
+        WorkspaceAccountSnapshot.Capture(_accounts.Inspect(_sessionInspector).Accounts);
 
     /// <summary>响应工作区入口点击，打开失败时在当前窗口说明原因。</summary>
     private async void OpenWorkspacePage(object? sender, EventArgs e)
@@ -98,16 +88,8 @@ internal sealed partial class ParchmentPreviewForm
         _workspaceStatus = SettingsCaption.Footnote(UiText.WorkspaceLoading, _labelFont);
         content.Controls.Add(_workspaceStatus);
 
-        _workspaceDropBox = new WorkspaceDropBox(_sectionFont, _labelFont)
-        {
-            AccessibleName = UiText.WorkspaceDropBoxTitle,
-            AccessibleDescription = UiText.WorkspaceDropBoxHint,
-            Dock = DockStyle.Top,
-        };
-        DrawerMetrics.Margin(_workspaceDropBox, 14, 6, 14, 10);
-        _workspaceDropBox.FilesDropped += OnWorkspaceDropBoxFilesDropped;
-        _workspaceDropBox.SetBusy(true);
-        content.Controls.Add(_workspaceDropBox);
+        _workspaceImport = new WorkspaceImportControls(content, _sectionFont, _labelFont, _bodyFont, _previewPreferences, _showError);
+        _workspaceImport.Selected += OnWorkspaceFilesSelected;
 
         var actions = new SettingsList(topGap: 8);
         _workspaceOpenRow = new SettingsActionRow(UiText.WorkspaceOpenFolder, _bodyFont, (_, _) => OpenWorkspaceFolder(), false)
@@ -115,12 +97,12 @@ internal sealed partial class ParchmentPreviewForm
             Anchor = AnchorStyles.Left | AnchorStyles.Right, Enabled = false,
         };
         _workspaceChangeRow = new SettingsActionRow(UiText.WorkspaceChangeLocation, _bodyFont,
-            async (_, _) => await ChangeWorkspaceLocationAsync(), true)
+            async (_, _) => await ChangeWorkspaceLocationAsync(PickWorkspaceFolder), true)
         {
             Anchor = AnchorStyles.Left | AnchorStyles.Right, Enabled = false,
         };
         _workspaceGrantRow = new SettingsActionRow(UiText.WorkspaceGrantAccess, _bodyFont,
-            async (_, _) => await GrantWorkspaceAccessAsync(), false)
+            async (_, _) => await RunWorkspaceActionAsync(GrantWorkspaceAccessAsync), false)
         {
             Anchor = AnchorStyles.Left | AnchorStyles.Right, Visible = false,
         };
@@ -131,35 +113,60 @@ internal sealed partial class ParchmentPreviewForm
         return page;
     }
 
-    /// <summary>重读工作区位置并更新入口提示，仅在页面仍打开时检查和显示访问权限。</summary>
-    internal async Task RefreshWorkspaceAsync()
+    /// <summary>工作区操作期间重新打开页面时合并刷新请求，操作收尾后读取实际位置。</summary>
+    internal Task RefreshWorkspaceAsync()
     {
-        if (_workspaceBusy) return;
+        _workspaceRefreshRequested = true;
+        return RunWorkspaceActionAsync();
+    }
+
+    /// <summary>切换、授权、导入共用忙碌状态，等新目录和权限都已显示才重新启用操作。</summary>
+    private async Task RunWorkspaceActionAsync(Func<Task>? action = null)
+    {
+        if (_workspaceBusy || IsDisposed || Disposing) return;
         _workspaceBusy = true;
         UpdateWorkspaceActions();
+        var original = _sharedWorkspace.Current;
         try
         {
-            var token = _updateLifetime.Token;
+            if (action != null) await action();
+            if (original != _sharedWorkspace.Current) _workspaceRefreshRequested = true;
+            while (_workspaceRefreshRequested && !IsDisposed && !Disposing)
+            {
+                _workspaceRefreshRequested = false;
+                await RefreshWorkspaceCoreAsync();
+            }
+        }
+        finally
+        {
+            _workspaceBusy = false;
+            if (!IsDisposed && !Disposing) UpdateWorkspaceActions();
+        }
+    }
+
+    /// <summary>重读工作区位置并更新入口提示，旧页面或旧目录的检查结果不能覆盖新页面。</summary>
+    private async Task RefreshWorkspaceCoreAsync()
+    {
+        var token = _updateLifetime.Token;
+        var page = _workspacePage;
+        try
+        {
             var location = await _sharedWorkspace.LoadAsync(token);
+            if (token.IsCancellationRequested) return;
             UpdateWorkspaceRow(location);
-            if (!IsWorkspacePageActive()) return;
+            if (page != _workspacePage || !IsWorkspacePageActive()) return;
             SetWorkspacePagePath(location.CurrentPath);
             _workspaceStatus!.Text = UiText.WorkspaceLoading;
             var report = await _sharedWorkspace.CheckAccessAsync(location.CurrentPath, token);
-            if (IsWorkspacePageActive() && _sharedWorkspace.Current is { } latest)
-                PresentWorkspaceStatus(latest, report);
+            if (!token.IsCancellationRequested && page == _workspacePage && location == _sharedWorkspace.Current)
+                PresentWorkspaceStatus(location, report);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             AppendLog(string.Format(UiText.WorkspaceMoveFailedLog, UiText.Workspace, ex.Message), LogLevel.Warning);
-            if (IsWorkspacePageActive() && _workspaceStatus != null)
+            if (page == _workspacePage && IsWorkspacePageActive() && _workspaceStatus != null)
                 _workspaceStatus.Text = UiText.WorkspaceStatusUnavailable + " " + ex.Message;
-        }
-        finally
-        {
-            _workspaceBusy = false;
-            UpdateWorkspaceActions();
         }
     }
 
@@ -221,7 +228,7 @@ internal sealed partial class ParchmentPreviewForm
         if (_workspaceOpenRow is { IsDisposed: false } openRow) openRow.Enabled = active;
         if (_workspaceChangeRow is { IsDisposed: false } changeRow) changeRow.Enabled = active;
         if (_workspaceGrantRow is { IsDisposed: false, Visible: true } grantRow) grantRow.Enabled = _administrator == true && !_workspaceBusy;
-        if (_workspaceDropBox is { IsDisposed: false } dropBox) dropBox.SetBusy(_workspaceBusy);
+        _workspaceImport?.SetBusy(!active);
     }
 
     /// <summary>打开当前工作区目录，尚未读取位置时先异步加载。</summary>
@@ -264,20 +271,24 @@ internal sealed partial class ParchmentPreviewForm
         return picker.ShowDialog(this) == DialogResult.OK ? picker.SelectedPath : null;
     }
 
+    /// <summary>选择目录后统一处理切换和迁移，选择期间不接受其他工作区操作。</summary>
+    internal Task ChangeWorkspaceLocationAsync(Func<string, string?> selectFolder) =>
+        RunWorkspaceActionAsync(() => ChangeWorkspaceLocationCoreAsync(selectFolder));
+
     /// <summary>核对新目录及访问权限，再按用户的选择切换位置或同时迁移文件。</summary>
-    private async Task ChangeWorkspaceLocationAsync()
+    private async Task ChangeWorkspaceLocationCoreAsync(Func<string, string?> selectFolder)
     {
-        if (_workspaceBusy) return;
+        var page = _workspacePage;
+        var lifetime = _updateLifetime.Token;
         try
         {
-            if (_sharedWorkspace.Current == null) await RefreshWorkspaceAsync();
-            if (_sharedWorkspace.Current is not { } location) return;
+            if (!IsWorkspacePageActive() || _sharedWorkspace.Current is not { } location) return;
             if (_administrator != true)
             {
                 PaperDialog.Tell(this, UiText.WorkspaceChangeLocation, UiText.WorkspaceAdminRequired, error: true);
                 return;
             }
-            string? picked = PickWorkspaceFolder(location.CurrentPath);
+            string? picked = selectFolder(location.CurrentPath);
             if (string.IsNullOrWhiteSpace(picked)) return;
             var validation = WorkspacePaths.ValidateSwitchTarget(location.CurrentPath, picked);
             string? pathError = validation switch
@@ -301,12 +312,10 @@ internal sealed partial class ParchmentPreviewForm
                 return;
             }
 
-            WorkspaceAccessReport report;
             while (true)
             {
-                _workspaceBusy = true;
-                try { report = await _sharedWorkspace.CheckAccessAsync(target); }
-                finally { _workspaceBusy = false; }
+                var report = await _sharedWorkspace.CheckAccessAsync(target, lifetime);
+                if (lifetime.IsCancellationRequested || page != _workspacePage || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
                 if (report.AllAllowed) break;
                 if (report.Error != null)
                 {
@@ -315,8 +324,9 @@ internal sealed partial class ParchmentPreviewForm
                 }
                 bool canGrant = _administrator == true;
                 using var permission = new WorkspacePermissionDialog(report.TargetPath, report.Missing, canGrant);
-                if (_showAccountDialog(permission) != DialogResult.OK || !canGrant) return;
-                var grant = await _sharedWorkspace.GrantAccessAsync(report);
+                if (_showAccountDialog(permission) != DialogResult.OK || !canGrant || location != _sharedWorkspace.Current) return;
+                var grant = await _sharedWorkspace.GrantAccessAsync(report, lifetime);
+                if (lifetime.IsCancellationRequested || page != _workspacePage || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
                 if (!grant.Succeeded)
                 {
                     PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, grant.Error ?? UiText.WorkspaceGrantFailed, error: true);
@@ -326,17 +336,17 @@ internal sealed partial class ParchmentPreviewForm
             }
 
             using var move = new WorkspaceMoveDialog(location.CurrentPath, target);
-            move.ShowDialog(this);
-            switch (move.Choice)
+            switch (_showAccountDialog(move))
             {
-                case WorkspaceMoveChoice.SwitchOnly:
+                case DialogResult.Yes:
                     await ExecuteSwitchWithoutMigrationAsync(target);
                     return;
-                case WorkspaceMoveChoice.Migrate:
+                case DialogResult.OK:
                     await ExecuteSwitchWithMigrationAsync(location, target, move.TransferFiles, move.KeepOriginal);
                     return;
             }
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsDisplayable(ex))
         {
             ShowError(UiText.WorkspaceChangeLocation, ex);
@@ -346,36 +356,22 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>只切换工作区目录，把原有文件留在原处。</summary>
     private async Task ExecuteSwitchWithoutMigrationAsync(string target)
     {
-        try
-        {
-            _workspaceBusy = true;
-            var result = await _sharedWorkspace.SwitchWithoutMigrationAsync(target);
-            if (result.Succeeded)
-            {
-                await RefreshWorkspaceAsync();
-                return;
-            }
+        var page = _workspacePage;
+        var result = await _sharedWorkspace.SwitchWithoutMigrationAsync(target, _updateLifetime.Token);
+        if (!result.Succeeded && page == _workspacePage && IsWorkspacePageActive())
             PaperDialog.Tell(this, UiText.WorkspaceMoveTitle, result.Error ?? UiText.WorkspaceStatusUnavailable, error: true);
-        }
-        catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.WorkspaceMoveTitle, ex); }
-        finally
-        {
-            _workspaceBusy = false;
-            UpdateWorkspaceActions();
-        }
     }
 
     /// <summary>检查文件冲突和占用情况，按用户选择执行迁移并显示进度。</summary>
     private async Task ExecuteSwitchWithMigrationAsync(WorkspaceLocation location, string target,
         bool transferFiles, bool keepOriginal)
     {
-        WorkspaceConflictChoice conflictChoice = WorkspaceConflictChoice.Skip;
+        var page = _workspacePage;
         while (true)
         {
-            WorkspaceSwitchPlan plan;
-            _workspaceBusy = true;
-            try { plan = await _sharedWorkspace.PlanSwitchAsync(target, transferFiles, keepOriginal); }
-            finally { _workspaceBusy = false; }
+            WorkspaceConflictChoice conflictChoice = WorkspaceConflictChoice.Skip;
+            var plan = await _sharedWorkspace.PlanSwitchAsync(target, transferFiles, keepOriginal, _updateLifetime.Token);
+            if (page != _workspacePage || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
             if (plan.Error != null)
             {
                 switch (AskSwitchFailure(plan.Error, allowRetry: false))
@@ -409,7 +405,8 @@ internal sealed partial class ParchmentPreviewForm
                 progress.ShowProgress(this, async (reporter, ct) =>
                 {
                     result = await _sharedWorkspace.SwitchAsync(
-                        new WorkspaceSwitchRequest(location, target, transferFiles, keepOriginal, conflictChoice),
+                        new WorkspaceSwitchRequest(location, target, transferFiles, keepOriginal, conflictChoice,
+                            conflictChoice == WorkspaceConflictChoice.Overwrite ? plan.Conflicts.ToHashSet() : null),
                         reporter, ct);
                 });
             }
@@ -419,11 +416,8 @@ internal sealed partial class ParchmentPreviewForm
                 return;
             }
             if (result == null) return;
-            if (result.Succeeded)
-            {
-                await RefreshWorkspaceAsync();
-                return;
-            }
+            if (result.CleanupWarning != null) PaperDialog.Tell(this, UiText.Workspace, result.CleanupWarning);
+            if (result.Succeeded) return;
             if (result.LockedFiles.Count > 0)
             {
                 using var locked = new WorkspaceLockedDialog(result.LockedFiles.Select(path =>
@@ -472,52 +466,58 @@ internal sealed partial class ParchmentPreviewForm
     private async Task GrantWorkspaceAccessAsync()
     {
         if (_sharedWorkspace.Current is not { } location) return;
+        var page = _workspacePage;
         if (_administrator != true)
         {
             PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, UiText.WorkspaceAdminRequired, error: true);
             return;
         }
+        var lifetime = _updateLifetime.Token;
         try
         {
-            _workspaceBusy = true;
-            UpdateWorkspaceActions();
-            var report = await _sharedWorkspace.CheckAccessAsync(location.CurrentPath);
-            if (IsDisposed || Disposing || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
+            var report = await _sharedWorkspace.CheckAccessAsync(location.CurrentPath, lifetime);
+            if (lifetime.IsCancellationRequested || page != _workspacePage || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
             PresentWorkspaceStatus(location, report);
             if (report.AllAllowed || report.Error != null || _administrator != true) return;
             using var permission = new WorkspacePermissionDialog(report.TargetPath, report.Missing, true);
             if (_showAccountDialog(permission) != DialogResult.OK || location != _sharedWorkspace.Current) return;
-            var grant = await _sharedWorkspace.GrantAccessAsync(report);
+            var grant = await _sharedWorkspace.GrantAccessAsync(report, lifetime);
+            if (lifetime.IsCancellationRequested || page != _workspacePage || !IsWorkspacePageActive() || location != _sharedWorkspace.Current) return;
             if (!grant.Succeeded)
             {
                 PaperDialog.Tell(this, UiText.WorkspacePermissionTitle, grant.Error ?? UiText.WorkspaceGrantFailed, error: true);
                 return;
             }
             AppendLog(UiText.WorkspaceGrantSuccess);
-            _workspaceBusy = false;
-            await RefreshWorkspaceAsync();
+            _workspaceRefreshRequested = true;
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.WorkspacePermissionTitle, ex); }
-        finally
-        {
-            _workspaceBusy = false;
-            UpdateWorkspaceActions();
-        }
     }
 
-    /// <summary>把拖入的文件路径交给工作区导入流程。</summary>
-    private void OnWorkspaceDropBoxFilesDropped(IReadOnlyList<string> paths) => _ = HandleWorkspaceDropAsync(paths);
-
-    /// <summary>检查拖入的文件，处理重名或占用提示，并显示导入进度和结果。</summary>
-    private async Task HandleWorkspaceDropAsync(IReadOnlyList<string> paths)
+    /// <summary>在确定来源、去向和复制或移动后才开始清点；占用重试沿用本次操作。</summary>
+    private async void OnWorkspaceFilesSelected(IReadOnlyList<string> paths, DragDropEffects allowed, bool requireConfirmation)
     {
-        if (IsDisposed || Disposing || _workspaceBusy) return;
+        if (IsDisposed || Disposing || _workspaceBusy || !IsWorkspacePageActive() || _workspaceImport is not { } controls ||
+            _sharedWorkspace.Current is not { } location) return;
         try
         {
-            _workspaceBusy = true;
-            UpdateWorkspaceActions();
-            if (_sharedWorkspace.Current == null) await _sharedWorkspace.LoadAsync(_updateLifetime.Token);
-            var plan = await _sharedWorkspace.PlanDropAsync(paths, _updateLifetime.Token);
+            var request = controls.Confirm(paths, location.CurrentPath, allowed, requireConfirmation, _showAccountDialog, out bool remember);
+            if (request == null || IsDisposed || Disposing) return;
+            await RunWorkspaceActionAsync(() => HandleWorkspaceDropAsync(request, remember));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.Workspace, ex); }
+    }
+
+    /// <summary>检查选中的文件，处理重名或占用提示，并显示导入进度和结果。</summary>
+    private async Task HandleWorkspaceDropAsync(WorkspaceDropRequest request, bool remember)
+    {
+        var page = _workspacePage;
+        while (true)
+        {
+            var plan = await _sharedWorkspace.PlanDropAsync(request, _updateLifetime.Token);
+            if (IsDisposed || Disposing || page != _workspacePage || !IsWorkspacePageActive()) return;
             if (plan.Selection.Ignored)
             {
                 AppendLog(UiText.WorkspaceDropIgnored, LogLevel.Info);
@@ -529,6 +529,14 @@ internal sealed partial class ParchmentPreviewForm
                 PaperDialog.Tell(this, UiText.Workspace, plan.Error, error: true);
                 return;
             }
+            request = request with { Paths = plan.Selection.Paths };
+            if (plan.BlockedByLocks)
+            {
+                using var locked = new WorkspaceLockedDialog(plan.LockedFiles, allowSwitchOnly: false);
+                locked.ShowDialog(this);
+                if (locked.Choice != WorkspaceLockedChoice.Retry) return;
+                continue;
+            }
             WorkspaceConflictChoice choice = WorkspaceConflictChoice.Skip;
             if (plan.HasConflicts)
             {
@@ -536,30 +544,27 @@ internal sealed partial class ParchmentPreviewForm
                 if (conflict.ShowDialog(this) != DialogResult.OK) return;
                 choice = conflict.SelectedChoice;
             }
-            if (plan.BlockedByLocks)
+            request = request with
             {
-                using var locked = new WorkspaceLockedDialog(plan.LockedFiles, allowSwitchOnly: false);
-                locked.ShowDialog(this);
-                if (locked.Choice != WorkspaceLockedChoice.Retry) return;
-                _workspaceBusy = false;
-                await HandleWorkspaceDropAsync(paths);
-                return;
-            }
+                ApprovedOverwrites = choice == WorkspaceConflictChoice.Overwrite ? plan.Conflicts.ToHashSet() : null,
+            };
             WorkspaceDropResult? result = null;
             try
             {
-                using var progress = new WorkspaceProgressDialog();
+                using var progress = new WorkspaceProgressDialog(request.Mode);
                 progress.ShowProgress(this, async (reporter, ct) =>
                 {
-                    result = await _sharedWorkspace.ImportDroppedAsync(paths, choice, reporter, ct);
+                    result = await _sharedWorkspace.ImportDroppedAsync(request, choice, reporter, ct);
                 });
             }
-            catch (Exception ex) when (IsDisplayable(ex))
+            catch (OperationCanceledException) when (!_updateLifetime.IsCancellationRequested)
             {
-                ShowError(UiText.Workspace, ex);
+                // 用户在等待跨进程写锁时点了取消，尚未提交第一项。
+                PaperDialog.Tell(this, UiText.Workspace, UiText.WorkspaceDropCanceled);
                 return;
             }
             if (result == null) return;
+            if (result.CleanupWarning != null) PaperDialog.Tell(this, UiText.Workspace, result.CleanupWarning);
             if (result.Ignored)
             {
                 AppendLog(UiText.WorkspaceDropIgnored, LogLevel.Info);
@@ -567,7 +572,12 @@ internal sealed partial class ParchmentPreviewForm
             }
             if (result.Succeeded)
             {
-                if (IsWorkspacePageActive() || _workspacePage != null) await RefreshWorkspaceAsync();
+                if (remember && result.Imported) _workspaceImport?.Remember(request.Mode);
+                if (!result.Imported) PaperDialog.Tell(this, UiText.Workspace, UiText.WorkspaceDropUnchanged);
+                else if (result.Skipped > 0)
+                    PaperDialog.Tell(this, UiText.Workspace, string.Format(UiText.WorkspaceDropSummary,
+                        result.MovedOrCopied, result.CreatedDirectories, result.Skipped));
+                _workspaceRefreshRequested = true;
                 return;
             }
             if (result.Outcome == WorkspaceTransferOutcome.Canceled)
@@ -576,34 +586,30 @@ internal sealed partial class ParchmentPreviewForm
                 return;
             }
             PaperDialog.Tell(this, UiText.Workspace, result.Error ?? UiText.WorkspaceStatusUnavailable, error: true);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsDisplayable(ex)) { ShowError(UiText.Workspace, ex); }
-        finally
-        {
-            _workspaceBusy = false;
-            UpdateWorkspaceActions();
+            return;
         }
     }
 
     /// <summary>账户变更后重新核对工作区权限，页面仍打开时更新提示。</summary>
     private async void RefreshWorkspaceAfterAccountChanged()
     {
+        var location = _sharedWorkspace.Current;
+        var page = _workspacePage;
+        var lifetime = _updateLifetime.Token;
         try
         {
-            var report = await _sharedWorkspace.RefreshAfterAccountChangedAsync();
-            if (_sharedWorkspace.Current is { } location && IsWorkspacePageActive())
-                PresentWorkspaceStatus(location, report);
+            if (_workspaceBusy)
+            {
+                _workspaceRefreshRequested = true;
+                return;
+            }
+            var report = await _sharedWorkspace.RefreshAfterAccountChangedAsync(lifetime);
+            if (!_workspaceBusy && !lifetime.IsCancellationRequested && page == _workspacePage && location != null &&
+                location == _sharedWorkspace.Current) PresentWorkspaceStatus(location, report);
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsDisplayable(ex))
         { AppendLog(string.Format(UiText.WorkspaceAccessSyncWarning, ex.Message), LogLevel.Warning); }
     }
 
-    /// <summary>按已删除账户的 SID 清理工作区访问权限，失败时记入活动日志。</summary>
-    private async void RemoveWorkspaceAccount(string sid)
-    {
-        try { await _sharedWorkspace.RemoveAccountAsync(sid); }
-        catch (Exception ex) when (IsDisplayable(ex))
-        { AppendLog(string.Format(UiText.WorkspaceAclCleanupFailed, sid, ex.Message), LogLevel.Warning); }
-    }
 }

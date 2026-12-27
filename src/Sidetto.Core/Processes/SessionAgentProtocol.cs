@@ -7,7 +7,7 @@
  *   - 每条消息有显式长度上限，拒绝空帧、超长帧和无效 JSON。
  *   - 协议携带一次性随机令牌和预期 SessionId，代理必须逐项核验。
  *   - 代理成功启动目标进程后必须等待宿主确认；未获确认时代理终止新进程。
- *   - 该协议只用于同一用户的本机命名管道，不保存密码或访问令牌。
+ *   - 仅在本机传输。除已核验的独立账户鼠标流和快捷键订阅外，管道仅限同一用户。
  *
  * 可见性：
  *   本文件中的类型只对 Sidetto.Windows 和 Sidetto.SessionAgent 可见。
@@ -169,6 +169,9 @@ internal static class SessionAgentProtocol
     }
 }
 
+/// <summary>由任务启动参数指定，受限代理不能通过管道消息自行变更权限或模式。</summary>
+internal enum SessionInputMode { ElevatedMouse, IndependentMouse, IndependentShortcut }
+
 /// <summary>
 /// 表示宿主向会话内代理发送的一次性启动请求。
 /// </summary>
@@ -198,7 +201,27 @@ internal sealed record SessionAgentLaunchRequest(
     bool ProbeInput = false,
     bool StreamMouse = false,
     int[]? Shortcuts = null,
-    bool OnlyWhenCursorHidden = false);
+    bool OnlyWhenCursorHidden = false)
+{
+    /// <summary>两端都拒绝在受限输入请求中附带程序、参数、探针或截图。</summary>
+    private bool IsInputOnly => !Capture && !ProbeInput &&
+        ExecutablePath == "" && WorkingDirectory == "" && Arguments is { Length: 0 };
+
+    internal bool IsMouseOnly => IsInputOnly && StreamMouse && Shortcuts == null;
+
+    /// <summary>只接受一至三个不同的组合。具体按键沿用窗口和快捷键代理共用的校验规则。</summary>
+    internal bool IsShortcutOnly => IsInputOnly && !StreamMouse && !OnlyWhenCursorHidden &&
+        Shortcuts is { Length: >= 1 and <= 3 } && !Shortcuts.Contains(0) && Shortcuts.Distinct().Count() == Shortcuts.Length;
+
+    /// <summary>主桌面等权限代理必须已提升，独立账户代理必须使用自己的普通权限且操作与投递模式一致。</summary>
+    internal bool AcceptsInputMode(SessionInputMode mode, bool elevated) => mode switch
+    {
+        SessionInputMode.ElevatedMouse => elevated && IsMouseOnly,
+        SessionInputMode.IndependentMouse => !elevated && IsMouseOnly,
+        SessionInputMode.IndependentShortcut => !elevated && IsShortcutOnly,
+        _ => false
+    };
+}
 
 /// <summary>
 /// 表示会话内代理启动目标程序后的结构化结果。

@@ -88,10 +88,7 @@
     <value>{0} is running as administrator. The local console must be available to restore the main desktop.</value>
   </data>
   <data name="AdminCheckFailed" xml:space="preserve">
-    <value>Couldn't verify administrator access. Startup controls and desktop recovery for Windows, UU Remote and ToDesk are unavailable.</value>
-  </data>
-  <data name="AdminHint" xml:space="preserve">
-    <value>Administrator access is recommended for managing startup apps and restoring remote access.</value>
+    <value>Could not verify administrator access. Reopen Sidetto as administrator.</value>
   </data>
   <data name="AdminNoAccess" xml:space="preserve">
     <value>This administrator can't edit the task</value>
@@ -285,9 +282,6 @@
   <data name="BadCredentials" xml:space="preserve">
     <value>Check your user name and password. Passwords are case-sensitive. If you entered a PIN, use your Windows account password instead.</value>
   </data>
-  <data name="BadElevationPreference" xml:space="preserve">
-    <value>Invalid startup permission setting. Running without administrator privileges.</value>
-  </data>
   <data name="BatchSummary" xml:space="preserve">
     <value>{0} · Changed {1}, skipped {2}, failed {3}.</value>
   </data>
@@ -298,7 +292,7 @@
     <value>Include beta updates</value>
   </data>
   <data name="BlockBatch" xml:space="preserve">
-    <value>These apps will no longer start when you sign in to a child session. Your main desktop won't be affected.
+    <value>Skip these apps the next time you create a child session. They will still start when you sign in to Windows directly.
 
 Apps to change: {0}
 Unchanged: {1}</value>
@@ -464,6 +458,50 @@ All apps in the child session will close. You'll lose any unsaved work.</value>
   <data name="CloseStatusError" xml:space="preserve">
     <value>Couldn't confirm the child session status while closing. {0}</value>
   </data>
+  <data name="KeepSessionExit" xml:space="preserve">
+    <value>Keep session and exit</value>
+  </data>
+  <data name="SessionCloseTitle" xml:space="preserve">
+    <value>Close the session window?</value>
+  </data>
+  <data name="SessionCloseSetting" xml:space="preserve">
+    <value>When closing the session window</value>
+  </data>
+  <data name="SessionAsk" xml:space="preserve">
+    <value>Ask every time</value>
+  </data>
+  <data name="SessionHide" xml:space="preserve">
+    <value>Hide window</value>
+  </data>
+  <data name="SessionMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="SessionHideHint" xml:space="preserve">
+    <value>Hide window: Stay connected. Return to this desktop from Home at any time.</value>
+  </data>
+  <data name="SessionMinimizeHint" xml:space="preserve">
+    <value>The desktop isn't ready yet. Minimize the window and reopen it from the taskbar.</value>
+  </data>
+  <data name="SessionDisconnectHint" xml:space="preserve">
+    <value>Disconnect: Keep the child session and its apps running. Reconnect later to pick up where you left off.</value>
+  </data>
+  <data name="SessionSignOutHint" xml:space="preserve">
+    <value>Sign out: Close all apps in the child session for “{0}”. Unsaved work will be lost.</value>
+  </data>
+  <data name="SessionCloseRemember" xml:space="preserve">
+    <value>Remember this choice for all accounts</value>
+  </data>
+  <data name="SessionAlwaysSignOut" xml:space="preserve">
+    <value>Closing the session window will sign out of the current child session without asking. All apps in it will close and unsaved work will be lost. This applies to all accounts.</value>
+  </data>
+  <data name="SessionCloseSaveError" xml:space="preserve">
+    <value>Couldn't save your choice. The previous setting will still apply next time.</value>
+  </data>
+  <data name="ExitChoiceDetails" xml:space="preserve">
+    <value>Child session {1} for “{0}” is still running. Keep it to reconnect later and continue using your apps.
+
+Signing out closes all apps in the child session. Unsaved work will be lost.</value>
+  </data>
   <data name="CloseTitle" xml:space="preserve">
     <value>Close {0}</value>
   </data>
@@ -560,7 +598,7 @@ Saving will replace any existing credentials. Windows may ask for your password 
     <value>Control restored.</value>
   </data>
   <data name="ControlUnknown" xml:space="preserve">
-    <value>Take control (status unknown)</value>
+    <value>Retry input mode change</value>
   </data>
   <data name="ControllingChild" xml:space="preserve">
     <value>Connected to child session</value>
@@ -815,25 +853,19 @@ Saving will replace any existing credentials. Windows may ask for your password 
     <value>Runs with elevated privileges</value>
   </data>
   <data name="ElevationCanceled" xml:space="preserve">
-    <value>Administrator access declined. Running with standard permissions.</value>
+    <value>Administrator access declined.</value>
   </data>
   <data name="ElevationFailed" xml:space="preserve">
     <value>Couldn't open the Windows permission prompt.</value>
   </data>
   <data name="ElevationMissing" xml:space="preserve">
-    <value>Windows didn't return an elevated process. Running with standard permissions.</value>
-  </data>
-  <data name="ElevationReadError" xml:space="preserve">
-    <value>Couldn't read startup permissions. Running without administrator privileges. {0}</value>
-  </data>
-  <data name="ElevationSaveError" xml:space="preserve">
-    <value>Couldn't save startup permissions</value>
+    <value>Windows could not start Sidetto as administrator.</value>
   </data>
   <data name="ElevationStartError" xml:space="preserve">
-    <value>Windows couldn't start Sidetto as administrator (error {0}). {1} Running with standard permissions.</value>
+    <value>Windows could not start Sidetto as administrator (error {0}): {1}</value>
   </data>
   <data name="ElevationWrongUser" xml:space="preserve">
-    <value>Couldn't elevate the current account. Running with standard permissions.</value>
+    <value>Approve the request with your current main desktop account. Sidetto cannot open the main window under a different account.</value>
   </data>
   <data name="EmptyProcess" xml:space="preserve">
     <value>Windows returned an empty process object.</value>
@@ -1989,7 +2021,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Restore on disconnect</value>
   </data>
   <data name="RestoreBatch" xml:space="preserve">
-    <value>These apps will follow your Windows startup settings when you sign in to a child session.
+    <value>These apps in the list will follow your Windows startup settings the next time you create a child session.
 
 Apps to change: {0}
 Unchanged: {1}</value>
@@ -2028,9 +2060,6 @@ You can also switch back later under Remote access.</value>
   </data>
   <data name="RetryOnce" xml:space="preserve">
     <value>Will try again shortly.</value>
-  </data>
-  <data name="RunAsAdmin" xml:space="preserve">
-    <value>Run as administrator on startup</value>
   </data>
   <data name="RunPathLimit" xml:space="preserve">
     <value>The startup path exceeds the Windows Run key length limit.</value>
@@ -2327,7 +2356,7 @@ You can also switch back later under Remote access.</value>
     <value>Sign out</value>
   </data>
   <data name="SignOutClose" xml:space="preserve">
-    <value>Sign out and close</value>
+    <value>Sign out and exit</value>
   </data>
   <data name="SignOutDetail" xml:space="preserve">
     <value>All apps in the child session will close. You'll lose any unsaved work.</value>
@@ -2381,7 +2410,7 @@ You can also switch back later under Remote access.</value>
     <value>Download interrupted. Switched to {0}.</value>
   </data>
   <data name="StandardActive" xml:space="preserve">
-    <value>You can connect to a child session. Run Sidetto as administrator to manage startup apps, restore your main desktop, or switch UU Remote and ToDesk back to it.</value>
+    <value>Run Sidetto as administrator to connect to a child session.</value>
   </data>
   <data name="StandardIcon" xml:space="preserve">
     <value>Standard</value>
@@ -2517,6 +2546,9 @@ Apps in the child session will stay open. Running scripts may pause.</value>
   <data name="TargetChanged" xml:space="preserve">
     <value>The connected session changed. Check the session again.</value>
   </data>
+  <data name="ChildDesktopReady" xml:space="preserve">
+    <value>The Windows desktop in child session {0} is ready.</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>Verified child session {0}</value>
   </data>
@@ -2644,7 +2676,7 @@ The other device will be able to control your main desktop. Apps will stay open,
   </data>
   <data name="TryControl" xml:space="preserve">
     <value>{0}
-Try taking control again under Current session.</value>
+In Current session, select Retry input mode change.</value>
   </data>
   <data name="Unassigned" xml:space="preserve">
     <value>Not set</value>
@@ -3258,7 +3290,7 @@ If this PC restricts remote sign-in for standard users, reconnecting may fail.</
     <value>A session exists or is connecting. Save your work and sign out of the original session first.</value>
   </data>
   <data name="CrossUnavailable" xml:space="preserve">
-    <value>Assistant, game mouse, startup apps, remote recovery and clipboard sharing currently require the main desktop account.</value>
+    <value>Use the new home screen to manage settings for a separate account. Remote recovery requires the main desktop account.</value>
   </data>
   <data name="LocalCreated" xml:space="preserve">
     <value>Created “{0}”.</value>
@@ -3619,6 +3651,34 @@ To: {1}</value>
   <data name="WorkspaceConflictBody" xml:space="preserve">
     <value>The following items conflict with the new workspace. Choose how to handle them:</value>
   </data>
+  <data name="WorkspaceBatchConflictBody" xml:space="preserve">
+    <value>Some items share a name or use a reserved workspace name. Choose Rename to keep both copies, or Skip to leave conflicting items in their original locations.</value>
+  </data>
+  <data name="WorkspaceConflictKindBatch" xml:space="preserve">
+    <value>Same name in multiple sources</value>
+  </data>
+  <data name="WorkspaceConflictKindReserved" xml:space="preserve">
+    <value>Reserved workspace name</value>
+  </data>
+  <data name="WorkspaceConflictChanged" xml:space="preserve">
+    <value>The items to overwrite have changed. Select the files or folders again and review the conflicts before continuing.</value>
+  </data>
+  <data name="WorkspaceDropPartial" xml:space="preserve">
+    <value>Import incomplete. The {0} files already imported and {1} folders created are still in the workspace:
+{2}
+
+Unfinished item: {3}
+{4}</value>
+  </data>
+  <data name="WorkspaceDropCanceled" xml:space="preserve">
+    <value>Import canceled.</value>
+  </data>
+  <data name="WorkspaceDropUnchanged" xml:space="preserve">
+    <value>No new files or folders were imported.</value>
+  </data>
+  <data name="WorkspaceDropSummary" xml:space="preserve">
+    <value>Imported {0} files, created {1} folders and skipped {2} items.</value>
+  </data>
   <data name="WorkspaceConflictSkip" xml:space="preserve">
     <value>Skip (keep source files)</value>
   </data>
@@ -3678,7 +3738,10 @@ To: {1}</value>
     <value>Canceling and rolling back...</value>
   </data>
   <data name="WorkspaceMoveSuccess" xml:space="preserve">
-    <value>Moved or copied {0} files into the workspace.</value>
+    <value>Moved {0} files into the workspace.</value>
+  </data>
+  <data name="WorkspaceCopySuccess" xml:space="preserve">
+    <value>Copied {0} files into the workspace.</value>
   </data>
   <data name="WorkspaceSwitchSuccess" xml:space="preserve">
     <value>Workspace switched to {0}.</value>
@@ -3698,6 +3761,12 @@ To: {1}</value>
   </data>
   <data name="WorkspaceRollbackOperationFailed" xml:space="preserve">
     <value>Rollback operation {0} failed: {1}</value>
+  </data>
+  <data name="WorkspaceCleanupPending" xml:space="preserve">
+    <value>The files are in the workspace. Check these folders for originals or backups before removing them:
+{0}
+
+{1}</value>
   </data>
   <data name="WorkspaceCleanupWarning" xml:space="preserve">
     <value>Could not clean the workspace temporary folders ({0}): {1}</value>
@@ -3733,22 +3802,64 @@ To: {1}</value>
     <value>Drag files or folders here</value>
   </data>
   <data name="WorkspaceDropBoxHint" xml:space="preserve">
-    <value>Drop to move them into the current workspace; multiple files and folders are supported</value>
+    <value>Choose whether to copy or move before importing.</value>
   </data>
   <data name="WorkspaceDropBoxActiveTitle" xml:space="preserve">
-    <value>Drop to move into the workspace</value>
+    <value>Drop to import into the workspace</value>
   </data>
-  <data name="WorkspaceDropBoxActiveHint" xml:space="preserve">
-    <value>Files will be moved into the current workspace</value>
+  <data name="WorkspaceImportMode" xml:space="preserve">
+    <value>Import method</value>
+  </data>
+  <data name="WorkspaceImportDriveError" xml:space="preserve">
+    <value>Choose files or folders to import. You can’t import an entire drive.</value>
+  </data>
+  <data name="WorkspaceImportAsk" xml:space="preserve">
+    <value>Ask every time</value>
+  </data>
+  <data name="WorkspaceImportCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="WorkspaceImportMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="WorkspaceImportCopyHint" xml:space="preserve">
+    <value>Copy into the workspace and keep the originals in place.</value>
+  </data>
+  <data name="WorkspaceImportMoveHint" xml:space="preserve">
+    <value>Move into the workspace and remove the originals from their current location.</value>
+  </data>
+  <data name="WorkspacePickFiles" xml:space="preserve">
+    <value>Choose files…</value>
+  </data>
+  <data name="WorkspacePickFolders" xml:space="preserve">
+    <value>Choose folders…</value>
+  </data>
+  <data name="WorkspaceImportTitle" xml:space="preserve">
+    <value>Import into the shared workspace</value>
+  </data>
+  <data name="WorkspaceImportExplanation" xml:space="preserve">
+    <value>Copy keeps the originals in place. Move removes them from their current location.</value>
+  </data>
+  <data name="WorkspaceImportBody" xml:space="preserve">
+    <value>{0}
+
+Destination:
+{1}
+
+Files and folders:
+{2}</value>
+  </data>
+  <data name="WorkspaceImportRemember" xml:space="preserve">
+    <value>Remember my choice</value>
   </data>
   <data name="WorkspaceDropBoxBusy" xml:space="preserve">
-    <value>Processing dropped items...</value>
+    <value>Working…</value>
   </data>
   <data name="WorkspaceDropBoxBusyHint" xml:space="preserve">
     <value>Keep this window open until processing completes</value>
   </data>
   <data name="WorkspaceDropIgnored" xml:space="preserve">
-    <value>The dropped items are already inside the workspace; nothing was changed.</value>
+    <value>No new files or folders to import.</value>
   </data>
   <data name="WorkspaceDropContainsWorkspace" xml:space="preserve">
     <value>Cannot drop a folder that contains the current workspace: {0} (workspace: {1})</value>
@@ -3843,9 +3954,6 @@ To: {1}</value>
   <data name="HomeMore" xml:space="preserve">
     <value>More</value>
   </data>
-  <data name="HomePermissions" xml:space="preserve">
-    <value>Startup &amp; permissions</value>
-  </data>
   <data name="HomePreferences" xml:space="preserve">
     <value>Preferences</value>
   </data>
@@ -3862,7 +3970,7 @@ To: {1}</value>
     <value>Startup app management is currently available only for the main desktop account.</value>
   </data>
   <data name="HomeAssistantUnavailable" xml:space="preserve">
-    <value>The assistant and remote access recovery are currently available only for the main desktop account.</value>
+    <value>Open the installed copy of Sidetto to start the assistant automatically when connecting. You can also open Sidetto manually in the child session.</value>
   </data>
   <data name="HomeClipboardHint" xml:space="preserve">
     <value>Clipboard changes take effect the next time you connect.</value>
@@ -3928,25 +4036,19 @@ To: {1}</value>
     <value>Settings</value>
   </data>
   <data name="HomeRights" xml:space="preserve">
-    <value>Sidetto is running without administrator access</value>
-  </data>
-  <data name="HomeRightsHint" xml:space="preserve">
-    <value>Sidetto may be unable to verify which account owns the child session. Some features will be unavailable. Continue or cancel and reopen Sidetto as administrator.</value>
-  </data>
-  <data name="HomeContinue" xml:space="preserve">
-    <value>Continue connecting</value>
-  </data>
-  <data name="HomeSilence" xml:space="preserve">
-    <value>Don’t remind me again</value>
-  </data>
-  <data name="HomeRemind" xml:space="preserve">
-    <value>Remind me when connecting without administrator access</value>
+    <value>Sidetto requires administrator access</value>
   </data>
   <data name="HomeFailure" xml:space="preserve">
     <value>Could not connect. Open Activity log for details.</value>
   </data>
   <data name="HomeDenied" xml:space="preserve">
     <value>Windows declined the separate account connection. Try the main desktop account or check for Windows updates.</value>
+  </data>
+  <data name="HomeInitializationFailed" xml:space="preserve">
+    <value>Windows couldn’t start the child session. If this keeps happening, save your work and restart your PC before trying again.</value>
+  </data>
+  <data name="ChildInitializationFailed" xml:space="preserve">
+    <value>Windows accepted the connection but couldn’t initialize the child session (PreCreate, CsrConnected → EvCsrInitialized, 0x80070016).</value>
   </data>
   <data name="HomeLogAll" xml:space="preserve">
     <value>All</value>
@@ -3965,5 +4067,198 @@ To: {1}</value>
   </data>
   <data name="HomeAssistant" xml:space="preserve">
     <value>Assistant</value>
+  </data>
+  <data name="IndependentStartupHint" xml:space="preserve">
+    <value>Enter this separate account’s Windows password to load its startup apps without connecting to a child session. Sidetto won’t save the password you enter here.</value>
+  </data>
+  <data name="IndependentStartupScope" xml:space="preserve">
+    <value>Apps you turn off are skipped only in new child sessions. They still start when you sign in to Windows directly. Expand read-only items to see other entries and why they can’t be changed.</value>
+  </data>
+  <data name="IndependentTaskReadOnly" xml:space="preserve">
+    <value>Only this account’s own standard logon tasks can be changed</value>
+  </data>
+  <data name="IndependentStartupUnavailable" xml:space="preserve">
+    <value>You can only restore existing entries here. To change startup apps, open Sidetto on the main desktop and select Startup apps for this account.</value>
+  </data>
+  <data name="StartupToolAsUser" xml:space="preserve">
+    <value>Open Sidetto normally in the child session without running it as administrator.</value>
+  </data>
+  <data name="RestoreAllStartupApps" xml:space="preserve">
+    <value>Restore original settings</value>
+  </data>
+  <data name="RestoreAllStartupDetails" xml:space="preserve">
+    <value>Remove all Sidetto startup rules for this account and restore the original commands and shortcuts. Apps disabled in Windows will stay disabled. Apps already running will stay open.</value>
+  </data>
+  <data name="RestoringStartupApps" xml:space="preserve">
+    <value>Restoring original startup entries…</value>
+  </data>
+  <data name="StartupAppsRestored" xml:space="preserve">
+    <value>Original startup entries restored.</value>
+  </data>
+  <data name="StartupRestoreFailed" xml:space="preserve">
+    <value>Some startup entries could not be restored. Check {0}, then try again.</value>
+  </data>
+  <data name="AssistantLaunchFailed" xml:space="preserve">
+    <value>Could not open the child session assistant. Check the Sidetto installation.</value>
+  </data>
+  <data name="AssistantLinkLost" xml:space="preserve">
+    <value>Cannot confirm the connection to the main desktop. Try again after reconnecting.</value>
+  </data>
+  <data name="AssistantScreen" xml:space="preserve">
+    <value>{0}  ·  {1} × {2}</value>
+  </data>
+  <data name="AssistantSameAccount" xml:space="preserve">
+    <value>In Sidetto on the main desktop, select this account and open Startup apps.</value>
+  </data>
+  <data name="CredentialReadbackFailed" xml:space="preserve">
+    <value>Sidetto couldn't confirm that your password was saved. Enter it again and save it, or choose Connect once.</value>
+  </data>
+  <data name="CleanupWallpaperFailed" xml:space="preserve">
+    <value>Sidetto couldn't clear this account's wallpaper record.</value>
+  </data>
+  <data name="CleanupSaveFailed" xml:space="preserve">
+    <value>Sidetto couldn't save cleanup progress. Check the remaining items below.</value>
+  </data>
+  <data name="UninstallAppRunning" xml:space="preserve">
+    <value>Exit Sidetto before trying to uninstall again.</value>
+  </data>
+  <data name="UninstallCleanupWarning" xml:space="preserve">
+    <value>The following items remain from a previous account deletion:
+
+{0}
+
+Continue uninstalling? Choose No to stop and try again after resolving these issues.</value>
+  </data>
+  <data name="UninstallDeleteAccounts" xml:space="preserve">
+    <value>Also delete the following Windows accounts you created in Sidetto?
+
+{0}
+
+You won't be able to sign in to these accounts again. Personal folders will be kept, but encrypted files may become inaccessible.
+
+Choose No to keep the accounts, or Cancel to stop uninstalling.</value>
+  </data>
+  <data name="UninstallRemoved" xml:space="preserve">
+    <value>Deleted:
+{0}</value>
+  </data>
+  <data name="UninstallRemaining" xml:space="preserve">
+    <value>Not deleted by Sidetto:
+{0}</value>
+  </data>
+  <data name="UninstallManualRemoval" xml:space="preserve">
+    <value>Uninstallation stopped. Still want to remove an account yourself?
+
+Choose Yes to open Windows Settings → Accounts → Other users. Check the account and back up its files first. Windows may also delete personal files when removing an account.
+
+Choose No to go back. You can also keep the accounts when you uninstall Sidetto again.</value>
+  </data>
+  <data name="IndependentMouse" xml:space="preserve">
+    <value>Independent accounts use Windows Remote Desktop relative input. Choose it before connecting. Clipboard and mouse changes apply on the next connection.</value>
+  </data>
+  <data name="RemoteLogon" xml:space="preserve">
+    <value>Allow Remote Desktop sign-in</value>
+  </data>
+  <data name="RemoteLogonHint" xml:space="preserve">
+    <value>Some PCs require this to reconnect. This account may also be able to sign in to this PC through Windows Remote Desktop.</value>
+  </data>
+  <data name="RemoteLogonScope" xml:space="preserve">
+    <value>This adds the account to the local Remote Desktop Users group. If this PC accepts Remote Desktop connections, the account may also be able to sign in that way. It stays a standard user.</value>
+  </data>
+  <data name="RemoteLogonAdd" xml:space="preserve">
+    <value>Allow “{0}” to sign in through Remote Desktop?</value>
+  </data>
+  <data name="RemoteLogonRemove" xml:space="preserve">
+    <value>Remove “{0}” from the local Remote Desktop Users group?</value>
+  </data>
+  <data name="RemoteLogonRemoveHint" xml:space="preserve">
+    <value>The current child session will stay open. After you disconnect, this account may be unable to unlock it again.</value>
+  </data>
+  <data name="RemoteLogonAllow" xml:space="preserve">
+    <value>Allow sign-in</value>
+  </data>
+  <data name="RemoteLogonRevoke" xml:space="preserve">
+    <value>Remove from group</value>
+  </data>
+  <data name="RemoteLogonDenied" xml:space="preserve">
+    <value>Windows denied the sign-in type needed for “{0}” to unlock the child session. Allowing Remote Desktop sign-in may help.</value>
+  </data>
+  <data name="RemoteLogonPolicy" xml:space="preserve">
+    <value>“{0}” already belongs to Remote Desktop Users, but Windows denied the unlock. Ask your administrator to check which users Windows allows or denies Remote Desktop sign-in.</value>
+  </data>
+  <data name="RemoteLogonRetry" xml:space="preserve">
+    <value>Added to Remote Desktop Users. Disconnect, then reconnect with the same account. Programs in the child session will keep running.</value>
+  </data>
+  <data name="RemoteLogonExternal" xml:space="preserve">
+    <value>This membership was set outside Sidetto. Manage it in Windows.</value>
+  </data>
+  <data name="RemoteLogonPartial" xml:space="preserve">
+    <value>Group membership changed, but Sidetto could not verify or record the result. Check Remote Desktop Users in Windows.</value>
+  </data>
+  <data name="RemoteLogonUnavailable" xml:space="preserve">
+    <value>Could not verify Remote Desktop membership. Reopen this page to try again.</value>
+  </data>
+  <data name="RemoteLogonCreated" xml:space="preserve">
+    <value>The standard account was created. Check Remote Desktop sign-in under Sign-in &amp; account.</value>
+  </data>
+  <data name="IndependentMouseInstall" xml:space="preserve">
+    <value>Install Sidetto for all users to switch Game Mouse while connected.</value>
+  </data>
+  <data name="IndependentMouseLimited" xml:space="preserve">
+    <value>Relative mouse in a separate account can’t control apps running as administrator. Start the game normally, then turn on Relative mouse again.</value>
+  </data>
+  <data name="IndependentMouseLive" xml:space="preserve">
+    <value>You can switch Game Mouse at any time. Clipboard changes take effect the next time you connect.</value>
+  </data>
+  <data name="IndependentAgentInstall" xml:space="preserve">
+    <value>Open the installed copy of Sidetto to use shortcuts and automatically start the assistant in a separate account.</value>
+  </data>
+  <data name="IndependentStartupLoad" xml:space="preserve">
+    <value>Load startup apps</value>
+  </data>
+  <data name="IndependentStartupInstall" xml:space="preserve">
+    <value>Open the installed copy of Sidetto to manage this account’s startup apps from the main desktop.</value>
+  </data>
+  <data name="IndependentStartupPassword" xml:space="preserve">
+    <value>Enter this account’s Windows password. It’s used only for this request.</value>
+  </data>
+  <data name="IndependentStartupSaved" xml:space="preserve">
+    <value>Load startup apps uses this account’s saved password. You don’t need to connect to a child session.</value>
+  </data>
+  <data name="StartupUseOnce" xml:space="preserve">
+    <value>Enter a password for this visit</value>
+  </data>
+  <data name="StartupUseSaved" xml:space="preserve">
+    <value>Use the saved password instead</value>
+  </data>
+  <data name="IndependentStartupRetry" xml:space="preserve">
+    <value>Reload the startup apps.</value>
+  </data>
+  <data name="IndependentStartupRestoreFailed" xml:space="preserve">
+    <value>Some startup apps could not be restored. Try again from this account’s assistant.</value>
+  </data>
+  <data name="IndependentStartupNoProfile" xml:space="preserve">
+    <value>Windows hasn’t created a profile for this account yet. After the first sign-in, you can manage its startup apps here.</value>
+  </data>
+  <data name="IndependentAssistantHint" xml:space="preserve">
+    <value>When you connect with this account, the assistant opens in the lower-right corner of the child session. Select its tray icon to reopen it.</value>
+  </data>
+  <data name="AssistantReused" xml:space="preserve">
+    <value>Sent a request to the existing assistant in session {0}.</value>
+  </data>
+  <data name="IndependentStartupLogonService" xml:space="preserve">
+    <value>Windows Secondary Logon is unavailable. Startup apps for this account couldn’t be loaded.</value>
+  </data>
+  <data name="IndependentStartupLogonDenied" xml:space="preserve">
+    <value>Windows doesn’t allow local sign-in for this account. You can’t manage its startup apps from the main desktop.</value>
+  </data>
+  <data name="LoadStartupOnOpen" xml:space="preserve">
+    <value>Load automatically with the saved password when I open this page</value>
+  </data>
+  <data name="StartupAutoStopped" xml:space="preserve">
+    <value>Automatic loading is off. You can turn it back on after loading startup apps with the saved password.</value>
+  </data>
+  <data name="StartupPasswordUnavailable" xml:space="preserve">
+    <value>Sidetto couldn’t read the saved password for this account. Enter it here for this visit or save it again in Sign-in &amp; account.</value>
   </data>
 </root>

@@ -5,7 +5,7 @@ using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App.Tests;
 
-internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
+internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector, IRemoteLogon
 {
     public LoginAccount Desktop { get; } = new("Lin", "desktop-id", "test");
     public List<LoginAccount> Accounts { get; } = [];
@@ -20,7 +20,23 @@ internal sealed class FakeAccounts : ILocalAccounts, ISessionInspector
     internal static SessionSnapshot Main => new(new(1), SessionConnectionState.Active, false, DateTimeOffset.UtcNow) { IsLocked = false };
     internal static SessionSnapshot Child => new(new(5), SessionConnectionState.Disconnected, true, DateTimeOffset.UtcNow) { IsLocked = true };
     public SessionSnapshot GetCurrentSession() => Main;
-    public SessionSnapshot? TryGetChildSession() => ChildSid == null ? null : Child;
+    internal SessionSnapshot Snapshot = Child;
+    public SessionSnapshot? TryGetChildSession() => ChildSid == null ? null : Snapshot;
+    internal RemoteLogonState RemoteState;
+    internal bool RefuseRemote, UnreadableRemote;
+    internal List<(string Sid, SessionId? Child, bool Enabled)> RemoteChanges { get; } = [];
+
+    /// <summary>模拟成员状态和无法读组的情况，不查询当前电脑。</summary>
+    public RemoteLogonState ReadRemoteLogon(LoginAccount account) =>
+        UnreadableRemote ? throw new InvalidOperationException() : RemoteState;
+
+    /// <summary>只记录来自测试界面的授权操作。</summary>
+    public RemoteLogonState SetRemoteLogon(LoginAccount account, SessionId? expectedChild, bool enabled)
+    {
+        RemoteChanges.Add((account.Sid, expectedChild, enabled));
+        if (RefuseRemote) throw new InvalidOperationException(UiText.LocalChanged);
+        return RemoteState = enabled ? RemoteLogonState.Managed : RemoteLogonState.Off;
+    }
     public bool IsChildSessionsEnabled() => true;
     public bool Exists(string name) => name.Equals("Taken", StringComparison.OrdinalIgnoreCase) || Accounts.Any(a => a.Name == name);
     public bool IsAdministrator(LoginAccount account) => account.Sid == InvalidSid ? throw new InvalidOperationException() : Admins.Contains(account.Sid);

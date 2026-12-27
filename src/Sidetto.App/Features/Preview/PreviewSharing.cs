@@ -35,23 +35,23 @@ internal sealed class PreviewSharing : IDisposable
     }
 
     /// <summary>切换账户只回填开关和下次连接参数，不触发保存或访问播放设备。</summary>
-    internal void SetPreferences(IPreviewPreferences preferences, bool separate)
+    internal void SetPreferences(IPreviewPreferences preferences, bool blocked)
     {
         _preferences = preferences;
         _mute.CheckedChanged -= ChangeMute;
         try { _mute.Checked = preferences.Muted; }
         finally { _mute.CheckedChanged += ChangeMute; }
-        SetSeparate(separate);
+        SetClipboardBlocked(blocked);
     }
 
     /// <summary>切换账户时只更新控件和下次重定向参数，不覆盖主桌面偏好。</summary>
-    internal void SetSeparate(bool separate)
+    internal void SetClipboardBlocked(bool blocked)
     {
         _clipboard.CheckedChanged -= ChangeClipboard;
         try
         {
-            _clipboard.Enabled = !separate;
-            _clipboard.Checked = _preview.ShareClipboard = !separate && _preferences.ShareClipboard;
+            _clipboard.Enabled = !blocked;
+            _clipboard.Checked = _preview.ShareClipboard = !blocked && _preferences.ShareClipboard;
         }
         finally { _clipboard.CheckedChanged += ChangeClipboard; }
     }

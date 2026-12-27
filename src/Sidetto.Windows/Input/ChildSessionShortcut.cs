@@ -17,7 +17,12 @@ public static class ChildSessionShortcut
 
     /// <summary>一次订阅一到三个不同的组合。就绪回调列出实际注册成功的组合，按键回调只通知其中的一项。</summary>
     public static Task ListenManyAsync(SessionId target, IReadOnlyList<Keys> shortcuts, Action<Keys> pressed,
-        Action<IReadOnlyList<Keys>> ready, CancellationToken token)
+        Action<IReadOnlyList<Keys>> ready, CancellationToken token) =>
+        ListenManyAsync(target, shortcuts, pressed, ready, token, null);
+
+    /// <summary>独立账户必须携带本次核验目标，注册失败时不得以主桌面账户重试。</summary>
+    internal static Task ListenManyAsync(SessionId target, IReadOnlyList<Keys> shortcuts, Action<Keys> pressed,
+        Action<IReadOnlyList<Keys>> ready, CancellationToken token, IndependentSessionTarget? independent)
     {
         if (shortcuts.Count is < 1 or > 3 || shortcuts.Contains(Keys.None) ||
             shortcuts.Distinct().Count() != shortcuts.Count)
@@ -26,7 +31,7 @@ public static class ChildSessionShortcut
         return Task.Run(async () =>
         {
             WindowsChildSessionProcessLauncher.ValidateTargetChildSession(new WindowsSessionInspector(), target);
-            await new WindowsTaskSchedulerChildSessionProcessStarter().ListenShortcutAsync(target, snapshot, pressed, ready, token);
+            await new WindowsTaskSchedulerChildSessionProcessStarter().ListenShortcutAsync(target, snapshot, pressed, ready, token, independent);
         }, token);
     }
 }

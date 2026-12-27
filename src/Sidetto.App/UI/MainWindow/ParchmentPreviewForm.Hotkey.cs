@@ -6,7 +6,7 @@ using Sidetto.Input;
 
 namespace Sidetto.App;
 
-internal sealed partial class ParchmentPreviewForm
+internal sealed partial class ParchmentPreviewForm : IMessageFilter
 {
     private sealed class Shortcut(int index, string name, Func<Keys> read, Func<Keys, bool> save, Action run)
     {
@@ -64,12 +64,30 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>每次创建窗口句柄时重新注册。发生冲突时保留用户偏好，并允许在设置中改键。</summary>
     private void RegisterSettingsHotkey()
     {
+        if (_accountHome) Application.AddMessageFilter(this);
         foreach (var item in _shortcuts)
         {
             item.Unavailable = !item.Registration.TryBind(Handle, item.Read());
             if (item.Unavailable) AppendLog(string.Format(UiText.ChangeShortcut, item.Name), LogLevel.Warning);
         }
         RefreshHotkeyCaption();
+    }
+
+    /// <summary>未安装的副本保留本进程能收到的组合。安装版和主桌面账户共用子会话订阅，避免重复触发。</summary>
+    bool IMessageFilter.PreFilterMessage(ref Message message)
+    {
+        if (message.Msg is not (0x0100 or 0x0104) || !_access.Independent || _independentAgentInstalled || !_desktopReady ||
+            _recording != null || _modeDialogOpen || !HasPreviewFocus() ||
+            _connection.Current is not { Active: true, WatchRequested: false, Watching: false } active ||
+            !_accounts.Access.Independent || _accounts.Selected != _connectingAccount ||
+            _previewPanel.PreviewControl.DisconnectPending || _previewPanel.PreviewControl.VerifiedConnectionTarget != _accounts.Existing ||
+            !_connection.CanOperate(active.Id, _accounts.Binding)) return false;
+        Keys chord = (Keys)(int)message.WParam | ModifierKeys;
+        var item = _shortcuts.FirstOrDefault(entry => entry.Active != Keys.None && entry.Active == chord);
+        if (item == null) return false;
+        // WM_KEYDOWN / WM_SYSKEYDOWN 第 30 位表示按住连发。与全局热键的 MOD_NOREPEAT 一致。
+        if ((message.LParam.ToInt64() & (1L << 30)) == 0) InvokeShortcut(item);
+        return true;
     }
 
     /// <summary>显示当前注册或录入状态，避免让失败的快捷键看起来已经可用。</summary>
@@ -86,6 +104,8 @@ internal sealed partial class ParchmentPreviewForm
             string value = error ?? (recording ? UiText.PressShortcut : chord);
             string? detail = recording ? warning : item.Unavailable ? UiText.ShortcutTakenHint : _childShortcut.Error;
             string hint = error == null ? UiText.ShortcutTip : string.Format(UiText.Detail, chord, detail ?? error);
+            if (error == null && !recording && _access.Independent && !_independentAgentInstalled)
+                hint += "\n" + UiText.IndependentAgentInstall;
             item.Row.SetEditableValue(value, error != null ? StatusErr : PaperFieldSurface.EditableInk, hint);
             _commandHints.SetToolTip(item.Row, hint);
         }

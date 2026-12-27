@@ -68,7 +68,8 @@ internal sealed class SettingsList : TableLayoutPanel, ISettingsRowHost
         while (row.Parent is { } parent && parent != this) row = parent;
         if (row.Parent != this) return;
         row.Invalidate();
-        var next = GetChildAtPoint(new Point(row.Left + row.Width / 2, row.Bottom));
+        // 隐藏的条件行可能仍占用原来的窗口坐标，分隔线属于下一条可见行。
+        var next = GetChildAtPoint(new Point(row.Left + row.Width / 2, row.Bottom), GetChildAtPointSkip.Invisible);
         next?.Invalidate(new Rectangle(0, 0, next.Width, LogicalToDeviceUnits(1)));
     }
 
@@ -77,7 +78,7 @@ internal sealed class SettingsList : TableLayoutPanel, ISettingsRowHost
     {
         if (row.Top <= 0 || fill != PaperFieldSurface.Paper) return;
         Point above = new(row.Left + row.Width / 2, row.Top - 1);
-        Control? previous = GetChildAtPoint(above);
+        Control? previous = GetChildAtPoint(above, GetChildAtPointSkip.Invisible);
         if (previous == null || (previous.Enabled && previous.Bounds.Contains(PointToClient(MousePosition)))) return;
         int inset = LogicalToDeviceUnits(PaperFieldSurface.TextInset);
         using SolidBrush rule = new(Color.FromArgb(226, 216, 197));

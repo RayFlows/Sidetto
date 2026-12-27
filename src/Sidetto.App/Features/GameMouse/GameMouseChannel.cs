@@ -2,16 +2,15 @@
  * 文件职责：组合 Windows 库的子会话鼠标代理与当前桌面的原始鼠标捕获。
  * 边界约定：仅在远端隐藏指针时补发相对移动；菜单中的自由指针仍由 RDP 定位。
  */
-using Sidetto.Core.Sessions;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.App;
 
 /// <summary>一个连接独占一组输入资源，临时释放光标不终止远端代理。</summary>
-internal sealed class GameMouseChannel(SessionId target) : IGameMouseChannel
+internal sealed class GameMouseChannel(SessionInputTarget target) : IGameMouseChannel
 {
     private readonly PreviewMouseCapture _capture = new();
-    internal ChildMouseRelay Relay { get; } = new(target, onlyWhenCursorHidden: true);
+    internal ChildMouseRelay Relay { get; } = new(target.Session, onlyWhenCursorHidden: true, target.Agent());
     public Task Ready => Relay.Ready;
     public Task Completion => Relay.Completion;
 

@@ -42,7 +42,7 @@ public sealed class UserDataMigrationTests
         oldUpdates.Skip("0.3.0-beta.5");
         oldUpdates.SetDownloadSource(false);
         oldUpdates.AcknowledgeNotice(638710000000000000L);
-        StartupElevation.SetEnabled(Old, false);
+        using (var old = Registry.CurrentUser.CreateSubKey(Old)) old.SetValue("RequestAdministratorOnStartup", 0);
         AssistantPreferences.WriteAllowRestore(Old, false);
         AssistantPreferences.WriteEnabled(Old, false);
         using (var key = Registry.CurrentUser.CreateSubKey(Old))
@@ -63,7 +63,7 @@ public sealed class UserDataMigrationTests
         Assert.AreEqual(27, current.ValueCount);
         Assert.AreEqual("""{"Width":1728,"Height":972}""", current.GetValue("WindowSize"));
         Assert.AreEqual(1, current.GetValue("WatchModeHotkey"));
-        Assert.IsFalse(StartupElevation.IsEnabled(New));
+        Assert.AreEqual(0, current.GetValue("RequestAdministratorOnStartup"));
         Assert.AreEqual(new AssistantPreferences(false, false), AssistantPreferences.Read(New));
         var updates = new UpdatePreferences(New);
         Assert.IsFalse(updates.CheckOnStartup());
@@ -114,15 +114,15 @@ public sealed class UserDataMigrationTests
     [TestMethod]
     public void ReadOnlySourcePreservesAdministratorChoiceBeforeAndAfterCopy()
     {
-        StartupElevation.SetEnabled(Old, false);
-        Assert.IsFalse(StartupElevation.ReadPreference(New, Old));
+        using (var old = Registry.CurrentUser.CreateSubKey(Old)) old.SetValue("RequestAdministratorOnStartup", 0);
         using var previous = Registry.CurrentUser.OpenSubKey(Old)!;
         using var current = Registry.CurrentUser.CreateSubKey(New);
         UserDataMigration.CopySettings(previous, current);
-        Assert.IsFalse(StartupElevation.IsEnabled(New));
-        Assert.IsFalse(StartupElevation.IsEnabled(Old));
-        StartupElevation.SetEnabled(New, true);
-        Assert.IsTrue(StartupElevation.ReadPreference(New, Old));
+        Assert.AreEqual(0, current.GetValue("RequestAdministratorOnStartup"));
+        Assert.AreEqual(0, previous.GetValue("RequestAdministratorOnStartup"));
+        current.SetValue("RequestAdministratorOnStartup", 1);
+        UserDataMigration.CopySettings(previous, current);
+        Assert.AreEqual(1, current.GetValue("RequestAdministratorOnStartup"));
     }
 
     [TestMethod]

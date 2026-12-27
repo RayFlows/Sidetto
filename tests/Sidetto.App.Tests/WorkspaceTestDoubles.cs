@@ -185,25 +185,25 @@ internal sealed class FakeSharedWorkspaceService : ISharedWorkspaceService
         return Task.FromResult(SwitchWithoutMigrationResult);
     }
 
-    public Task<WorkspaceDropPlan> PlanDropAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+    public Task<WorkspaceDropPlan> PlanDropAsync(WorkspaceDropRequest request, CancellationToken cancellationToken = default)
     {
-        Calls.Add("PlanDrop:" + string.Join("|", paths));
+        Calls.Add($"PlanDrop:{request.Mode}:" + string.Join("|", request.Paths));
         if (DropPlans.Count > 0)
         {
             var plan = DropPlans.Dequeue();
             IgnoreResult = plan.Selection.Ignored;
             return Task.FromResult(plan);
         }
-        return Task.FromResult(new WorkspaceDropPlan(new WorkspaceDropSelection(paths, false, null), [], [], 0, 0, null));
+        return Task.FromResult(new WorkspaceDropPlan(new WorkspaceDropSelection(request.Paths, false, null), [], [], 0, 0, null));
     }
 
-    public Task<WorkspaceDropResult> ImportDroppedAsync(IReadOnlyList<string> paths, WorkspaceConflictChoice conflicts,
+    public Task<WorkspaceDropResult> ImportDroppedAsync(WorkspaceDropRequest request, WorkspaceConflictChoice conflicts,
         IProgress<WorkspaceProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Drop:{conflicts}:{string.Join("|", paths)}");
-        progress?.Report(new WorkspaceProgress(UiText.WorkspacePhaseMoving, 1, 1, 0, 0, paths.FirstOrDefault() ?? ""));
+        Calls.Add($"Drop:{request.Mode}:{conflicts}:{string.Join("|", request.Paths)}");
+        progress?.Report(new WorkspaceProgress(UiText.WorkspacePhaseMoving, 1, 1, 0, 0, request.Paths.FirstOrDefault() ?? ""));
         var result = DropResults.Count > 0 ? DropResults.Dequeue()
-            : new WorkspaceDropResult(WorkspaceTransferOutcome.Succeeded, paths.Count, 0, [], [], null, false);
+            : new WorkspaceDropResult(WorkspaceTransferOutcome.Succeeded, request.Paths.Count, 0, [], [], null, false);
         return Task.FromResult(result);
     }
 

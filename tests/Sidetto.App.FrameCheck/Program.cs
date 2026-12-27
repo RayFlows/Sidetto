@@ -16,6 +16,10 @@ namespace Sidetto.App.FrameCheck;
 
 internal static class Program
 {
+    /// <summary>只在使用临时目录的测试中等待日志句柄释放，包括断言中断后由 using 关闭窗口的情形。</summary>
+    internal static void DrainLogOnDispose(ParchmentPreviewForm window) =>
+        window.Disposed += (_, _) => window.CompleteLogging().GetAwaiter().GetResult();
+
     /// <summary>为专门测内侧抽屉的用例模拟靠右停放。三种入口和自动换边另用真实屏幕工作区验收。</summary>
     internal static Rectangle RightEdge(Rectangle bounds)
     {
@@ -59,7 +63,11 @@ internal static class Program
         if (args is ["--live-uu", var child, var runKey] && uint.TryParse(child, out uint childId) &&
             childId is > 0 and < uint.MaxValue && Guid.TryParseExact(runKey, "N", out var uuRun))
             return UuRecoveryCheck.Run(new SessionId(childId), uuRun);
-        if (args is ["--rdp-activity-log"]) return SettingsInteractionCheck.CheckRdpActivityLog();
+        if (args is ["--rdp-activity-log"])
+        {
+            int classic = SettingsInteractionCheck.CheckRdpActivityLog();
+            return classic != 0 ? classic : AccountHomeCheck.CheckConnectionScenarios(activityLog: true);
+        }
         if (args is ["--home-session", var homeImage]) return SettingsInteractionCheck.CheckHomeSession(homeImage);
         if (args is ["--account-home", var accountImage]) return AccountHomeCheck.Run(accountImage);
         if (args is ["--account-home-live"]) return AccountHomeCheck.Run("", interactive: true);
@@ -74,9 +82,9 @@ internal static class Program
         if (args is ["--settings-hotkey"]) return HotkeyInteractionCheck.Run();
         if (args is ["--shortcut-feedback", var feedbackImage]) return ShortcutFeedbackCheck.Run(feedbackImage);
         if (args is ["--live-watch"]) return LiveInputSwitchCheck.RunWatch(null);
-        if (args is ["--live-sharing"]) return LiveInputSwitchCheck.RunSharing(null);
-        if (args is ["--live-sharing", var childNumber] && uint.TryParse(childNumber, out uint existing) && existing > 0)
-            return LiveInputSwitchCheck.RunSharing(new SessionId(existing));
+        if (args is ["--live-sharing" or "--live-clipboard"]) return LiveInputSwitchCheck.RunSharing(null, args[0] == "--live-sharing");
+        if (args is ["--live-sharing" or "--live-clipboard", var childNumber] && uint.TryParse(childNumber, out uint existing) && existing > 0)
+            return LiveInputSwitchCheck.RunSharing(new SessionId(existing), args[0] == "--live-sharing");
         if (args is ["--sharing-target", var number, var operation, var marker] &&
             int.TryParse(number, out int actual) && Guid.TryParseExact(marker, "N", out var test))
             return LiveInputSwitchCheck.SharingTarget(actual, operation, test);
@@ -139,7 +147,14 @@ internal static class Program
             args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
         long buildStart = Stopwatch.GetTimestamp();
         string preferenceKey = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
-        using ParchmentPreviewForm window = new(vault, logDirectory, folder => { openedFolder = folder; folderOpenCount++; },
+        // 让 1080p 的基本会话也能分别测到缩小和放大，只修改本轮临时设置。
+        if (liveAdaptive && work.Height < 1300)
+        {
+            var display = new PreviewPreferences(preferenceKey);
+            if (!display.SaveDisplay(new(new(1280, 720), display.Display.ScalingMode, true), custom: false))
+                throw new InvalidOperationException("无法设置缩放验收分辨率。");
+        }
+        using ParchmentPreviewForm window = new(vault, logDirectory, folder => { openedFolder = folder; Interlocked.Increment(ref folderOpenCount); },
             pollSessions: !wingResize && !entryStyles && !homeLayout && !drawerLayout && !captionButtons && args is not ["--connected-resize"], sessionInspector: firstUse,
             enableChildSessions: firstUse is null ? null : firstUse.EnableAsync, settingsKey: preferenceKey,
             localAccounts: simulatedAccount ? new FrameAccounts() : null, registerDesktopKeys: !simulatedAccount,
@@ -206,6 +221,9 @@ internal static class Program
                 window.Location = new Point(work.Left + (work.Width - window.Width) / 2, work.Top + (work.Height - window.Height) / 2);
                 Settle();
                 int result = SettingsInteractionCheck.Run(window, firstUse!, args.ElementAtOrDefault(1));
+                if (!SpinWait.SpinUntil(() => Volatile.Read(ref folderOpenCount) >= 2, 3000))
+                    throw new InvalidOperationException("等待两个日志目录入口完成超时。");
+                window.CompleteLogging().GetAwaiter().GetResult();
                 if (folderOpenCount != 2 || openedFolder != logDirectory ||
                     !File.ReadAllText(Directory.GetFiles(logDirectory, "*.log").Single()).Contains("测试日志"))
                     throw new InvalidOperationException("气泡链接与本次日志写入目录不符，或日志未写入。");

@@ -39,6 +39,8 @@ internal sealed record ConnectionProfile
     public bool Muted { get; init; } = true;
     public bool ShareClipboard { get; init; } = true;
     public bool GameMouse { get; init; }
+    public bool AutomaticAssistant { get; init; } = true;
+    public bool LoadStartupOnOpen { get; init; }
 
     [JsonIgnore]
     internal ChildSessionPreviewSettings Display => new(new(Width, Height), ScalingMode, KeepAspect);
