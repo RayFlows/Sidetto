@@ -15,11 +15,9 @@
 
 Sidetto uses an RDP loopback connection to open a local Windows child session in a regular window. Run your scripts inside that window and keep using the rest of your desktop as usual.
 
-![Environment checks with Advanced settings open](./images/home.png)
+![Sidetto main window with the main desktop account selected, showing options to connect to a child session, use View-only mode or open Account settings](./images/home.png)
 
 If you've ever switched to a chat window to reply to a message and had a script start typing into it, you'll know why we built Sidetto. We wanted scripts to be able to capture windows, click and type without taking over the mouse or stealing focus, all without running a virtual machine.
-
-![Opening Advanced settings in Sidetto, checking the scaling options and setting a custom resolution](./images/sidetto-tour.gif)
 
 ## What can I do with Sidetto?
 
@@ -64,8 +62,10 @@ If Sidetto opens in Chinese after an upgrade, go to **通用设置 → 语言 / 
 
 1. Open Sidetto on the main desktop and approve the Windows prompt. **Sidetto needs administrator access under your current Windows account.** If you cancel or use a different administrator account, the main window won't open.
 2. Open System check (环境检查). If Child sessions (子会话功能) shows Disabled (未启用), click Enable (启用子会话).
-3. Sidetto uses the main desktop account by default. You can also select Add separate account (添加独立账户) to create an administrator or a standard user. Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter that account's **Windows password** and click Save credentials (保存凭据) if you want Sidetto to remember it. A Windows Hello PIN won't work here. Repeated failures can lock your account.
+3. Sidetto uses the main desktop account by default. You can also select Add separate account (添加独立账户) to give the child session its own app settings and sign-ins. Each main desktop account can create up to two separate accounts: one administrator account and one standard account. Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter that account's **Windows password** and click Save credentials (保存凭据) if you want Sidetto to remember it. A Windows Hello PIN won't work here. Repeated failures can lock your account.
 4. Return to Desktop (桌面) and click Connect to a child session (连接子会话). When the second desktop appears, open your script and the app it controls there.
+
+Separate accounts have their own connection settings, app settings and sign-ins. To let tools in the child session work on an existing project, open Shared workspace (共享工作区) on the home screen and choose the project folder. If access is missing, Sidetto lists the folder and the accounts that need access before asking you to approve; those accounts can then read, edit and delete files in the folder. You can also drag files or folders into the shared workspace and choose to copy or move them.
 
 Once Sidetto is installed, the assistant opens by default when you connect with either type of account. Open Sidetto again inside the child session to bring it back without another administrator prompt. You can turn this off under Account settings → Assistant. With the focus inside a child session app, the default shortcuts are Ctrl + Alt + S for settings, Ctrl + Alt + W for View-only mode and Ctrl + Alt + G for Relative mouse.
 
@@ -77,7 +77,7 @@ After a separate account's first sign-in, you can manage its personal startup ap
 ## Q&A
 
 1. **Will the programs in the session close when I close the Sidetto window?**\
-   Once the child desktop is ready, closing its window only hides it. Click Enter session (进入子会话) on the home screen to return. When closing the main window, choose Keep session and exit (保留子会话并退出) to leave programs running, then click Reconnect (重新连接) the next time you open Sidetto. Sign out and exit (注销并退出) closes all programs in the child session and discards unsaved work. Cancel keeps Sidetto open.
+   When you close the session window, Sidetto asks what to do by default. Choose Hide window (隐藏窗口) to keep the connection and the apps running; click Enter session (进入子会话) on the home screen to return. Choose Disconnect (断开连接) to keep the session and its apps running for later, or Sign out to close all apps in the child session. Unsaved work is lost when you sign out. If you close the home screen while a child session is retained, choose Keep session and exit (保留子会话并退出) to leave it running, or Sign out and exit (注销并退出) to close its apps. Cancel keeps Sidetto open.
 
 2. **Do I have to enter my password every time?**\
    Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter your Windows password and select Save credentials (保存凭据). Even if you normally sign in with a PIN, enter your account password here. Sidetto stores each account's credentials separately in the current user's Windows Credential Manager. Uninstalling keeps accounts and credentials by default. If you choose to delete a separate account, Sidetto also removes its saved credentials.
@@ -102,6 +102,9 @@ After a separate account's first sign-in, you can manage its personal startup ap
 
 9. **UU Remote or ToDesk connected to the child session. How do I get back to the main desktop?**\
    With the main desktop account, click Switch to main desktop… (恢复主桌面…) under UU Remote or ToDesk in the child session assistant. Scripts may pause during the switch. The remote device can then control your main desktop. For automatic recovery, go to Account settings → Assistant. See [Remote connections and the main desktop](./docs/remote-desktop.md) (in Chinese). Remote recovery isn't available for separate accounts.
+
+10. **Q: What are the limits of a separate account, and what should I know before deleting one?**\
+    **A:** A separate account has its own app settings and sign-ins, but it's not a sandbox; don't use it to run untrusted programs. On some PCs, Windows may still refuse separate-account sign-in, and remote recovery is available only with the main desktop account. If a standard account can't unlock its session after you disconnect, try Allow Remote Desktop sign-in under Account settings → Sign-in & account. Before deleting a separate account, save your work and sign out of its child session, then use Manage account under Account settings → Sign-in & account. Deleting it removes the Windows account and the password Sidetto saved for it, but keeps the user folder; encrypted files may no longer be accessible, so back them up first. Uninstalling keeps separate accounts by default and also offers to delete them.
 
 > P.S. Some issues come from Windows RDP itself. Feel free to discuss solutions in [Issues](https://github.com/RayFlows/Sidetto/issues). [BetterGI](https://github.com/babalae/better-genshin-impact)'s desktop clone feature was a big inspiration for this project. We wanted to use it with other apps too, so we built a standalone tool. You may also find answers in [BetterGI's desktop clone documentation](https://www.bettergi.com/feats/command/session.html) or [the related BetterGI issues](https://github.com/babalae/better-genshin-impact/issues?q=is%3Aissue%20label%3A%E6%A1%8C%E9%9D%A2%E5%88%86%E8%BA%AB). Thanks to the BetterGI team. We love your scripts!
 
