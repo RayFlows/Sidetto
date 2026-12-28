@@ -31,7 +31,7 @@ If you've ever switched to a chat window to reply to a message and had a script 
    Set the child session's resolution once before connecting. Your main desktop keeps its usual resolution.
 
 4. **AI tools such as Codex with Computer Use take over your mouse and browser.**\
-   Open the tool and the browser it controls in the child session so you can keep using your mouse on the main desktop. If both desktops use the same browser profile, the browser may only open in one session. See [#25](https://github.com/RayFlows/Sidetto/issues/25).
+   Open the tool and the browser it controls in the child session so you can keep using your mouse on the main desktop. If both desktops use the same browser profile, the browser may only open in one session. See [#46](https://github.com/RayFlows/Sidetto/issues/46).
 
 #### ▶︎ If you've used Windows child sessions before, you may have run into these issues
 
@@ -98,7 +98,7 @@ After a separate account's first sign-in, you can manage its personal startup ap
    Open Activity log (活动日志) in the sidebar. For the log files, hover over the information icon next to the filters and click Open log folder in the tooltip.
 
 8. **Why does my browser open on the main desktop when I launch it in the child session?**\
-   Some browsers only let one session use a given profile at a time. This can also affect tools such as Codex with Computer Use. See [#25](https://github.com/RayFlows/Sidetto/issues/25).
+   Some browsers only let one session use a given profile at a time. This can also affect tools such as Codex with Computer Use. See [#46](https://github.com/RayFlows/Sidetto/issues/46).
 
 9. **UU Remote or ToDesk connected to the child session. How do I get back to the main desktop?**\
    With the main desktop account, click Switch to main desktop… (恢复主桌面…) under UU Remote or ToDesk in the child session assistant. Scripts may pause during the switch. The remote device can then control your main desktop. For automatic recovery, go to Account settings → Assistant. See [Remote connections and the main desktop](./docs/remote-desktop.md) (in Chinese). Remote recovery isn't available for separate accounts.
