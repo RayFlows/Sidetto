@@ -56,12 +56,17 @@ public sealed class ChildSessionPreviewControl : AxHost
     private SessionId? _connectionTarget;
     private SessionId? _expectedConnectionTarget;
     private RdpPreviewNotice? _lastNotice;
+    private RemoteDesktopDisplay? _display;
 
     /// <summary>在控件所属 UI 线程报告连接进度。每次连接重新开始记录，相邻相同的通知只发一次。</summary>
     public event Action<RdpPreviewNotice>? ConnectionNotice;
 
     /// <summary>本次连接已经核对的子会话编号，用于宿主在确认注销时比对目标。新连接会清除旧编号。</summary>
     public SessionId? VerifiedConnectionTarget => _connectionTarget;
+
+    /// <summary>只向已经核验本轮子会话的宿主提供桌面尺寸。登录界面、断开中及旧目标都不能使用。</summary>
+    internal RemoteDesktopDisplay? DisplayFor(SessionId child) =>
+        LoginCompleted && !DisconnectPending && FatalError == null && _connectionTarget == child ? _display : null;
 
     /// <summary>本次连接最后一次 OnLogonError 通知的原始值。该事件也能表示登录进度，零同样是有效通知。</summary>
     public int? LastLogonNotice { get; private set; }
@@ -696,6 +701,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         TryClearRdpPassword();
         if (GetOcx() is { } control)
         {
+            StopTrackingDisplay(control);
             ComEventsHelper.Remove(control, RdpEventsId, 1, (Action)OnConnecting);
             ComEventsHelper.Remove(control, RdpEventsId, 2, (Action)OnConnected);
             ComEventsHelper.Remove(control, RdpEventsId, 3, (Action)OnLoginComplete);
@@ -706,6 +712,30 @@ public sealed class ChildSessionPreviewControl : AxHost
 
         _isPrepared = false;
         base.DetachSink();
+    }
+
+    /// <summary>每次 Connect 单独绑定尺寸通知。旧委托即使迟到，也只能写回旧连接的记录。</summary>
+    private void TrackDisplay(object control)
+    {
+        StopTrackingDisplay(control);
+        _display = new(_settings.Resolution, () => RemoteMonitorBounds.Read(GetActiveXOrThrow()));
+        try { ComEventsHelper.Combine(control, RdpEventsId, 12, (Action<int, int>)_display.OnSizeChange); }
+        catch (Exception ex) when (ex is COMException or InvalidComObjectException or InvalidCastException or ArgumentException)
+        {
+            // 尺寸通知仅用于诊断。控件不支持时仍可连接，桌面就绪后直接读取远端显示器边界。
+        }
+    }
+
+    /// <summary>在复用或销毁控件时撤回上次的尺寸通知。</summary>
+    private void StopTrackingDisplay(object control)
+    {
+        if (_display == null) return;
+        try { ComEventsHelper.Remove(control, RdpEventsId, 12, (Action<int, int>)_display.OnSizeChange); }
+        catch (Exception ex) when (ex is COMException or InvalidComObjectException or InvalidCastException or ArgumentException)
+        {
+            // 连接点已经释放时仍需丢弃旧桌面。
+        }
+        _display = null;
     }
 
     /// <summary>报告控件进入连接阶段，独立于宿主调用 Connect 的时刻。</summary>
@@ -727,6 +757,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     /// </summary>
     private void OnLoginComplete()
     {
+        if (!LoginCompleted) _display?.OnLoginComplete();
         LoginCompleted = true;
         TryClearRdpPassword();
         ReportNotice(new(RdpPreviewEvent.LoginComplete));
@@ -857,6 +888,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             // 新连接直到宿主重新施加之前都不处于阻断状态。
             _inputBlocked = false;
             LastInputBlockFailure = null;
+            TrackDisplay(GetActiveXOrThrow());
             ConfigureLogonCredentials(GetActiveXOrThrow(), credentials);
 
             InvokeComMethod(GetActiveXOrThrow(), "Connect");

@@ -6,6 +6,14 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
+    private readonly DesktopResolutionCheck _resolutionCheck;
+
+    /// <summary>主桌面账户、独立账户和观看模式都只核对已登录、已解锁且归属一致的本次连接。</summary>
+    private RemoteDesktopDisplay? VerifiedDisplay(SessionId child) =>
+        _desktopReady && _accounts.Access.Verified && _connection.Current is { } request &&
+        request.Target.Child == child && _connection.CanOperate(request.Id, _accounts.Binding)
+            ? _previewPanel.PreviewControl.DisplayFor(child) : null;
+
     /// <summary>取消自动重连，只断开预览，保留子会话和其中的程序。</summary>
     private void DisconnectPreview(object? sender, EventArgs e)
     {
@@ -216,6 +224,8 @@ internal sealed partial class ParchmentPreviewForm
                 _accounts.Problem == null && !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
             SwitchMainView(prev);
             _coordinator.Observe(observedRequest, child, verified && _desktopReady, _watching && _watchGuard);
+            if (verifiedTarget is { } target && _connection.Current?.Id == observedRequest)
+                _resolutionCheck.Observe(target);
             // 首次登录的请求在 Observe 中才绑定实际会话号，随后才能为该请求启动鼠标代理。
             if (!disconnected) SyncGameMouse();
             if (_connection.Current is { Active: false } && !_awaitingReconnect) _pendingWatchRecovery = false;
