@@ -2543,6 +2543,15 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="ChildDesktopReady" xml:space="preserve">
     <value>子会话 {0} 的 Windows 桌面已就绪。</value>
   </data>
+  <data name="ChildResolutionVerified" xml:space="preserve">
+    <value>子会话分辨率为 {0}，与所选分辨率一致。</value>
+  </data>
+  <data name="ChildResolutionUnknown" xml:space="preserve">
+    <value>已请求 {0}，暂时无法确认子会话的实际分辨率。</value>
+  </data>
+  <data name="ChildResolutionMismatch" xml:space="preserve">
+    <value>所选 {0}×{1}&#10;实际 {2}×{3}</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>已核验目标子会话 {0}</value>
   </data>

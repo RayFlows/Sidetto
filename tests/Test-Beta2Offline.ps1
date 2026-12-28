@@ -13,7 +13,7 @@ $cases = @{
         'ActivityLogTests.', 'ArchitectureTests.', 'AssistantPreferencesTests.', 'AssistantHandoffTests.', 'ChildConnectionFailureTests.',
         'SettingsComboBoxTests.ClosedSelectorScrollsPageWithoutChangingSelection',
         'ChildSessionProofTests.', 'CredentialConnectionGuideTests.', 'CredentialSaveCheckTests.', 'DesktopInstanceTests.',
-        'DisplayLanguageTests.', 'IndependentAccountUninstallerTests.', 'IndependentStartupRestoreTests.', 'IndependentTaskRestoreTests.',
+        'DisplayLanguageTests.', 'DesktopResolutionCheckTests.', 'IndependentAccountUninstallerTests.', 'IndependentStartupRestoreTests.', 'IndependentTaskRestoreTests.',
         'InstallationDirectoryTests.', 'InstallationRepairTests.', 'ParentDisconnectWatchTests.', 'PreviewCloseTests.',
         'PreviewInputLifecycleTests.', 'PreviewMouseCaptureTests.', 'PreviewPreferencesTests.', 'ReleaseUpdateFeedTests.',
         'RemoteAppIconTests.', 'RemoteAppInstallationsTests.', 'RemoteControlTests.', 'SessionAccountsTests.',

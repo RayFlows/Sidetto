@@ -166,6 +166,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _login = new(_accounts, _vault, new CredentialConnectionGuide(settingsKey));
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
         _activityLog = new(logDirectory, openFolder, AppendLogLine);
+        _resolutionCheck = new(VerifiedDisplay, AppendLog, text => ShowShortcutResult(text, ShortcutIcon.Warning));
         _coordinator.Log += AppendLog;
         if (_accountHome)
         {

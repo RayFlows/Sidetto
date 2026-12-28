@@ -2549,6 +2549,15 @@ Apps in the child session will stay open. Running scripts may pause.</value>
   <data name="ChildDesktopReady" xml:space="preserve">
     <value>The Windows desktop in child session {0} is ready.</value>
   </data>
+  <data name="ChildResolutionVerified" xml:space="preserve">
+    <value>The child session is using the selected resolution of {0}.</value>
+  </data>
+  <data name="ChildResolutionUnknown" xml:space="preserve">
+    <value>Requested {0}. The child session’s actual resolution is not available yet.</value>
+  </data>
+  <data name="ChildResolutionMismatch" xml:space="preserve">
+    <value>Selected: {0}×{1}&#10;Actual: {2}×{3}</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>Verified child session {0}</value>
   </data>

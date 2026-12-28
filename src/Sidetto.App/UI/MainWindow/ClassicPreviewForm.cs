@@ -49,6 +49,7 @@ internal sealed class ClassicPreviewForm : Form
     private readonly IPreviewPreferences _previewPreferences;
     private readonly CredentialConnectionGuide _credentialGuide;
     private readonly ChildSessionPreviewPanel _previewPanel;
+    private readonly DesktopResolutionCheck _resolutionCheck;
     private readonly ThemedButton _connectButton = new();
     private readonly ThemedButton _credentialButton = new();
     private readonly ThemedButton _disconnectButton = new();
@@ -99,6 +100,7 @@ internal sealed class ClassicPreviewForm : Form
         }
         _credentialGuide = new(preferenceKey);
         _previewPanel = new(_previewPreferences.Display, ChildSessionAudioMode.RedirectToThisComputer);
+        _resolutionCheck = new(_previewPanel.PreviewControl.DisplayFor, AppendLog);
         Program.ApplyIdentity(this);
         BackColor = WindowColor;
         ForeColor = TextColor;
@@ -1018,6 +1020,7 @@ internal sealed class ClassicPreviewForm : Form
                     }
 
                     verifiedChildSession = true;
+                    _resolutionCheck.Observe(verifiedChild.Id);
                     _lastTransientStatus = string.Empty;
                 }
                 catch (InvalidOperationException exception)
