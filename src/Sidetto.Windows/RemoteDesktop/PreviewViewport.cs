@@ -139,16 +139,14 @@ public static class PreviewViewport
             return new Rectangle(0, 0, containerWidth, containerHeight);
         }
 
-        double scale = Math.Min(
-            (double)containerWidth / sourceWidth,
-            (double)containerHeight / sourceHeight);
-
-        int viewportWidth = Math.Clamp(
-            (int)Math.Floor(sourceWidth * scale),
+        // 先乘再整除，避免浮点误差使恰好贴边的画面少一行或一列。
+        // 极端宽高比下商可能超出 int 范围，先限制到容器尺寸再转换。
+        int viewportWidth = (int)Math.Clamp(
+            (long)containerHeight * sourceWidth / sourceHeight,
             1,
             containerWidth);
-        int viewportHeight = Math.Clamp(
-            (int)Math.Floor(sourceHeight * scale),
+        int viewportHeight = (int)Math.Clamp(
+            (long)containerWidth * sourceHeight / sourceWidth,
             1,
             containerHeight);
 

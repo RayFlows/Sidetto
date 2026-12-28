@@ -50,6 +50,29 @@ public sealed class PreviewViewportTests
         Assert.AreEqual(new System.Drawing.Rectangle(0, 75, 800, 450), viewport);
     }
 
+    /// <summary>容器与远端同宽高比时，缩小和放大都不应把最后一行或一列当成留边。</summary>
+    [TestMethod]
+    [DataRow(896, 504, 2560, 1440)]
+    [DataRow(1968, 1107, 1920, 1080)]
+    public void Calculate_ExactFitKeepsLastRowAndColumn(int width, int height, int sourceWidth, int sourceHeight)
+    {
+        Assert.AreEqual(
+            new System.Drawing.Rectangle(0, 0, width, height),
+            PreviewViewport.Calculate(width, height, sourceWidth, sourceHeight));
+    }
+
+    /// <summary>等比缩小后，右下角仍能映射到远端像素，紧邻画面外侧的点则不能。</summary>
+    [TestMethod]
+    public void ToRemotePoint_ExactFitIncludesBottomRightPixel()
+    {
+        System.Drawing.Point? Map(int x, int y) => PreviewViewport.ToRemotePoint(
+            new(x, y), new(896, 504), new(2560, 1440), PreviewScalingMode.Adaptive);
+
+        Assert.AreEqual(new System.Drawing.Point(2557, 1437), Map(895, 503));
+        Assert.IsNull(Map(896, 503));
+        Assert.IsNull(Map(895, 504));
+    }
+
     /// <summary>
     /// 验证容器暂时没有可用空间时返回空矩形，不进行负数布局。
     /// </summary>

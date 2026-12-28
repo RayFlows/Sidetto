@@ -77,7 +77,9 @@ After a separate account's first sign-in, you can manage its personal startup ap
 ## Q&A
 
 1. **Will the programs in the session close when I close the Sidetto window?**\
-   Once the child desktop is ready, closing its window only hides it. Click Enter session (进入子会话) on the home screen to return. When closing the main window, choose Keep session and exit (保留子会话并退出) to leave programs running, then click Reconnect (重新连接) the next time you open Sidetto. Sign out and exit (注销并退出) closes all programs in the child session and discards unsaved work. Cancel keeps Sidetto open.
+   By default, Sidetto asks what to do when you click × on the session window after the desktop is ready. To keep a script controlling the desktop, choose **Hide window**. Click **Enter session** on the home screen to return. **Disconnect** leaves apps open, but scripts that rely on mouse or keyboard input may pause. **Sign out** closes all apps in the child session and discards unsaved work. A remembered choice applies to all accounts. To restore the prompt, go to **General settings → When closing the session window → Ask every time**.
+
+   If a child session is running, closing the main window brings up a separate prompt. **Keep session and exit** disconnects you. Click **Reconnect** the next time you open Sidetto to return. **Sign out and exit** closes all apps in the child session.
 
 2. **Do I have to enter my password every time?**\
    Under Account settings → Sign-in & account (账户设置 → 登录与账户), enter your Windows password and select Save credentials (保存凭据). Even if you normally sign in with a PIN, enter your account password here. Sidetto stores each account's credentials separately in the current user's Windows Credential Manager. Uninstalling keeps accounts and credentials by default. If you choose to delete a separate account, Sidetto also removes its saved credentials.
@@ -98,7 +100,7 @@ After a separate account's first sign-in, you can manage its personal startup ap
    Open Activity log (活动日志) in the sidebar. For the log files, hover over the information icon next to the filters and click Open log folder in the tooltip.
 
 8. **Why does my browser open on the main desktop when I launch it in the child session?**\
-   Some browsers only let one session use a given profile at a time. This can also affect tools such as Codex with Computer Use. See [#25](https://github.com/RayFlows/Sidetto/issues/25).
+   When both desktops share a browser profile, an existing browser process may open the new window on its own desktop (see [#25](https://github.com/RayFlows/Sidetto/issues/25)). To use the browser on both desktops, try connecting with a separate Windows account. If a child session is already running, save your work and sign out of that session first. On the home screen, select an existing separate account or click **Add separate account**. Each account has its own browser profile, so you may need to sign in to websites again. If Windows rejects the separate account, you can use the main desktop account for now. See [#46](https://github.com/RayFlows/Sidetto/issues/46).
 
 9. **UU Remote or ToDesk connected to the child session. How do I get back to the main desktop?**\
    With the main desktop account, click Switch to main desktop… (恢复主桌面…) under UU Remote or ToDesk in the child session assistant. Scripts may pause during the switch. The remote device can then control your main desktop. For automatic recovery, go to Account settings → Assistant. See [Remote connections and the main desktop](./docs/remote-desktop.md) (in Chinese). Remote recovery isn't available for separate accounts.
