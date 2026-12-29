@@ -23,6 +23,7 @@
 7. **ToDesk。** [ToDeskPreferences](./RemoteControlPreferences.cs) 单独用 `ToDeskMainDesktop` 保存「运行期间自动恢复（实验版）」。默认关闭，确认开启后写入 `1`。这个开关和 UU 的两个开关互相独立，都只在主桌面账户下使用。
 8. **项目公告。** 点「我知道了」后，[UpdatePreferences.cs](./UpdatePreferences.cs) 会把这条公告的发布时间记在 `AcknowledgedProjectNotice` 里。点右上角关闭或按 Esc，下次打开应用时还能看到这条公告。公告过期后就不会再提醒您了。
 9. **子会话助手。** 主桌面账户沿用 [AssistantPreferences.cs](./AssistantPreferences.cs) 记录连接时要不要打开助手、允不允许在助手里恢复主桌面控制。独立账户用 `ConnectionProfile.AutomaticAssistant` 按 SID 单独保存自动打开的选择，默认开启，不共享主桌面的远控授权。
+10. **首页装扮。** 在「通用设置 → 首页装扮」里选择「羊皮纸」或切回「默认」，首页会立即换装。当前 Windows 用户的选择由 [PreviewPreferences.cs](./PreviewPreferences.cs) 记在 `HomeTheme`，切换登录账户时沿用。首次打开和从旧版升级时保留默认外观。
 
 设置按钮样式、快捷键和观看时的「不再提示」由 [PreviewPreferences.cs](./PreviewPreferences.cs) 记录。观看还是操作只取决于[本次选择](../Features/Connection/SessionConnection.cs)，同一次连接自动恢复时保留。主窗口必须以当前账户的管理员权限运行，旧版关闭启动授权或忽略普通权限提醒的设置不再生效。
 

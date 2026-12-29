@@ -224,20 +224,9 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>把三种实际入口画在并排的单选项里，选中后立即更换标题栏入口。</summary>
-    private Control BuildStyleOptions()
-    {
-        SettingsList group = new() { ColumnCount = 3, RowCount = 1 };
-        group.ColumnStyles.Clear();
-        DrawerMetrics.Bind(group, () => group.Padding = DrawerMetrics.Space(group, 3, 3, 3, 3));
-        foreach (var style in Enum.GetValues<SettingsEntryStyle>())
-        {
-            group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-            var option = new SettingsStyleOption(style, _settingsArt, _labelFont, _drawerArrowFont,
-                style == _previewPreferences.EntryStyle, ChangeEntryStyle);
-            group.Controls.Add(option, (int)style, 0);
-        }
-        return group;
-    }
+    private SettingsList BuildStyleOptions() => AppearanceOption.Group(UiText.ButtonStyle,
+        [.. Enum.GetValues<SettingsEntryStyle>().Select(style => new SettingsStyleOption(
+            style, _settingsArt, _labelFont, _drawerArrowFont, style == _previewPreferences.EntryStyle, ChangeEntryStyle))]);
 
     /// <summary>选项只记录用户主动选择的样式，保留当前页面和列表位置。</summary>
     private void ChangeEntryStyle(SettingsEntryStyle style)

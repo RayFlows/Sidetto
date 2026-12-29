@@ -33,6 +33,7 @@ internal abstract partial class BronzeFramedForm : Form
     internal bool Parked => _backgroundWindow is { IsDisposed: false };
     internal Button? FrameSettings;
     protected Panel? FrameContent;
+    protected ParchmentArtwork? HomeArtwork;
     protected PaperSurface? _homePaper;
     protected Panel? _settingsDrawer;
     protected DrawerCollapseTab? _drawerTab;
@@ -374,7 +375,7 @@ internal abstract partial class BronzeFramedForm : Form
         Rectangle workspace = IsHomeFrame ? Rectangle.Empty : FrameContent?.Bounds ?? Rectangle.Empty;
         BronzeWindowFrame.Paint(e.Graphics, ClientSize, DeviceDpi / 96f, WindowState == FormWindowState.Maximized,
             workspace, title.Bottom, WindowCaption.Background,
-            homePaper: IsHomeFrame && FrameContent != null ? Controller.PaintHomePaper : null);
+            homePaper: IsHomeFrame && FrameContent != null ? Controller.PaintHomePaper : null, artwork: HomeArtwork);
         PaintCaption(e.Graphics, title, !IsHomeFrame && Controller.Watching);
     }
 
@@ -610,7 +611,12 @@ internal abstract partial class BronzeFramedForm : Form
             _homeContentRegion = null;
         }
         base.Dispose(disposing);
-        if (disposing) _caption.Dispose();
+        if (disposing)
+        {
+            _caption.Dispose();
+            HomeArtwork?.Dispose();
+            HomeArtwork = null;
+        }
     }
 
     /// <summary>表示 Win32 RECT 的四个连续有符号坐标，适用于原位更新客户区边界。</summary>

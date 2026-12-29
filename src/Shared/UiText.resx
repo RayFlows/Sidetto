@@ -3960,6 +3960,18 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="HomePreferences" xml:space="preserve">
     <value>使用偏好</value>
   </data>
+  <data name="HomeTheme" xml:space="preserve">
+    <value>首页装扮</value>
+  </data>
+  <data name="HomeThemeDefault" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="HomeThemeParchment" xml:space="preserve">
+    <value>羊皮纸</value>
+  </data>
+  <data name="HomeThemeSaveError" xml:space="preserve">
+    <value>未能保存首页装扮，请重试。</value>
+  </data>
   <data name="HomeUpdates" xml:space="preserve">
     <value>更新与修复</value>
   </data>
