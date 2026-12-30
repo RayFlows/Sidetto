@@ -15,6 +15,7 @@ internal sealed class PaperSurface : Panel
 {
     private readonly Bitmap _grain = CreateGrain();
     private readonly TextureBrush _paper;
+    private readonly bool _compositeChildren;
 
     /// <summary>检查详情单独缓冲。折叠时纸面的移动不再逐级通知所有透明状态标签重画。</summary>
     internal sealed class CheckTable : TableLayoutPanel
@@ -144,21 +145,23 @@ internal sealed class PaperSurface : Panel
         }
     }
 
-    /// <summary>只合成登录纸面内的子窗口，让折叠时移动的行和底纹在同一帧呈现。远程桌面不在此树中。</summary>
+    /// <summary>只为折叠登录页合成子窗口。账户首页带裁切的滚动区会让整张纸面反复收到重画请求。</summary>
     protected override CreateParams CreateParams
     {
         get
         {
             const int WsExComposited = 0x02000000;
             var parameters = base.CreateParams;
-            parameters.ExStyle |= WsExComposited;
+            if (_compositeChildren) parameters.ExStyle |= WsExComposited;
             return parameters;
         }
     }
 
     /// <summary>使透明子控件能透出同一张纸纹，并在调整窗口时刷新。</summary>
-    public PaperSurface()
+    /// <param name="compositeChildren">折叠时需要让移动的行和底纹同时呈现；普通页面由各控件自行缓冲。</param>
+    internal PaperSurface(bool compositeChildren = false)
     {
+        _compositeChildren = compositeChildren;
         _paper = new TextureBrush(_grain);
         DoubleBuffered = true;
         ResizeRedraw = true;
