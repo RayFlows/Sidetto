@@ -18,6 +18,8 @@ dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUA
 
 这组用例不展示窗口、不发起登录。真实窗口、全局快捷键注册、Windows 凭据库、访问权限和启动任务等用例另测。脚本按测试类或方法选择用例，往已有类里加测试时，请先核对它能否在后台运行。
 
+要检查首页和连接窗口拖动时的重画、侧栏和四角位置，可以单独运行 `dotnet test --project tests/Sidetto.App.Tests/Sidetto.App.Tests.csproj -c Release --no-build --filter "TestCategory=OffscreenWindow"`。这些用例在所有显示器之外显示测试窗口，不激活窗口，也不连接子会话。新增同类测试时记得标上 `[TestCategory("OffscreenWindow")]`。
+
 ## 我的测试写在哪里？
 
 1. **改了子会话库。** [Sidetto.Core.Tests](./Sidetto.Core.Tests/) 里同时有 `Sidetto.Core` 和 `Sidetto.Windows` 的测试。比如自适应缩放算出来的画面大小对不对，见 [PreviewViewportTests.cs](./Sidetto.Core.Tests/RemoteDesktop/PreviewViewportTests.cs)。

@@ -306,7 +306,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     {
         if (_accountHome) return BuildAccountShell();
         // 纸页自己绘制整张背景。透明底只用于中央小表，拖动时无需逐层回调父窗口重画整页。
-        PaperSurface container = new() { Margin = Padding.Empty, AutoScroll = true };
+        PaperSurface container = new(compositeChildren: true) { Margin = Padding.Empty, AutoScroll = true };
         _homePaper = container;
         PaperScrollPage viewport = new(container) { BackColor = container.BackColor };
         PaperSurface.BufferedTable card = new()
