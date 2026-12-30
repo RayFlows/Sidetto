@@ -109,8 +109,12 @@ After a separate account's first sign-in, you can manage its personal startup ap
 6. **Why does right-clicking an app and choosing “Run as administrator” sometimes fail in the child session?**\
    In our comparison, Windows returned the logon flags `0x8120` when we signed in with the account password and `0x48120` when we used the main desktop's identity. The extra `0x40000` (`LOGON_NO_ELEVATION`) means elevation was unavailable for that sign-in. We observed these values on the machine we tested. To try a fresh sign-in, save your work in the child session, sign out of that session, then sign in with your Windows account password. Disconnecting and reconnecting resumes the original session. Saving the password lets you skip entering it again. Your account keeps the same administrator rights.
 
-7. **Where can I find the logs?**\
-   Open Activity log (活动日志) in the sidebar. For the log files, hover over the information icon next to the filters and click Open log folder in the tooltip.
+7. **I clicked Connect and ended up back on the home page. What went wrong?**\
+   Click FAQ next to the message. If you got in once but couldn’t unlock the desktop after reconnecting, the steps are different from those for a failed first sign-in.
+
+   Click View errors to see what Windows reported. If you tried several times, switch to All and look for the same attempt number (such as `#2`). When reporting an issue, include the account type, whether you clicked Connect or Reconnect, and the error code from that attempt.
+
+   You can also open Activity log in the sidebar. For the log files, hover over the “i” next to the filters and click Open log folder.
 
 8. **Why does my browser open on the main desktop when I launch it in the child session?**\
    When both desktops share a browser profile, an existing browser process may open the new window on its own desktop. This can also happen when you use Codex with Computer Use.

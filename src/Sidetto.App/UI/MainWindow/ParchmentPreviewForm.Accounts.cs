@@ -392,7 +392,7 @@ internal sealed partial class ParchmentPreviewForm
                         _accounts.Require(created, null);
                         RefreshWorkspaceAfterAccountChanged();
                         PresentAccount();
-                        PromptForLogin(UiText.LocalSaveFailed, missing: !_homeSaved);
+                        PromptForLogin(UiText.LocalSaveFailed, missing: !_homeSaved, ex);
                         RefreshSessionStatus();
                         return;
                     }

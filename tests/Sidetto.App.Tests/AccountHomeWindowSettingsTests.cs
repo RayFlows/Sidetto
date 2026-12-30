@@ -44,9 +44,13 @@ public sealed partial class AccountHomeTests
             Assert.AreEqual(theme, saved.Theme);
             Assert.AreEqual(style, saved.EntryStyle);
         }
-        CheckSelection(HomeTheme.Default, SettingsEntryStyle.Brass);
+        CollectionAssert.AreEqual(
+            new[] { SettingsEntryStyle.Standard, SettingsEntryStyle.Brass, SettingsEntryStyle.Paperclip },
+            styles.OrderBy(x => x.Left).Select(x => x.Style).ToArray());
+        CheckSelection(HomeTheme.Default, SettingsEntryStyle.Standard);
+        Capture(root, "appearance-default");
         themes.Single(x => x.Theme == HomeTheme.Parchment).PerformClick();
-        CheckSelection(HomeTheme.Parchment, SettingsEntryStyle.Brass);
+        CheckSelection(HomeTheme.Parchment, SettingsEntryStyle.Standard);
         styles.Single(x => x.Style == SettingsEntryStyle.Paperclip).PerformClick();
         CheckSelection(HomeTheme.Parchment, SettingsEntryStyle.Paperclip);
         Assert.AreEqual("admin", _local.SelectedSid);

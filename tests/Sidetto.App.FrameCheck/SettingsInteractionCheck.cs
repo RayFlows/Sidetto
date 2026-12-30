@@ -1121,7 +1121,7 @@ internal static class SettingsInteractionCheck
         Require(gear.Visible && !log.Visible && gear.RectangleToScreen(gear.ClientRectangle).Bottom <=
             preview.PointToScreen(Point.Empty).Y, "连接后入口留在标题栏，避开预览");
         var hub = new Point(gear.Width / 2, gear.Height / 2);
-        Require(WindowFromPoint(gear.PointToScreen(hub)) == gear.Handle, "黄铜齿轮轴心可点击");
+        Require(WindowFromPoint(gear.PointToScreen(hub)) == gear.Handle, "设置入口中心可点击");
         if (screenshot != null) Capture(window, Path.ChangeExtension(screenshot, "gear.png"));
         Rectangle initialPreview = preview.Bounds;
         Click(gear);
@@ -2130,7 +2130,7 @@ internal static class SettingsInteractionCheck
         HotkeyInteractionCheck.CheckNavigation(hotkeys, null);
         decoration.PerformClick();
         var styles = Descendants(log.FindForm()!).OfType<SettingsStyleOption>().ToArray();
-        Require(styles.Length == 3 && styles.Single(s => s.Checked).Style == SettingsEntryStyle.Brass, "初次进入装饰页选中黄铜齿轮");
+        Require(styles.Length == 3 && styles.Single(s => s.Checked).Style == SettingsEntryStyle.Brass, "装饰页保留已选的黄铜齿轮");
         foreach (var option in styles.OrderBy(s => s.Style))
         {
             option.PerformClick();

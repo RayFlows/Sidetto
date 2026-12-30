@@ -103,6 +103,8 @@ internal sealed partial class ParchmentPreviewForm
         _commandHints.SetToolTip(_systemText, _systemText.AccessibleDescription);
         _desktopSupport.Apply(edition?.SupportsDesktopAccount == true);
         _separateSupport.Apply(edition?.SupportsSeparateAccount == true);
+        if (edition?.Feedback is { } specsRead) AppendLog($"Windows {specsRead.Version}");
+        RefreshHome();
     }
 
     /// <summary>点击版本文字或用键盘激活链接时复制当前显示的内容。提示只反馈结果，不需要再点一次。</summary>
@@ -224,7 +226,7 @@ internal sealed partial class ParchmentPreviewForm
             {
                 _configureCredentialsButton.Visible = false;
                 SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
-                    UiText.ReadFailed, error.Message);
+                    UiText.ReadFailed, FailureDetail.Format(UiText.ReadCredentialError, error));
                 return;
             }
             if (!_accountHome) _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);

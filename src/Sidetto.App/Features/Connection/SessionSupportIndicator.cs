@@ -3,6 +3,7 @@ namespace Sidetto.App;
 
 internal sealed class SessionSupportIndicator : Label
 {
+    internal bool NeedsReview { get; private set; }
     private readonly PaperInfoHint _hint;
     private readonly string _note;
     private readonly Font _textFont, _symbolFont;
@@ -41,7 +42,7 @@ internal sealed class SessionSupportIndicator : Label
     internal void Apply(bool supported)
     {
         _hint.Close();
-        _hint.Enabled = TabStop = !supported;
+        NeedsReview = _hint.Enabled = TabStop = !supported;
         Font = supported ? _textFont : _symbolFont;
         Text = supported ? "✓" : "\uE7BA";
         ForeColor = supported ? Color.FromArgb(100, 140, 108) : Color.FromArgb(156, 109, 26);

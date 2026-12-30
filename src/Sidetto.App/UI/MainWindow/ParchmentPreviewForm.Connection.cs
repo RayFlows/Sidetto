@@ -44,7 +44,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>只把已核实属于当前请求的失败反馈到首页。</summary>
-    private void PresentFailure(string message)
+    private void PresentFailure(ConnectionProblem message)
     {
         if (IsDisposed || Disposing) return;
         _homeFailure = message;

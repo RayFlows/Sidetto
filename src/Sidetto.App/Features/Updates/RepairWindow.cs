@@ -27,6 +27,7 @@ internal sealed class RepairWindow : Form
     private RepairReport? _report;
     private VerifiedUpdate? _verified;
     internal UpdateHandoff? Handoff { get; private set; }
+    internal event Action<string, Exception>? Failure;
 
     /// <summary>独立入口从屏幕中央打开，主窗口入口由调用方指定所有者。测试使用隔离检查和下载目录。</summary>
     internal RepairWindow(ReleaseUpdateFeed feed, UpdatePreferences preferences, Func<Form, Task<bool>>? beforeInstall = null,
@@ -148,6 +149,8 @@ internal sealed class RepairWindow : Form
         {
             Handoff?.Dispose();
             Handoff = null;
+            if (!token.IsCancellationRequested)
+                Failure?.Invoke(_report == null ? UiText.CheckRepair : _verified == null ? UiText.UpdateTransferError : UiText.PreparingRepair, ex);
             string message = ex switch
             {
                 OperationCanceledException when token.IsCancellationRequested => UiText.Canceled,

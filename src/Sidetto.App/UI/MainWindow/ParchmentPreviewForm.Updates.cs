@@ -73,13 +73,18 @@ internal sealed partial class ParchmentPreviewForm
                 if (_assistant != null) await _assistant.StopAsync();
                 return true;
             });
+            repair.Failure += (stage, error) => AppendLog(FailureDetail.Format(stage, error), LogLevel.Error);
             if (repair.ShowDialog(this) != DialogResult.OK || repair.Handoff == null) return;
             if (!confirmed && UpdateConnectionActive() && !ConfirmRepairDisconnect(this)) return;
             Enabled = false;
             if (await CloseForUpdateAsync(repair: true)) repair.Handoff.Commit();
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException || IsDisplayable(ex))
-        { PaperDialog.Tell(IsDisposed ? null : this, UiText.RepairIncomplete, ex.Message, error: true); }
+        {
+            if (ex is not OperationCanceledException)
+                AppendLog(FailureDetail.Format(UiText.RepairIncomplete, ex), LogLevel.Error);
+            PaperDialog.Tell(IsDisposed ? null : this, UiText.RepairIncomplete, ex.Message, error: true);
+        }
         finally
         {
             _repairing = _preparingUpdate = _exitingForUpdate = false;
@@ -163,7 +168,17 @@ internal sealed partial class ParchmentPreviewForm
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or JsonException or InvalidDataException or IOException)
         {
-            if (!token.IsCancellationRequested) SetUpdateStatus(UiText.UpdateCheckError);
+            if (token.IsCancellationRequested) return;
+            var hint = ex switch
+            {
+                OperationCanceledException => UiText.UpdateCheckTimeout,
+                HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => UiText.UpdateRateLimited,
+                HttpRequestException or HttpIOException => UiText.UpdateCheckNetwork,
+                JsonException or InvalidDataException => UiText.UpdateCheckFormat,
+                _ => UiText.UpdateCheckError
+            };
+            SetUpdateStatus(hint);
+            AppendLog(FailureDetail.Format($"{UiText.CheckNow} · {hint}", ex), startup ? LogLevel.Warning : LogLevel.Error);
         }
         finally
         {
@@ -250,7 +265,12 @@ internal sealed partial class ParchmentPreviewForm
                 if (_checkUpdates != null) _checkUpdates.Text = UiText.ViewPending;
                 if (_homeSettings != null) _homeSettings.Text = UiText.InstallBadge;
                 SetUpdateStatus(string.Format(UiText.ReadyToInstall, offer.Version.Text));
-            }, preferDomestic: _updatePreferences.PreferDomesticSource(), sourceChanged: SaveDownloadSource);
+            }, preferDomestic: _updatePreferences.PreferDomesticSource(), sourceChanged: SaveDownloadSource,
+            report: (message, level) =>
+            {
+                if (level == LogLevel.Error) SetUpdateStatus(message);
+                AppendLog($"{offer.Version.Text} · {message}", level);
+            });
         if (!_updateWindow.Visible)
         {
             _updateWindow.StartPosition = FormStartPosition.Manual;

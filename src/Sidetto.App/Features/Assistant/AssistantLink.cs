@@ -25,6 +25,7 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
     private long? _retryAt;
 
     internal bool Ready { get; private set; }
+    internal event Action<string>? Unavailable;
 
     /// <summary>等用户主动发起的连接完成核验后再展开。自动重连不会产生新的展开请求。</summary>
     internal void RequestOpen() => _openRequested = true;
@@ -134,8 +135,14 @@ internal sealed class AssistantLink(Action<string, LogLevel> log, IChildSessionP
             bool again = !shown && !retry && ex is OperationCanceledException or IOException
                 or ChildProcessLaunchException { Stage: "AgentTimeout" };
             if (again) _retryAt = Environment.TickCount64 + 2000;
-            string detail = ex is OperationCanceledException ? UiText.AssistantTimeout : ex.Message;
-            log(string.Format(UiText.AssistantUnavailable, detail, (again ? UiText.RetryOnce : "")), LogLevel.Warning);
+            string hint = shown ? UiText.AssistantInterrupted : UiText.AssistantTryAgain;
+            string detail = ex is OperationCanceledException ? UiText.AssistantTimeout :
+                ex.Message == UiText.AssistantIdentityError || ex.Message == UiText.AssistantNotShown ||
+                ex.Message == UiText.AssistantEnded ? ex.Message : "";
+            string message = again ? string.Format(UiText.AssistantUnavailable, detail, UiText.RetryOnce) :
+                (detail.Length > 0 ? detail + " " : "") + hint;
+            log(FailureDetail.Format(message, ex), again ? LogLevel.Warning : LogLevel.Error);
+            if (!again && !token.IsCancellationRequested) Unavailable?.Invoke(shown ? UiText.AssistantLostNotice : UiText.AssistantStartNotice);
         }
         finally
         {

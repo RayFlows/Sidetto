@@ -31,7 +31,8 @@ public sealed partial class AccountHomeTests
         Action<string, string>? showError = null, Action<SessionId>? signOutSession = null, Action? onConfirmation = null,
         string? logDirectory = null, Action<string>? openFolder = null,
         Func<DateTime, DateTime, CancellationToken, EarlyFailure, Task<bool>>? checkFailure = null,
-        IStartupInventory? startupInventory = null, bool independentAgentInstalled = false)
+        IStartupInventory? startupInventory = null, bool independentAgentInstalled = false,
+        ReleaseUpdateFeed? updates = null, Action<PaperDialog>? inspectDialog = null)
     {
         _local.Accounts.Add(new("Sidetto-Admin", "admin", "test"));
         _local.Admins.Add("admin");
@@ -41,12 +42,13 @@ public sealed partial class AccountHomeTests
         workspace.SetLocation(Path.Combine(AppContext.BaseDirectory, "account-home", "Workspace"));
         var window = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(),
             logDirectory ?? Path.Combine(AppContext.BaseDirectory, "account-home"), openFolder: openFolder, pollSessions: false, sessionInspector: _local,
-            settingsKey: _key, requestPreviewConnection: item => _requests.Add(item?.UserName),
+            settingsKey: _key, updateFeed: updates, requestPreviewConnection: item => _requests.Add(item?.UserName),
             credentialCheck: new CredentialSaveCheck(_ => Task.CompletedTask),
             readRemoteApps: () => default, localAccounts: _local, vault: vault, registerDesktopKeys: false,
             checkFailure: checkFailure, startupInventory: startupInventory, independentAgentInstalled: independentAgentInstalled,
             showAccountDialog: dialog =>
             {
+                inspectDialog?.Invoke(dialog);
                 foreach (var box in All(dialog).OfType<CheckBox>()) box.Checked = true;
                 onConfirmation?.Invoke();
                 return _answers[_dialogs++];
@@ -174,8 +176,11 @@ public sealed partial class AccountHomeTests
         using var form = Create(root);
         form.DisplayWindowsEdition(new("Windows 11", EditionMark.Desktop,
             WindowsFeedback.Create("Windows 11", new Version(10, 0, 26200), "25H2", "26200", 9457)));
+        var checks = Button(root, UiText.HomeChecks);
+        Assert.AreEqual(UiText.HomePassed, checks.AccessibleDescription);
         Button(root, "Sidetto-Admin").PerformClick();
         Refresh(form);
+        Assert.AreEqual(UiText.HomeReview, checks.AccessibleDescription);
         Assert.IsFalse((bool)Field(form, "_checksFailed"));
         All(root).OfType<SessionTile>().Single().PerformClick();
         All(root).OfType<TextBox>().Single(x => x.Visible && x.AccessibleName == UiText.AccountPassword).Text = Guid.NewGuid().ToString("N");

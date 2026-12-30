@@ -23,7 +23,13 @@ internal sealed partial class ParchmentPreviewForm
             if (!ConfirmHomeAccess()) { ResetEntryMode(); return; }
             var step = _login.Run(_askLoginMethod, message => AppendLog(message, LogLevel.Warning),
                 (credentials, method) => StartPreviewConnection(credentials, method),
-                message => { RequireDisplayedAccount(); PromptForLogin(message, missing: false); });
+                error =>
+                {
+                    RequireDisplayedAccount();
+                    string message = error.Message == UiText.WrongSavedOwner ? UiText.WrongSavedOwner :
+                        error.Message == UiText.CredentialReadbackFailed ? UiText.CredentialReadbackFailed : UiText.ReadCredentialError;
+                    PromptForLogin(message, missing: false, error);
+                });
             switch (step)
             {
                 case LoginStep.Configure when _drawerChild is InlineCredentialEditor { Visible: true }:
@@ -41,7 +47,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>已有凭据页时保留草稿，避免再次点击「连接」只返回却没有可见反馈。</summary>
-    private void PromptForLogin(string message, bool missing)
+    private void PromptForLogin(string message, bool missing, Exception? error = null)
     {
         if (missing)
         {
@@ -54,7 +60,15 @@ internal sealed partial class ParchmentPreviewForm
             OpenCredentialPage(!missing);
         }
         (_drawerChild as InlineCredentialEditor)?.PromptForPassword(message, missing);
-        AppendLog(message, LogLevel.Warning);
+        if (error == null) AppendLog(message, LogLevel.Info);
+        else LogCredentialFailure(message, error);
+    }
+
+    /// <summary>凭据尚未提交给 RDP。只记录账户类型、操作和系统码，不拼接异常文本或输入内容。</summary>
+    private void LogCredentialFailure(string message, Exception? error)
+    {
+        string account = _accounts.Separate ? UiText.OwnAccount : UiText.DesktopAccount;
+        AppendLog($"{account} · {UiText.Credentials} · {(error == null ? message : FailureDetail.Format(message, error))}", LogLevel.Error);
     }
 
     /// <summary>先完成侧栏收起和首页重绘，再调用 RDP。错误由主窗口呈现，此时凭据编辑页已释放。</summary>
@@ -78,7 +92,7 @@ internal sealed partial class ParchmentPreviewForm
         try
         {
             requestId = BindRequest(_watchRequest);
-            AppendLog(string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution));
+            AppendLog($"{_coordinator.Attempt} · {string.Format(UiText.PreparingConnection, loginMethod, _previewPanel.Settings.Resolution)}");
             if (AssistantEnabled) _assistant?.RequestOpen();
             if (!PrepareRemoteControl(credentials != null))
             {
@@ -108,7 +122,8 @@ internal sealed partial class ParchmentPreviewForm
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            ShowError(UiText.ManageCredentialsError, ex);
+            AppendLog(FailureDetail.Format(UiText.ManageCredentialsError, ex), LogLevel.Error);
+            _showError(UiText.ManageCredentialsError, ex.Message);
         }
     }
 
@@ -147,7 +162,7 @@ internal sealed partial class ParchmentPreviewForm
                 VerifyOwner();
                 _vault.Delete(_accounts);
                 RefreshCredentialCheck();
-                AppendLog(UiText.DeletedLocally, LogLevel.Warning);
+                AppendLog(UiText.DeletedLocally);
             }, target, _accounts.Separate, credentials =>
             {
                 try
@@ -166,6 +181,7 @@ internal sealed partial class ParchmentPreviewForm
                 ? () => DeleteAccount(target, admin) : null,
             loginHeading: _accountHome ? SectionHeading(UiText.Credentials, compact: true) : null,
             management: _accountHome ? BuildManagement(target) : null, confirmConnection: ConfirmEditorConnection);
+        editor.Failure += LogCredentialFailure;
         ShowDrawerPage(_credentialsRow!, editor);
         BindBackgroundClicks(editor);
     }
