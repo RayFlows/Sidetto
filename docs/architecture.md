@@ -19,9 +19,9 @@ Sidetto.Updater
 
 这个功能我们已经做过了，您可以顺着下面的链接看一下。
 
-1. **先看一下「全局快捷键设置」里面的这几行。** [ParchmentPreviewForm.cs](../src/Sidetto.App/UI/MainWindow/ParchmentPreviewForm.cs) 里的 `BuildSettingsDrawer` 决定这个入口放在哪里。点进去以后有哪几项、每一项按了之后做什么，见 [ParchmentPreviewForm.Hotkey.cs](../src/Sidetto.App/UI/MainWindow/ParchmentPreviewForm.Hotkey.cs) 里的 `InitializeShortcuts`。`AddSettingsHotkey` 把它们排成一行一行的，`HandleSettingsKey` 负责录入新的组合键。（[为什么这两个文件都叫 ParchmentPreviewForm？](../src/Sidetto.App/UI/README.md)）
-2. **试一下这组按键能不能用。** [SettingsHotkey.cs](../src/Shared/SettingsHotkey.cs) 里的 `TryBind` 会尝试向 Windows 注册这组按键。如果已经被别的应用占用了，界面会提示您换一组，原来的快捷键还可以继续用。
-3. **下次打开还用这组按键。** 注册成功后，调用 [PreviewPreferences.cs](../src/Sidetto.App/Settings/PreviewPreferences.cs) 里的 `SaveOpenSettingsKey`，把您选的组合记下来。
+1. **先看一下「快捷键」里面的这几行。** [ParchmentPreviewForm.cs](../src/Sidetto.App/UI/MainWindow/ParchmentPreviewForm.cs) 里的 `BuildSettingsDrawer` 决定这个入口放在哪里。点进去以后有哪几项、每一项按了之后做什么，见 [ParchmentPreviewForm.Hotkey.cs](../src/Sidetto.App/UI/MainWindow/ParchmentPreviewForm.Hotkey.cs) 里的 `InitializeShortcuts`。`AddSettingsHotkey` 把它们排成一行一行的，`HandleSettingsKey` 负责录入新的组合键。（[为什么这两个文件都叫 ParchmentPreviewForm？](../src/Sidetto.App/UI/README.md)）
+2. **按键发给哪个窗口？** 主桌面用 `IMessageFilter` 处理发给前台首页、预览或外展设置页的按键。录入时会用 [SettingsHotkey.cs](../src/Shared/SettingsHotkey.cs) 的 `IsAllowed` 核对组合并检查重复。只有子会话代理用 `TryBind`，不占用主桌面的组合。
+3. **下次打开还用这组按键。** 通过校验后，调用 [PreviewPreferences.cs](../src/Sidetto.App/Settings/PreviewPreferences.cs) 里的 `SaveOpenSettingsKey`，把您选的组合记下来。
 4. **在主桌面上能用，怎么点进子会话之后再按，侧栏就打不开了？** 当时我们自己用的时候也遇到了这个问题。所以连接成功后，[ParchmentPreviewForm.PreviewInput.cs](../src/Sidetto.App/UI/MainWindow/ParchmentPreviewForm.PreviewInput.cs) 会把子会话编号和您选的按键交给 [ChildShortcutBinding.cs](../src/Sidetto.App/Features/Hotkeys/ChildShortcutBinding.cs)，再通过 [ChildSessionShortcut.cs](../src/Sidetto.Windows/Input/ChildSessionShortcut.cs) 让[子会话里的代理](../src/Sidetto.SessionAgent/ChildShortcutWindow.cs)也监听这组按键。
 5. **连着子会话的时候又改了一次快捷键呢？** 原来那组会取消，新的一组会重新注册。这里还有个小问题，假如您改完之后，之前按的那一下才传回来，侧栏会不会又弹出来？我们在 [PreviewInputLifecycleTests.cs](../tests/Sidetto.App.Tests/PreviewInputLifecycleTests.cs) 里专门测了这个情况。
 

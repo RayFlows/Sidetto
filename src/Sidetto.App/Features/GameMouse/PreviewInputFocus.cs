@@ -16,6 +16,15 @@ internal static class PreviewInputFocus
         return GetGUIThreadInfo(0, ref info) && (info.Focus == preview.Handle || IsChild(preview.Handle, info.Focus));
     }
 
+    /// <summary>核对按键目标及前台顶层窗口，拒绝失焦前排队的消息和同线程的其他窗口。</summary>
+    internal static Form? KeyWindow(nint target)
+    {
+        nint active = GetForegroundWindow();
+        if (target == 0 || active == 0 || (target != active && !IsChild(active, target))) return null;
+        return Control.FromHandle(active) is Form { Enabled: true, Visible: true, WindowState: not FormWindowState.Minimized } form
+            ? form : null;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct GuiThread
     {

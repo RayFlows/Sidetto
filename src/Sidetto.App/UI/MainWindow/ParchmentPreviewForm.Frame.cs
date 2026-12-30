@@ -33,6 +33,7 @@ internal abstract partial class BronzeFramedForm : Form
     internal bool Parked => _backgroundWindow is { IsDisposed: false };
     internal Button? FrameSettings;
     protected Panel? FrameContent;
+    protected ParchmentArtwork? HomeArtwork;
     protected PaperSurface? _homePaper;
     protected Panel? _settingsDrawer;
     protected DrawerCollapseTab? _drawerTab;
@@ -53,6 +54,9 @@ internal abstract partial class BronzeFramedForm : Form
     private (Size Size, int Dpi, bool Maximized, bool NativePreview) _frameGeometry;
     private BronzeCornerEdges? _cornerEdges;
     private bool _inSizeMove;
+    private nint _moveMonitor;
+    private Rectangle? _drawerMoveArea;
+    private FrameMoveBatch? _availableMove;
     private HomeResizeSurface? _homeSurface;
     private bool _homeCaptureFailed;
     private PreviewResizeSurface? _previewResize;
@@ -86,6 +90,7 @@ internal abstract partial class BronzeFramedForm : Form
     protected override void OnResizeBegin(EventArgs e)
     {
         _inSizeMove = true;
+        ResetMoveArea();
         _homeCaptureFailed = false;
         _previewCaptureFailed = false;
         base.OnResizeBegin(e);
@@ -94,16 +99,37 @@ internal abstract partial class BronzeFramedForm : Form
     /// <summary>用户松开边框后，恢复由宿主绘制的底边和原始纸纹。</summary>
     protected override void OnResizeEnd(EventArgs e)
     {
-        _inSizeMove = false;
+        EndSizeMove();
         RestorePaintedRim();
         base.OnResizeEnd(e);
     }
+
+    /// <summary>结束或中断拖动时核对最终工作区，避免漏掉拖动期间同一显示器的任务栏变化。</summary>
+    private void EndSizeMove()
+    {
+        if (!_inSizeMove) return;
+        _inSizeMove = false;
+        ResetMoveArea();
+        UpdateMinimumSize();
+        if (!IsHomeFrame) Controller.PositionSettingsDrawer();
+    }
+
+    /// <summary>显示器、尺寸或 DPI 改变后，下一步按新几何重新读取工作区。</summary>
+    private void ResetMoveArea()
+    {
+        _moveMonitor = 0;
+        _drawerMoveArea = null;
+    }
+
+    /// <summary>仅在同屏平移时复用工作区。侧栏是否放得下仍按每一步的新坐标判断。</summary>
+    internal Rectangle DrawerWorkArea(Func<Rectangle, Rectangle> measure) =>
+        _moveMonitor == 0 ? measure(Bounds) : _drawerMoveArea ??= measure(Bounds);
 
     /// <summary>切换到其他窗口时立即还原真实页面，防止拖动中的旧画面继续覆盖宿主。</summary>
     protected override void OnDeactivate(EventArgs e)
     {
         Controller.ReleasePreviewInput();
-        _inSizeMove = false;
+        EndSizeMove();
         _borderDrag?.Finish(cancel: false);
         RestorePaintedRim();
         base.OnDeactivate(e);
@@ -230,20 +256,33 @@ internal abstract partial class BronzeFramedForm : Form
     }
 
     /// <summary>以客户区屏幕原点为基准同步四角，保持拖动、边框绘制和实际显示范围一致。</summary>
-    private void PlaceCornerEdges()
+    private void PlaceCornerEdges(FrameMoveBatch? move = null)
     {
         if (_cornerEdges is null || !IsHandleCreated) return;
         _cornerEdges.Place(RectangleToScreen(ClientRectangle),
-            _homeSurface == null && _previewResize == null && Visible && WindowState == FormWindowState.Normal);
+            _homeSurface == null && _previewResize == null && Visible && WindowState == FormWindowState.Normal,
+            move);
     }
 
-    /// <summary>窗口平移时只移动四角，复用已有透明像素。</summary>
+    /// <summary>平移时同步四角。账户首页和预览窗各自独立，只有拖动预览窗才需要移动其侧栏。</summary>
     protected override void OnLocationChanged(EventArgs e)
     {
         base.OnLocationChanged(e);
-        UpdateMinimumSize();
-        PlaceCornerEdges();
-        Controller.PositionSettingsDrawer();
+        nint previousMonitor = _moveMonitor;
+        UpdateMinimumSize(moving: true);
+        // 系统只负责平移宿主。附属窗使用一次提交；消息重入时不能改写正在提交的坐标。
+        FrameMoveBatch? move = null;
+        if (_moveMonitor != 0 && (previousMonitor == 0 || previousMonitor == _moveMonitor) &&
+            WindowState == FormWindowState.Normal && _frameGeometry.Size == ClientSize && _frameGeometry.Dpi == DeviceDpi)
+        {
+            move = _availableMove ?? new FrameMoveBatch();
+            _availableMove = null;
+        }
+        PlaceCornerEdges(move);
+        if (!IsHomeFrame) Controller.PositionSettingsDrawer(move);
+        if (move == null) return;
+        move.Apply();
+        _availableMove = move;
     }
 
     /// <summary>首页按逻辑尺寸固定，在小屏幕上只收回超出当前工作区的部分。</summary>
@@ -257,11 +296,24 @@ internal abstract partial class BronzeFramedForm : Form
         if (WindowState == FormWindowState.Normal) Size = target;
     }
 
+    /// <summary>从实际窗口所在的显示器读取工作区，随任务栏及显示器配置变化。</summary>
+    protected virtual Rectangle FrameWorkArea => Screen.FromHandle(Handle).WorkingArea;
+
     /// <summary>跨屏时重新计算首页固定尺寸和预览窗的拖动下限。</summary>
-    private void UpdateMinimumSize()
+    private void UpdateMinimumSize(bool moving = false)
     {
         if (!IsHandleCreated || Disposing || IsDisposed || WindowState == FormWindowState.Minimized) return;
-        Size work = Screen.FromHandle(Handle).WorkingArea.Size;
+        // Screen.FromHandle 还会查询设备位深。平移只在本次拖动首次移动或换屏时需要完整工作区。
+        // DPI 变化和加载仍立即重算。取不到显示器时沿用原来的查询。
+        if (moving && _inSizeMove)
+        {
+            const uint nearest = 2;
+            nint monitor = MonitorFromWindow(Handle, nearest);
+            if (monitor != 0 && monitor == _moveMonitor) return;
+            _moveMonitor = monitor;
+            _drawerMoveArea = null;
+        }
+        Size work = FrameWorkArea.Size;
         if (IsHomeFrame) { FixHomeSize(work); return; }
         Size minimum = WindowSizeMemory.MinimumPreviewSize(DeviceDpi, work);
         if (MinimumSize != minimum) MinimumSize = minimum;
@@ -271,7 +323,7 @@ internal abstract partial class BronzeFramedForm : Form
     protected override void OnLoad(EventArgs e)
     {
         UpdateMinimumSize();
-        Rectangle work = Screen.FromHandle(Handle).WorkingArea;
+        Rectangle work = FrameWorkArea;
         if (WindowState == FormWindowState.Normal && (Width > work.Width || Height > work.Height))
         {
             int width = Math.Min(Width, work.Width), height = Math.Min(Height, work.Height);
@@ -292,6 +344,8 @@ internal abstract partial class BronzeFramedForm : Form
     /// <summary>窗口句柄重建或关闭时释放依附在该句柄上的边缘资源。</summary>
     protected override void OnHandleDestroyed(EventArgs e)
     {
+        _inSizeMove = false;
+        ResetMoveArea();
         _borderDrag?.Dispose();
         _borderDrag = null;
         _previewResize?.Dispose();
@@ -308,6 +362,7 @@ internal abstract partial class BronzeFramedForm : Form
     /// <summary>拖动窗口或切换最大化时，把原生可见区域随实际客户区尺寸一起更新。</summary>
     protected override void OnSizeChanged(EventArgs e)
     {
+        ResetMoveArea();
         base.OnSizeChanged(e);
         if (!IsHandleCreated) return;
         if (WindowState != FormWindowState.Minimized)
@@ -333,6 +388,7 @@ internal abstract partial class BronzeFramedForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         _borderDrag?.Finish(cancel: false);
+        ResetMoveArea();
         RestorePaintedRim();
         base.OnDpiChanged(e);
         UpdateMinimumSize();
@@ -374,7 +430,7 @@ internal abstract partial class BronzeFramedForm : Form
         Rectangle workspace = IsHomeFrame ? Rectangle.Empty : FrameContent?.Bounds ?? Rectangle.Empty;
         BronzeWindowFrame.Paint(e.Graphics, ClientSize, DeviceDpi / 96f, WindowState == FormWindowState.Maximized,
             workspace, title.Bottom, WindowCaption.Background,
-            homePaper: IsHomeFrame && FrameContent != null ? Controller.PaintHomePaper : null);
+            homePaper: IsHomeFrame && FrameContent != null ? Controller.PaintHomePaper : null, artwork: HomeArtwork);
         PaintCaption(e.Graphics, title, !IsHomeFrame && Controller.Watching);
     }
 
@@ -418,7 +474,8 @@ internal abstract partial class BronzeFramedForm : Form
         }
         // 点击自绘标题栏也结束表单输入，再由系统开始移动或调整窗口。
         if (message.Msg == 0x00A1) Controller.ReleaseFieldFocus(); // WM_NCLBUTTONDOWN
-        if (message.Msg is WindowPositionChanging or WindowPositionChanged)
+        // 定尺寸账户首页没有拖边操作，标题栏平移无需解析两次 WINDOWPOS 或准备缩放图层。
+        if (!IsHomeFrame && message.Msg is (WindowPositionChanging or WindowPositionChanged))
         {
             SyncResizeFrame(message);
         }
@@ -610,7 +667,12 @@ internal abstract partial class BronzeFramedForm : Form
             _homeContentRegion = null;
         }
         base.Dispose(disposing);
-        if (disposing) _caption.Dispose();
+        if (disposing)
+        {
+            _caption.Dispose();
+            HomeArtwork?.Dispose();
+            HomeArtwork = null;
+        }
     }
 
     /// <summary>表示 Win32 RECT 的四个连续有符号坐标，适用于原位更新客户区边界。</summary>
@@ -628,6 +690,10 @@ internal abstract partial class BronzeFramedForm : Form
         public int X, Y, Width, Height;
         public uint Flags;
     }
+
+    /// <summary>按与 Screen.FromHandle 相同的规则查找窗口所在的显示器。</summary>
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
 
     /// <summary>在 Windows 处理尺寸消息的过程中读取原生最大化标志。</summary>
     [DllImport("user32.dll")]
@@ -672,10 +738,9 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>主窗口句柄消失后停止快捷键和当前会话通知。</summary>
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        if (_registerDesktopKeys && _accountHome) Application.RemoveMessageFilter(this);
+        if (_registerDesktopKeys) Application.RemoveMessageFilter(this);
         _childShortcut.Stop();
         ReleasePreviewInput();
-        foreach (var item in _shortcuts) item.Registration.Release();
         _shortcutBanner?.Dispose();
         _shortcutBanner = null;
         UnregisterSessionChanges();

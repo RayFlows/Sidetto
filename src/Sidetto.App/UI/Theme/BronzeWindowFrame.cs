@@ -73,7 +73,7 @@ internal static class BronzeWindowFrame
     /// <summary>绘制铜条与内侧暗底。主页由页面容器自己铺到内沿；其他特殊窗体可显式提供纸面底色。</summary>
     internal static void Paint(Graphics graphics, Size size, float scale, bool maximized,
         Rectangle workspace, int fillBottom, Color fillColor, int inset = RimWidth, Color? paperBelow = null,
-        Action<Graphics, GraphicsPath>? homePaper = null)
+        Action<Graphics, GraphicsPath>? homePaper = null, ParchmentArtwork? artwork = null)
     {
         if (Math.Min(size.Width, size.Height) <= 2 * RimWidth * scale) return;
         GraphicsState state = graphics.Save();
@@ -84,11 +84,13 @@ internal static class BronzeWindowFrame
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.Half;
             float radius = maximized ? 0 : CornerRadius;
-            FillBand(BevelShade, 2, 2, 2);
-            FillBand(Highlight, 2, 2, 3.5f);
-            FillBand(Bronze, 2, 3.5f, 4);
-            FillBand(BevelShade, 7, 6, 6);
-            FillBand(Highlight, 7.5f, 8, 6);
+            Color shade = artwork == null ? BevelShade : Color.FromArgb(115, 83, 56);
+            Color light = artwork == null ? Highlight : Color.FromArgb(224, 198, 150);
+            FillBand(shade, 2, 2, 2);
+            FillBand(light, 2, 2, 3.5f);
+            FillBand(artwork == null ? Bronze : Color.FromArgb(181, 148, 102), 2, 3.5f, 4);
+            FillBand(shade, 7, 6, 6);
+            FillBand(light, 7.5f, 8, 6);
             if (homePaper != null)
             {
                 // 主页的内沿直接使用容器原来的两种纸面。先画暗底再叠纸会在弧线上混出黑边。
@@ -110,7 +112,13 @@ internal static class BronzeWindowFrame
             if (fillBottom <= 0) return;
             if (fillBottom < size.Height)
                 graphics.SetClip(new Rectangle(0, 0, size.Width, fillBottom), CombineMode.Intersect);
-            FillBand(fillColor, inset, inset, inset);
+            if (artwork == null) FillBand(fillColor, inset, inset, inset);
+            else
+            {
+                using var caption = Band(inset, inset, inset);
+                int edge = (int)Math.Round(inset * scale);
+                graphics.FillPath(artwork.Leather(Rectangle.FromLTRB(edge, edge, size.Width - edge, fillBottom)), caption);
+            }
 
             // 横向内缩固定铜条厚度；上、下内缩的差值决定铜面哪一侧露出窄高光。
             GraphicsPath Band(float side, float top, float bottom)

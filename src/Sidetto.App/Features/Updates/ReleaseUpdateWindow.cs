@@ -14,6 +14,7 @@ internal sealed class ReleaseUpdateWindow : Form
     private readonly Func<UpdateSource, IProgress<int>, CancellationToken, Task<VerifiedUpdate>> _download;
     private readonly Func<VerifiedUpdate, Task> _install;
     private readonly Action? _readyToInstall;
+    private readonly Action<string, LogLevel>? _report;
     private readonly CancellationToken _lifetime;
     private readonly FlowLayoutPanel _sources = new() { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true,
         Margin = new Padding(2, 4, 2, 0) };
@@ -36,8 +37,9 @@ internal sealed class ReleaseUpdateWindow : Form
     internal ReleaseUpdateWindow(ReleaseVersion current, ReleaseOffer offer,
         Func<UpdateSource, IProgress<int>, CancellationToken, Task<VerifiedUpdate>> download,
         Func<VerifiedUpdate, Task> install, Action skip, CancellationToken lifetime, Action? readyToInstall = null,
-        bool preferDomestic = true, Action<bool>? sourceChanged = null)
+        bool preferDomestic = true, Action<bool>? sourceChanged = null, Action<string, LogLevel>? report = null)
     {
+        _report = report;
         (_offer, _download, _install, _lifetime, _readyToInstall) = (offer, download, install, lifetime, readyToInstall);
         Program.ApplyIdentity(this);
         Text = string.Format(UiText.UpdateTitle, Program.DisplayName);
@@ -147,6 +149,7 @@ internal sealed class ReleaseUpdateWindow : Form
                 _progress.Style = ProgressBarStyle.Marquee;
                 _status.Text = selected == current ? UiText.NetworkRetry :
                     string.Format(UiText.SourceSwitched, (selected.Source.Domestic ? "CNB" : "GitHub"));
+                _report?.Invoke(FailureDetail.Format(_status.Text, ex), LogLevel.Warning);
                 if (selected == current) await Task.Delay(1000, transfer.Token);
             }
         }
@@ -188,13 +191,26 @@ internal sealed class ReleaseUpdateWindow : Form
             System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or System.Security.SecurityException)
         {
             if (_lifetime.IsCancellationRequested || IsDisposed) return;
+            bool canceled = _transfer?.IsCancellationRequested == true;
             _status.Text = ex switch
             {
-                OperationCanceledException when _transfer?.IsCancellationRequested == true => UiText.DownloadCanceled,
+                _ when canceled => UiText.DownloadCanceled,
                 OperationCanceledException => UiText.Timeout,
                 HttpRequestException or HttpIOException => UiText.DownloadFailed,
                 _ => string.Format(UiText.Incomplete, ex.Message)
             };
+            if (!canceled)
+            {
+                string stage = _installing ? UiText.UpdateStartError : UiText.UpdateTransferError;
+                string hint = ex switch
+                {
+                    OperationCanceledException => UiText.Timeout,
+                    HttpRequestException or HttpIOException => UiText.DownloadFailed,
+                    CryptographicException or InvalidDataException when !_installing => UiText.UpdateVerifyError,
+                    _ => ""
+                };
+                _report?.Invoke(FailureDetail.Format(hint.Length == 0 ? stage : $"{stage} · {hint}", ex), LogLevel.Error);
+            }
             if (_verified == null) _primary.Text = UiText.RetryDownload;
         }
         finally

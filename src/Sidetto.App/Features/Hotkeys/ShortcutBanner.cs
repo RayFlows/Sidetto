@@ -92,7 +92,12 @@ internal sealed class ShortcutBanner : NativeWindow, IDisposable
             ClearFaces();
             _dpi = _host.DeviceDpi;
         }
-        if (!_faces.TryGetValue(key, out var face)) _faces[key] = face = Draw(key.Text, key.Icon, _dpi);
+        if (!_faces.TryGetValue(key, out var face))
+        {
+            // 自定义分辨率产生的提示不再是固定的几种，限制同一窗口长期保留的位图数量。
+            if (_faces.Count >= 16) ClearFaces();
+            _faces[key] = face = Draw(key.Text, key.Icon, _dpi);
+        }
         BronzeCornerEdges.CornerWindow.Upload(Handle, face);
     }
 

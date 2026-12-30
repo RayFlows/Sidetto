@@ -28,7 +28,7 @@ internal sealed partial class ParchmentPreviewForm
         _previewPanel.PreviewControl.SizeChanged += (_, _) => PositionWatchSurface();
         _previewPanel.PreviewControl.LocationChanged += (_, _) => PositionWatchSurface();
         _workspace.Resize += (_, _) => PositionWatchSurface();
-        _childShortcut.Pressed += key => InvokeShortcut(_shortcuts.FirstOrDefault(item => item.Active == key));
+        _childShortcut.Pressed += InvokeChildShortcut;
         _childShortcut.ErrorChanged += () =>
         {
             if (Disposing || IsDisposed) return;

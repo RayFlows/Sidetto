@@ -339,9 +339,6 @@ Unchanged: {1}</value>
   <data name="ChangePassword" xml:space="preserve">
     <value>Windows requires a password change. Change your password in Windows, then save the new one here.</value>
   </data>
-  <data name="ChangeShortcut" xml:space="preserve">
-    <value>The shortcut for “{0}” is unavailable. Choose another key combination under Global shortcuts.</value>
-  </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>In Windows, go to Settings &gt; Accounts &gt; Your info to check your account type. Windows can't show your current password. If you've forgotten it, follow the steps below.</value>
   </data>
@@ -638,9 +635,6 @@ Saving will replace any existing credentials. Windows may ask for your password 
   </data>
   <data name="CredentialsUpdated" xml:space="preserve">
     <value>Updated the child session credentials in Windows Credential Manager.</value>
-  </data>
-  <data name="CurrentChild" xml:space="preserve">
-    <value>Current child session</value>
   </data>
   <data name="CurrentSession" xml:space="preserve">
     <value>Current session</value>
@@ -1000,7 +994,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>General</value>
   </data>
   <data name="GlobalShortcuts" xml:space="preserve">
-    <value>Global shortcuts</value>
+    <value>Keyboard shortcuts</value>
   </data>
   <data name="GotIt" xml:space="preserve">
     <value>Got it</value>
@@ -1047,17 +1041,8 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="History" xml:space="preserve">
     <value>Activity</value>
   </data>
-  <data name="HomeCompatibility" xml:space="preserve">
-    <value>Windows Home compatibility</value>
-  </data>
-  <data name="HomeSupport" xml:space="preserve">
-    <value>Windows Home can't accept Remote Desktop connections from other PCs. {0} connects to a child session on this PC. Try connecting to see if Windows lets you sign in.</value>
-  </data>
   <data name="HookModeMismatch" xml:space="preserve">
     <value>KeyboardHookMode returned {0}. Expected {1}.</value>
-  </data>
-  <data name="HostEdition" xml:space="preserve">
-    <value>Remote Desktop host requirements</value>
   </data>
   <data name="IconMissing" xml:space="preserve">
     <value>Missing app icon for {0}.</value>
@@ -1185,9 +1170,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="InvalidSessionId" xml:space="preserve">
     <value>{0} returned an invalid session ID (0xFFFFFFFF).</value>
-  </data>
-  <data name="InvalidShortcut" xml:space="preserve">
-    <value>Try another shortcut</value>
   </data>
   <data name="InvalidShortcutNotice" xml:space="preserve">
     <value>Invalid child session shortcut notification.</value>
@@ -1475,9 +1457,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="NoChild" xml:space="preserve">
     <value>No child session.</value>
   </data>
-  <data name="NoChildSession" xml:space="preserve">
-    <value>None</value>
-  </data>
   <data name="NoCredentialTip" xml:space="preserve">
     <value>Save your Windows account password to fill it in automatically, or enter it when you connect.</value>
   </data>
@@ -1566,10 +1545,45 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Open settings</value>
   </data>
   <data name="OpenIssueError" xml:space="preserve">
-    <value>Couldn't open issue #5. {0}</value>
+    <value>Couldn't open issue #{0}. {1}</value>
   </data>
   <data name="OpenLogs" xml:space="preserve">
     <value>Open log folder</value>
+  </data>
+  <data name="CopySpecsHint" xml:space="preserve">
+    <value>Click to copy</value>
+  </data>
+  <data name="WindowsSpecsFormat" xml:space="preserve">
+    <value>{0} {1} ({2}.{3})</value>
+  </data>
+  <data name="WindowsSpecsCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="WindowsSpecsCopyFailed" xml:space="preserve">
+    <value>Could not copy. Try again.</value>
+  </data>
+  <data name="DesktopSession" xml:space="preserve">
+    <value>Main desktop session</value>
+  </data>
+  <data name="SeparateSession" xml:space="preserve">
+    <value>Separate account session</value>
+  </data>
+  <data name="SessionSupported" xml:space="preserve">
+    <value>Supported</value>
+  </data>
+  <data name="SessionMayNotWork" xml:space="preserve">
+    <value>May not work</value>
+  </data>
+  <data name="DesktopSessionHint" xml:space="preserve">
+    <value>This version of Windows may not support child sessions with your main desktop account. You can still try connecting.</value>
+  </data>
+  <data name="SeparateSessionHint" xml:space="preserve">
+    <value>We tested Windows 11 25H2 on the same PC. A separate account couldn’t sign in to a child session on build 26200.9457, but it worked on 26200.9974.
+
+Your version may not support separate accounts. You can still try connecting and let us know how it goes.</value>
+  </data>
+  <data name="ReportSeparateSession" xml:space="preserve">
+    <value>Share your results in issue #46</value>
   </data>
   <data name="Os" xml:space="preserve">
     <value>Operating system</value>
@@ -1720,9 +1734,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="RdpConnecting" xml:space="preserve">
     <value>Connecting to Remote Desktop on this PC.</value>
-  </data>
-  <data name="RdpConnection" xml:space="preserve">
-    <value>RDP connection</value>
   </data>
   <data name="RdpDisconnectError" xml:space="preserve">
     <value>Couldn't disconnect Remote Desktop</value>
@@ -2292,14 +2303,8 @@ You can also switch back later under Remote access.</value>
   <data name="ShortcutSuffix" xml:space="preserve">
     <value> shortcut</value>
   </data>
-  <data name="ShortcutTaken" xml:space="preserve">
-    <value>In use on this PC</value>
-  </data>
-  <data name="ShortcutTakenHint" xml:space="preserve">
-    <value>This shortcut is already in use on this PC. Choose a different shortcut.</value>
-  </data>
   <data name="ShortcutTip" xml:space="preserve">
-    <value>Click to change. Press Esc to cancel or Delete to clear.</value>
+    <value>Shortcuts work while Sidetto has focus. Click to change, Esc to cancel, Delete to clear.</value>
   </data>
   <data name="ShortcutUnavailable" xml:space="preserve">
     <value>Shortcuts aren't available in the remote desktop. {0}</value>
@@ -2549,6 +2554,15 @@ Apps in the child session will stay open. Running scripts may pause.</value>
   <data name="ChildDesktopReady" xml:space="preserve">
     <value>The Windows desktop in child session {0} is ready.</value>
   </data>
+  <data name="ChildResolutionVerified" xml:space="preserve">
+    <value>The child session is using the selected resolution of {0}.</value>
+  </data>
+  <data name="ChildResolutionUnknown" xml:space="preserve">
+    <value>Requested {0}. The child session’s actual resolution is not available yet.</value>
+  </data>
+  <data name="ChildResolutionMismatch" xml:space="preserve">
+    <value>Selected: {0}×{1}&#10;Actual: {2}×{3}</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>Verified child session {0}</value>
   </data>
@@ -2692,9 +2706,6 @@ In Current session, select Retry input mode change.</value>
   </data>
   <data name="UnknownArgument" xml:space="preserve">
     <value>Unknown agent argument {0}.</value>
-  </data>
-  <data name="UnknownCompatibility" xml:space="preserve">
-    <value>Compatibility unknown</value>
   </data>
   <data name="UnknownLock" xml:space="preserve">
     <value>The lock status of child session {0} is unknown.</value>
@@ -3308,7 +3319,7 @@ If this PC restricts remote sign-in for standard users, reconnecting may fail.</
     <value>Windows could not complete the operation ({0}). Check local accounts, groups and password policy.</value>
   </data>
   <data name="LogonRightDenied" xml:space="preserve">
-    <value>Windows denied this logon type. Ask an administrator to check Remote Desktop allow and deny policies. Remote Desktop Users can grant regular remote access. Sidetto does not add it automatically.</value>
+    <value>Windows denied this sign-in type. Check the Remote Desktop allow and deny policies</value>
   </data>
   <data name="UnlockPolicyHint" xml:space="preserve">
     <value>Locked · If the logon type is denied, check Remote Desktop sign-in policy</value>
@@ -3458,7 +3469,7 @@ If this PC restricts remote sign-in for standard users, reconnecting may fail.</
     <value>Remote Desktop licensing failed (code {0}). Try again later or contact your administrator.</value>
   </data>
   <data name="RdpLoginStageFailed" xml:space="preserve">
-    <value>Remote Desktop disconnected during sign-in (code {0}). The user name or password may be incorrect, or the account can't sign in right now. Check your credentials and try again.</value>
+    <value>Remote Desktop disconnected during sign-in (code {0}).</value>
   </data>
   <data name="RdpLogonHoursRestricted" xml:space="preserve">
     <value>Windows restricts this account's sign-in hours, so Remote Desktop disconnected (code {0}). Adjust the sign-in hours or choose another account.</value>
@@ -3957,6 +3968,18 @@ Files and folders:
   <data name="HomePreferences" xml:space="preserve">
     <value>Preferences</value>
   </data>
+  <data name="HomeTheme" xml:space="preserve">
+    <value>Home theme</value>
+  </data>
+  <data name="HomeThemeDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="HomeThemeParchment" xml:space="preserve">
+    <value>Parchment</value>
+  </data>
+  <data name="HomeThemeSaveError" xml:space="preserve">
+    <value>Sidetto couldn't save your home theme. Try again.</value>
+  </data>
   <data name="HomeUpdates" xml:space="preserve">
     <value>Updates &amp; repair</value>
   </data>
@@ -4039,7 +4062,7 @@ Files and folders:
     <value>Sidetto requires administrator access</value>
   </data>
   <data name="HomeFailure" xml:space="preserve">
-    <value>Could not connect. Open Activity log for details.</value>
+    <value>Couldn’t connect. Try again or check the error details.</value>
   </data>
   <data name="HomeDenied" xml:space="preserve">
     <value>Windows declined the separate account connection. Try the main desktop account or check for Windows updates.</value>
@@ -4260,5 +4283,115 @@ Choose No to go back. You can also keep the accounts when you uninstall Sidetto 
   </data>
   <data name="StartupPasswordUnavailable" xml:space="preserve">
     <value>Sidetto couldn’t read the saved password for this account. Enter it here for this visit or save it again in Sign-in &amp; account.</value>
+  </data>
+  <data name="HomeLogonDenied" xml:space="preserve">
+    <value>Windows denied this sign-in type. Check Remote Desktop sign-in permissions.</value>
+  </data>
+  <data name="HomeStatusError" xml:space="preserve">
+    <value>Can’t read the Windows session status. Checking again.</value>
+  </data>
+  <data name="HomeFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="ViewErrors" xml:space="preserve">
+    <value>View errors</value>
+  </data>
+  <data name="SessionInterrupted" xml:space="preserve">
+    <value>The connection was interrupted. Try reconnecting.</value>
+  </data>
+  <data name="TransportNotEstablished" xml:space="preserve">
+    <value>Remote Desktop did not establish a connection.</value>
+  </data>
+  <data name="WaitingForSignInFailed" xml:space="preserve">
+    <value>Remote Desktop connected, but Windows didn’t confirm sign-in.</value>
+  </data>
+  <data name="WaitingForDesktopFailed" xml:space="preserve">
+    <value>Windows signed in, but the desktop wasn’t ready.</value>
+  </data>
+  <data name="AssistantTryAgain" xml:space="preserve">
+    <value>Couldn’t start the assistant. Go to Account settings → Assistant and select Show assistant to retry.</value>
+  </data>
+  <data name="AssistantInterrupted" xml:space="preserve">
+    <value>The assistant disconnected. Open it again in Account settings → Assistant.</value>
+  </data>
+  <data name="UpdateCheckNetwork" xml:space="preserve">
+    <value>Can’t reach the update service. Check your network and try again.</value>
+  </data>
+  <data name="UpdateCheckFormat" xml:space="preserve">
+    <value>Couldn’t read the update information. Check again later.</value>
+  </data>
+  <data name="UpdateCheckTimeout" xml:space="preserve">
+    <value>The update check timed out. Try again later.</value>
+  </data>
+  <data name="UpdateTransferError" xml:space="preserve">
+    <value>Couldn’t download the update</value>
+  </data>
+  <data name="UpdateVerifyError" xml:space="preserve">
+    <value>The update failed verification. Download it again.</value>
+  </data>
+  <data name="CredentialSaveRetry" xml:space="preserve">
+    <value>Couldn’t save the credentials. Enter them again or choose Connect once.</value>
+  </data>
+  <data name="Faq" xml:space="preserve">
+    <value>FAQ</value>
+  </data>
+  <data name="MoreFaq" xml:space="preserve">
+    <value>More FAQs</value>
+  </data>
+  <data name="FaqOpenError" xml:space="preserve">
+    <value>Couldn’t open the FAQ. See the Q&amp;A section in the Sidetto README.</value>
+  </data>
+  <data name="FaqConnect" xml:space="preserve">
+    <value>Back on the home page after connecting? Open System check and look at Child sessions and the Remote Desktop service.&#xD;
+&#xD;
+If it happens again, select View errors. Note the last step and the Windows code. You can copy your Windows version by clicking it in System check.</value>
+  </data>
+  <data name="FaqSeparate" xml:space="preserve">
+    <value>Does only the separate account fail? Some Windows builds may refuse the connection before sign-in. A disconnect code alone can’t identify a password or compatibility issue.&#xD;
+&#xD;
+Check the separate account entry in System check. If there’s no existing child session, try the main desktop account to compare.</value>
+  </data>
+  <data name="FaqUnlock" xml:space="preserve">
+    <value>Connected once but can’t unlock on reconnect? Windows may restrict Remote Desktop sign-in for this standard account.&#xD;
+&#xD;
+Check Allow Remote Desktop sign-in under Account settings → Sign-in &amp; account. Turning it on may also allow this account to connect from another PC. Enable it only if you want that access.</value>
+  </data>
+  <data name="FaqRights" xml:space="preserve">
+    <value>Windows denied this sign-in type. Ask an administrator to check the Remote Desktop allow and deny policies. Changing your password won’t change these permissions.</value>
+  </data>
+  <data name="FaqPassword" xml:space="preserve">
+    <value>Do you normally sign in with a PIN? Use the Windows password for the selected account here.&#xD;
+&#xD;
+Open Account settings → Sign-in &amp; account, check the account, then try Connect once. If that fails, verify the password before trying again to avoid a lockout.</value>
+  </data>
+  <data name="FaqInitialization" xml:space="preserve">
+    <value>Windows accepted the connection but couldn’t start the child session. This can happen with either account type.&#xD;
+&#xD;
+Restarting Windows helped in our tests. If retrying doesn’t work, save your work on all desktops before restarting.</value>
+  </data>
+  <data name="FaqInterrupted" xml:space="preserve">
+    <value>Your apps may still be running. If you see Reconnect, try it to get back to the existing desktop. Signing out closes the apps in the child session.</value>
+  </data>
+  <data name="FaqLog" xml:space="preserve">
+    <value>Start with Errors, then select All to see what happened before and after the same # number.&#xD;
+&#xD;
+For earlier logs, hover over the “i” next to the filters and open the log folder.</value>
+  </data>
+  <data name="UpdateRateLimited" xml:space="preserve">
+    <value>The update service is limiting requests. Try again later.</value>
+  </data>
+  <data name="AssistantStartNotice" xml:space="preserve">
+    <value>Assistant didn’t start</value>
+  </data>
+  <data name="AssistantLostNotice" xml:space="preserve">
+    <value>Assistant offline</value>
+  </data>
+  <data name="HomeSeparateClosed" xml:space="preserve">
+    <value>Sign-in stopped. See System check for separate account compatibility.</value>
+  </data>
+  <data name="FaqDenied" xml:space="preserve">
+    <value>Windows refused the request before creating a child session. We’ve seen this on some Windows builds.&#xD;
+&#xD;
+Try the main desktop account. For a separate account, see the version notes in System check and check for Windows updates.</value>
   </data>
 </root>

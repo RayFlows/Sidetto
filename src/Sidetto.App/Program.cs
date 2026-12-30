@@ -41,7 +41,7 @@ internal static class Program
     {
         int result = Run(args, out bool restart);
         if (!restart) return result;
-        // Run 返回时已释放单实例事件、全局快捷键和启动项代理，新窗口可以正常接手。
+        // Run 返回时已释放单实例事件、快捷键订阅和启动项代理，新窗口可以正常接手。
         try
         {
             DesktopRestart.Reopen(standard: false);

@@ -124,15 +124,45 @@ public sealed class PreviewPreferencesTests
     public void SettingsEntryRoundTrips()
     {
         var current = new PreviewPreferences(Key);
-        Assert.AreEqual(SettingsEntryStyle.Brass, current.EntryStyle);
+        Assert.AreEqual(SettingsEntryStyle.Standard, current.EntryStyle);
         foreach (var style in Enum.GetValues<SettingsEntryStyle>())
         {
             Assert.IsTrue(current.SaveEntryStyle(style));
             Assert.AreEqual(style, new PreviewPreferences(Key).EntryStyle);
         }
         using var key = Registry.CurrentUser.CreateSubKey(Key);
-        key.SetValue("SettingsEntryStyle", -1);
+        key.SetValue("SettingsEntryStyle", 0);
         Assert.AreEqual(SettingsEntryStyle.Brass, new PreviewPreferences(Key).EntryStyle);
+        key.SetValue("SettingsEntryStyle", -1);
+        Assert.AreEqual(SettingsEntryStyle.Standard, new PreviewPreferences(Key).EntryStyle);
+    }
+
+    /// <summary>旧用户沿用默认首页。两个窗口先后调整装扮和按钮样式，重开后各自保留。</summary>
+    [TestMethod]
+    public void HomeThemeAndEntryStyleAreIndependent()
+    {
+        var first = new PreviewPreferences(Key);
+        var other = new PreviewPreferences(Key);
+        Assert.AreEqual(HomeTheme.Default, first.Theme);
+        Assert.IsTrue(first.SaveHomeTheme(HomeTheme.Parchment));
+        Assert.IsTrue(other.SaveEntryStyle(SettingsEntryStyle.Paperclip));
+        var reopened = new PreviewPreferences(Key);
+        Assert.AreEqual(HomeTheme.Parchment, reopened.Theme);
+        Assert.AreEqual(SettingsEntryStyle.Paperclip, reopened.EntryStyle);
+        Assert.IsTrue(reopened.SaveHomeTheme(HomeTheme.Default));
+        Assert.AreEqual(HomeTheme.Default, new PreviewPreferences(Key).Theme);
+    }
+
+    /// <summary>未知的装扮回退到默认外观，打开窗口时保留其他版本写入的原值。</summary>
+    [TestMethod]
+    public void UnknownHomeThemeFallsBackWithoutRewritingPreferences()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(Key);
+        key.SetValue("HomeTheme", 99);
+        var preferences = new PreviewPreferences(Key);
+        Assert.AreEqual(HomeTheme.Default, preferences.Theme);
+        Assert.IsFalse(preferences.SaveHomeTheme((HomeTheme)(-1)));
+        Assert.AreEqual(99, key.GetValue("HomeTheme"));
     }
 
     /// <summary>从新安装开始依次检查改键、取消绑定和损坏数据回退，使用独立的当前用户注册表键。</summary>

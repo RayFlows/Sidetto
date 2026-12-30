@@ -49,16 +49,23 @@ internal sealed class SettingsWing : Form
         base.WndProc(ref message);
     }
 
-    /// <summary>录入全局快捷键或按 Esc 时复用内侧抽屉的键盘处理规则。</summary>
+    /// <summary>录入快捷键或按 Esc 时复用内侧抽屉的键盘处理规则。</summary>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
         _handleKeys(keyData) || base.ProcessCmdKey(ref msg, keyData);
 
     /// <summary>按主窗 DPI 定位外框和铰链。动画只露出左起的一部分，完整展开后补齐圆角边缘。</summary>
-    internal void Place(Form host, Rectangle bounds, float progress)
+    internal void Place(Form host, Rectangle bounds, float progress, FrameMoveBatch? move = null)
     {
         // 圆角合成会提前创建句柄，先确定所属窗口和层级，保证侧页显示在主窗口的背板上方。
         if (Owner != host) Owner = host;
         if (TopMost != host.TopMost) TopMost = host.TopMost;
+        if (move != null && Visible && !_inResizeFrame && _dpi == host.DeviceDpi &&
+            progress == 1 && _revealed == Width && Size == bounds.Size)
+        {
+            if (Location != bounds.Location) move.Add(this, bounds.Location);
+            PlaceTrim(bounds, move);
+            return;
+        }
         if (Bounds != bounds) Bounds = bounds;
         if (_dpi != host.DeviceDpi || _edges == null)
         {
@@ -89,7 +96,7 @@ internal sealed class SettingsWing : Form
             try { Show(); }
             finally { if (deferFocus) Enabled = true; }
         }
-        if (!_inResizeFrame) PlaceTrim();
+        if (!_inResizeFrame) PlaceTrim(Bounds);
     }
 
     /// <summary>拖动时保留设置控件的布局和焦点。纸页、圆角和铰链都由主窗的同一帧显示。</summary>
@@ -101,7 +108,7 @@ internal sealed class SettingsWing : Form
         if (Visible)
         {
             if (!active) Refresh();
-            PlaceTrim();
+            PlaceTrim(Bounds);
         }
         // 跨过屏幕边缘再展开时，侧窗可能已经排在合成层上方。先补好铰链再显示它下面的铜框。
         if (!active) Opacity = 1;
@@ -116,12 +123,12 @@ internal sealed class SettingsWing : Form
     }
 
     /// <summary>同步圆角和铰链的位置与可见性，侧栏完全展开后才显示外侧圆角。</summary>
-    private void PlaceTrim()
+    private void PlaceTrim(Rectangle bounds, FrameMoveBatch? move = null)
     {
         bool show = Visible && !_inResizeFrame;
-        _edges?.Place(Bounds, show && _revealed == Width);
-        _upper?.Place(HingeAt(Location, false), show && _revealed > 0);
-        _lower?.Place(HingeAt(Location, true), show && _revealed > 0);
+        _edges?.Place(bounds, show && _revealed == Width, move);
+        _upper?.Place(HingeAt(bounds.Location, false), show && _revealed > 0, move);
+        _lower?.Place(HingeAt(bounds.Location, true), show && _revealed > 0, move);
     }
 
     /// <summary>以外展页左上角为原点，复用平时显示的两枚铰链。</summary>
@@ -173,7 +180,7 @@ internal sealed class SettingsWing : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        if (!Visible) PlaceTrim();
+        if (!Visible) PlaceTrim(Bounds);
     }
 
     /// <summary>更换显示器或销毁附属窗前释放与原句柄关联的合成窗口。</summary>

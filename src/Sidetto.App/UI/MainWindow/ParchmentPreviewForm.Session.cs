@@ -6,6 +6,14 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
+    private readonly DesktopResolutionCheck _resolutionCheck;
+
+    /// <summary>主桌面账户、独立账户和观看模式都只核对已登录、已解锁且归属一致的本次连接。</summary>
+    private RemoteDesktopDisplay? VerifiedDisplay(SessionId child) =>
+        _desktopReady && _accounts.Access.Verified && _connection.Current is { } request &&
+        request.Target.Child == child && _connection.CanOperate(request.Id, _accounts.Binding)
+            ? _previewPanel.PreviewControl.DisplayFor(child) : null;
+
     /// <summary>取消自动重连，只断开预览，保留子会话和其中的程序。</summary>
     private void DisconnectPreview(object? sender, EventArgs e)
     {
@@ -69,7 +77,7 @@ internal sealed partial class ParchmentPreviewForm
         CancelRemoteControl();
         _recovery.Cancel();
         SignOutVerified(account, id);
-        AppendLog(string.Format(UiText.SignOutAccepted, id.Value), LogLevel.Warning);
+        AppendLog(string.Format(UiText.SignOutAccepted, id.Value));
     }
 
     /// <summary>定期读取会话状态，避免把传输层连接误认为已登录。</summary>
@@ -160,10 +168,7 @@ internal sealed partial class ParchmentPreviewForm
                     ? LogLevel.Warning : LogLevel.Info);
                 _lastWindowsSessionStatus = windowsStatus;
             }
-            UpdateCheckItem(_childSessionIcon, _childSessionText,
-                child is null ? CheckResult.Pending : child.IsDesktopReady ? CheckResult.Ok : CheckResult.Warn,
-                child is null ? UiText.NoChildSession : SessionStatus.Describe(child));
-            _childNeedsUnlock              = child?.IsLocked == true;
+            _childNeedsUnlock = child?.IsLocked == true;
 
             // 环境检查指示
             UpdateCheckItem(_checkParentIcon, _checkParentText,
@@ -216,6 +221,8 @@ internal sealed partial class ParchmentPreviewForm
                 _accounts.Problem == null && !_remoteControl.Active && targetMatches && child is { IsChildSession: true, StateQueryError: null } && child.Id != parent.Id);
             SwitchMainView(prev);
             _coordinator.Observe(observedRequest, child, verified && _desktopReady, _watching && _watchGuard);
+            if (verifiedTarget is { } target && _connection.Current?.Id == observedRequest)
+                _resolutionCheck.Observe(target);
             // 首次登录的请求在 Observe 中才绑定实际会话号，随后才能为该请求启动鼠标代理。
             if (!disconnected) SyncGameMouse();
             if (_connection.Current is { Active: false } && !_awaitingReconnect) _pendingWatchRecovery = false;
@@ -236,7 +243,7 @@ internal sealed partial class ParchmentPreviewForm
             if (_connection.Current is { Active: true } pending && pending.Id == observedRequest)
                 _connection.Observe(pending.Id, pending.Target, false, null, false);
             ApplyAccountBoundary(default);
-            _accountNotice.Text = UiText.OwnerMismatch;
+            _accountNotice.Text = UiText.HomeStatusError;
             _accountNotice.Visible = true;
             _displayAccount = null;
             if (_drawerChild is InlineCredentialEditor or AccountEditor) LeaveDrawerPage();
@@ -246,11 +253,7 @@ internal sealed partial class ParchmentPreviewForm
             _lastPollError = ex.Message;
             if (capability is null) UpdateCapabilityCheck(null);
             UpdateCheckItem(_checkParentIcon, _checkParentText, CheckResult.Error, UiText.NotConfirmed);
-            if (!childWasRead)
-            {
-                UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, UiText.CannotConfirm);
-                ShowHomeSessionActions(false);
-            }
+            if (!childWasRead) ShowHomeSessionActions(false);
             _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, ex.Message));
             SwitchMainView(RdpPreviewConnectionState.Disconnected);
             UpdateHeaderStatus(observedConnection, null);

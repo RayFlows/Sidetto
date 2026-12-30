@@ -336,9 +336,6 @@
   <data name="ChangePassword" xml:space="preserve">
     <value>Windows 要求更改密码。请先在 Windows 中修改密码，再保存新密码。</value>
   </data>
-  <data name="ChangeShortcut" xml:space="preserve">
-    <value>「{0}」的快捷键不可用，请在「全局快捷键」中更换组合。</value>
-  </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。</value>
   </data>
@@ -635,9 +632,6 @@
   </data>
   <data name="CredentialsUpdated" xml:space="preserve">
     <value>已更新本机 Windows 凭据管理器中的子会话登录项。</value>
-  </data>
-  <data name="CurrentChild" xml:space="preserve">
-    <value>当前子会话</value>
   </data>
   <data name="CurrentSession" xml:space="preserve">
     <value>当前会话</value>
@@ -997,7 +991,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>常规</value>
   </data>
   <data name="GlobalShortcuts" xml:space="preserve">
-    <value>全局快捷键</value>
+    <value>快捷键</value>
   </data>
   <data name="GotIt" xml:space="preserve">
     <value>知道了</value>
@@ -1044,17 +1038,8 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="History" xml:space="preserve">
     <value>活动记录</value>
   </data>
-  <data name="HomeCompatibility" xml:space="preserve">
-    <value>家庭版兼容性提示</value>
-  </data>
-  <data name="HomeSupport" xml:space="preserve">
-    <value>家庭版不能接收来自其他电脑的远程桌面连接。{0} 连接的是本机子会话，仍可尝试，能否登录以实际连接为准。</value>
-  </data>
   <data name="HookModeMismatch" xml:space="preserve">
     <value>KeyboardHookMode 读回 {0}，期望 {1}。</value>
-  </data>
-  <data name="HostEdition" xml:space="preserve">
-    <value>远程桌面主机版本</value>
   </data>
   <data name="IconMissing" xml:space="preserve">
     <value>缺少 {0} 应用图标。</value>
@@ -1182,9 +1167,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="InvalidSessionId" xml:space="preserve">
     <value>{0} 返回了无效会话编号 0xFFFFFFFF。</value>
-  </data>
-  <data name="InvalidShortcut" xml:space="preserve">
-    <value>组合不可用，请换一组</value>
   </data>
   <data name="InvalidShortcutNotice" xml:space="preserve">
     <value>子会话快捷键通知无效。</value>
@@ -1472,9 +1454,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="NoChild" xml:space="preserve">
     <value>当前无子会话。</value>
   </data>
-  <data name="NoChildSession" xml:space="preserve">
-    <value>无子会话</value>
-  </data>
   <data name="NoCredentialTip" xml:space="preserve">
     <value>保存后连接时会自动填写 Windows 账户密码，也可以在连接时手动填写。</value>
   </data>
@@ -1563,10 +1542,45 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>打开设置</value>
   </data>
   <data name="OpenIssueError" xml:space="preserve">
-    <value>无法打开 Issue #5：{0}</value>
+    <value>无法打开 Issue #{0}：{1}</value>
   </data>
   <data name="OpenLogs" xml:space="preserve">
     <value>打开完整日志文件夹</value>
+  </data>
+  <data name="CopySpecsHint" xml:space="preserve">
+    <value>点击复制</value>
+  </data>
+  <data name="WindowsSpecsFormat" xml:space="preserve">
+    <value>{0} {1}（{2}.{3}）</value>
+  </data>
+  <data name="WindowsSpecsCopied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="WindowsSpecsCopyFailed" xml:space="preserve">
+    <value>复制失败，请重试</value>
+  </data>
+  <data name="DesktopSession" xml:space="preserve">
+    <value>主桌面账户子会话</value>
+  </data>
+  <data name="SeparateSession" xml:space="preserve">
+    <value>独立账户子会话</value>
+  </data>
+  <data name="SessionSupported" xml:space="preserve">
+    <value>支持</value>
+  </data>
+  <data name="SessionMayNotWork" xml:space="preserve">
+    <value>可能不支持</value>
+  </data>
+  <data name="DesktopSessionHint" xml:space="preserve">
+    <value>此版本的 Windows 可能不支持用主桌面账户登录子会话。您仍然可以试试。</value>
+  </data>
+  <data name="SeparateSessionHint" xml:space="preserve">
+    <value>我们在同一台电脑上测试了 Windows 11 25H2。用独立账户登录子会话时，26200.9457 没能连上，26200.9974 可以。
+
+您的版本可能不支持独立账户。您仍然可以试试，欢迎告诉我们结果。</value>
+  </data>
+  <data name="ReportSeparateSession" xml:space="preserve">
+    <value>到 Issue #46 反馈</value>
   </data>
   <data name="Os" xml:space="preserve">
     <value>操作系统</value>
@@ -1717,9 +1731,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="RdpConnecting" xml:space="preserve">
     <value>RDP 正在建立本机连接。</value>
-  </data>
-  <data name="RdpConnection" xml:space="preserve">
-    <value>RDP 连接</value>
   </data>
   <data name="RdpDisconnectError" xml:space="preserve">
     <value>无法断开 RDP 连接</value>
@@ -2286,14 +2297,8 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="ShortcutSuffix" xml:space="preserve">
     <value>的快捷键</value>
   </data>
-  <data name="ShortcutTaken" xml:space="preserve">
-    <value>本机组合已被占用</value>
-  </data>
-  <data name="ShortcutTakenHint" xml:space="preserve">
-    <value>本机已有程序占用了这个快捷键，请换一组。</value>
-  </data>
   <data name="ShortcutTip" xml:space="preserve">
-    <value>点击更改快捷键。按 Esc 取消，按 Delete 清除。</value>
+    <value>仅在 Sidetto 窗口聚焦时生效。点击更改，按 Esc 取消，按 Delete 清除。</value>
   </data>
   <data name="ShortcutUnavailable" xml:space="preserve">
     <value>远程画面内的快捷键不可用。{0}</value>
@@ -2543,6 +2548,15 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="ChildDesktopReady" xml:space="preserve">
     <value>子会话 {0} 的 Windows 桌面已就绪。</value>
   </data>
+  <data name="ChildResolutionVerified" xml:space="preserve">
+    <value>子会话分辨率为 {0}，与所选分辨率一致。</value>
+  </data>
+  <data name="ChildResolutionUnknown" xml:space="preserve">
+    <value>已请求 {0}，暂时无法确认子会话的实际分辨率。</value>
+  </data>
+  <data name="ChildResolutionMismatch" xml:space="preserve">
+    <value>所选 {0}×{1}&#10;实际 {2}×{3}</value>
+  </data>
   <data name="TargetVerified" xml:space="preserve">
     <value>已核验目标子会话 {0}</value>
   </data>
@@ -2686,9 +2700,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="UnknownArgument" xml:space="preserve">
     <value>代理收到未知参数 {0}。</value>
-  </data>
-  <data name="UnknownCompatibility" xml:space="preserve">
-    <value>系统兼容性待确认</value>
   </data>
   <data name="UnknownLock" xml:space="preserve">
     <value>子会话 {0} 的解锁状态未知。</value>
@@ -3302,7 +3313,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Windows 无法完成操作（{0}）。请检查本机账户、组和密码策略。</value>
   </data>
   <data name="LogonRightDenied" xml:space="preserve">
-    <value>Windows 未授予请求的登录类型。请让管理员核对远程桌面登录的允许和拒绝策略。加入远程桌面用户组也可能允许普通远程登录；Sidetto 不会自动添加。</value>
+    <value>Windows 拒绝了这类登录。请检查远程桌面登录的允许和拒绝策略</value>
   </data>
   <data name="UnlockPolicyHint" xml:space="preserve">
     <value>等待解锁 · 若提示未授予登录类型，请检查远程桌面登录策略</value>
@@ -3452,7 +3463,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>远程桌面授权检查失败（原因码 {0}）。请稍后重试，或联系管理员。</value>
   </data>
   <data name="RdpLoginStageFailed" xml:space="preserve">
-    <value>RDP 连接在登录阶段断开（原因码 {0}）。常见原因是用户名或密码不正确，或所选账户当前无法登录；请检查登录凭据后重试。</value>
+    <value>RDP 连接在登录阶段断开（原因码 {0}）。</value>
   </data>
   <data name="RdpLogonHoursRestricted" xml:space="preserve">
     <value>Windows 限制了此账户的登录时间，RDP 连接已断开（原因码 {0}）。请调整登录时间限制或换用其他账户。</value>
@@ -3951,6 +3962,18 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="HomePreferences" xml:space="preserve">
     <value>使用偏好</value>
   </data>
+  <data name="HomeTheme" xml:space="preserve">
+    <value>首页装扮</value>
+  </data>
+  <data name="HomeThemeDefault" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="HomeThemeParchment" xml:space="preserve">
+    <value>羊皮纸</value>
+  </data>
+  <data name="HomeThemeSaveError" xml:space="preserve">
+    <value>未能保存首页装扮，请重试。</value>
+  </data>
   <data name="HomeUpdates" xml:space="preserve">
     <value>更新与修复</value>
   </data>
@@ -4033,7 +4056,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Sidetto 需要管理员权限</value>
   </data>
   <data name="HomeFailure" xml:space="preserve">
-    <value>连接未完成。请在「活动日志」中查看详情。</value>
+    <value>连接未完成。请重试，或查看这次连接的错误详情。</value>
   </data>
   <data name="HomeDenied" xml:space="preserve">
     <value>Windows 拒绝了独立账户的连接。请尝试主桌面账户，或检查 Windows 更新。</value>
@@ -4254,5 +4277,115 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="StartupPasswordUnavailable" xml:space="preserve">
     <value>无法读取这个账户已保存的密码。请在这里输入本次要用的密码，或到「登录与账户」重新保存。</value>
+  </data>
+  <data name="HomeLogonDenied" xml:space="preserve">
+    <value>Windows 拒绝了这类登录。请核对远程桌面登录权限。</value>
+  </data>
+  <data name="HomeStatusError" xml:space="preserve">
+    <value>暂时读不到 Windows 会话状态，正在重新检查。</value>
+  </data>
+  <data name="HomeFailed" xml:space="preserve">
+    <value>连接失败</value>
+  </data>
+  <data name="ViewErrors" xml:space="preserve">
+    <value>查看错误</value>
+  </data>
+  <data name="SessionInterrupted" xml:space="preserve">
+    <value>子会话连接中断。请尝试重新连接。</value>
+  </data>
+  <data name="TransportNotEstablished" xml:space="preserve">
+    <value>尚未建立 RDP 连接。</value>
+  </data>
+  <data name="WaitingForSignInFailed" xml:space="preserve">
+    <value>RDP 已连接，未收到 Windows 登录完成通知。</value>
+  </data>
+  <data name="WaitingForDesktopFailed" xml:space="preserve">
+    <value>Windows 已登录，子会话桌面尚未就绪。</value>
+  </data>
+  <data name="AssistantTryAgain" xml:space="preserve">
+    <value>助手未能启动，请在「账户设置 → 助手」中点「展开助手」重试。</value>
+  </data>
+  <data name="AssistantInterrupted" xml:space="preserve">
+    <value>助手连接中断，可在「账户设置 → 助手」中重新展开。</value>
+  </data>
+  <data name="UpdateCheckNetwork" xml:space="preserve">
+    <value>无法连接更新源。请检查网络后重试。</value>
+  </data>
+  <data name="UpdateCheckFormat" xml:space="preserve">
+    <value>无法读取更新清单。请稍后重新检查。</value>
+  </data>
+  <data name="UpdateCheckTimeout" xml:space="preserve">
+    <value>检查更新超时，请稍后重试。</value>
+  </data>
+  <data name="UpdateTransferError" xml:space="preserve">
+    <value>更新包下载失败</value>
+  </data>
+  <data name="UpdateVerifyError" xml:space="preserve">
+    <value>更新包校验失败，请重新下载。</value>
+  </data>
+  <data name="CredentialSaveRetry" xml:space="preserve">
+    <value>未能保存登录凭据。请重新输入后保存，或选择「仅本次连接」。</value>
+  </data>
+  <data name="Faq" xml:space="preserve">
+    <value>常见问题</value>
+  </data>
+  <data name="MoreFaq" xml:space="preserve">
+    <value>更多常见问题</value>
+  </data>
+  <data name="FaqOpenError" xml:space="preserve">
+    <value>没能打开常见问题。请在浏览器里打开 Sidetto 仓库的 README，查看 Q&amp;A。</value>
+  </data>
+  <data name="FaqConnect" xml:space="preserve">
+    <value>点了「连接」又回到首页？先在「环境检查」里看看子会话和远程桌面服务的状态。&#xD;
+&#xD;
+如果还连不上，点「查看错误」，记下这次连接停在哪一步、Windows 返回了什么代码。反馈时可以在「环境检查」里点一下系统版本号复制。</value>
+  </data>
+  <data name="FaqSeparate" xml:space="preserve">
+    <value>只有独立账户连不上？部分 Windows 版本可能在登录前就拒绝连接。只看断开原因码，还不能确定是密码问题还是系统限制。&#xD;
+&#xD;
+先在「环境检查」里看看独立账户旁的说明。还没有子会话的话，可以用主桌面账户试一次，看看两边结果是否一样。</value>
+  </data>
+  <data name="FaqUnlock" xml:space="preserve">
+    <value>第一次能登录，重新连接时却解不了锁？Windows 可能没有给这个标准账户远程桌面登录权限。&#xD;
+&#xD;
+在「账户设置 → 登录与账户」里核对「允许远程桌面登录」。启用后，这个账户也可能从别的电脑远程登录本机。确认需要这项权限后再开启。</value>
+  </data>
+  <data name="FaqRights" xml:space="preserve">
+    <value>Windows 拒绝了这类登录。请让管理员核对远程桌面登录的允许和拒绝策略。修改密码不会改变这项权限。</value>
+  </data>
+  <data name="FaqPassword" xml:space="preserve">
+    <value>平时是用 PIN 开机的吗？这里要填所选账户的 Windows 密码。&#xD;
+&#xD;
+在「账户设置 → 登录与账户」核对账户，输入密码后可以先点「仅本次连接」。如果仍然失败，请先核对密码，避免连续试错锁定账户。</value>
+  </data>
+  <data name="FaqInitialization" xml:space="preserve">
+    <value>Windows 已经接受连接，但没能启动子会话。主桌面账户和独立账户都可能遇到。&#xD;
+&#xD;
+我们遇到过重启电脑后恢复的情况。如果重试仍然失败，先保存所有桌面上的工作，再重启 Windows。</value>
+  </data>
+  <data name="FaqInterrupted" xml:space="preserve">
+    <value>连接中断后，子会话里的程序可能还在运行。首页显示「重新连接」时，点它就能尝试回到原来的桌面。请先别点「注销子会话」，注销会关闭里面的程序。</value>
+  </data>
+  <data name="FaqLog" xml:space="preserve">
+    <value>可以先看「错误」，再切到「全部」，按同一个 # 编号查看前后的连接记录。&#xD;
+&#xD;
+想看以前的记录，把鼠标移到筛选旁边的「i」上，点「打开完整日志文件夹」。</value>
+  </data>
+  <data name="UpdateRateLimited" xml:space="preserve">
+    <value>更新源暂时限制了请求次数，请稍后重试。</value>
+  </data>
+  <data name="AssistantStartNotice" xml:space="preserve">
+    <value>助手未能启动</value>
+  </data>
+  <data name="AssistantLostNotice" xml:space="preserve">
+    <value>助手连接中断</value>
+  </data>
+  <data name="HomeSeparateClosed" xml:space="preserve">
+    <value>独立账户登录时连接断开。请先看「环境检查」里的版本提示。</value>
+  </data>
+  <data name="FaqDenied" xml:space="preserve">
+    <value>Windows 在分配子会话前就拒绝了请求。部分 Windows 版本会出现这种情况。&#xD;
+&#xD;
+可以先用主桌面账户连接。如果希望用独立账户，请在「环境检查」里查看版本说明，再检查 Windows 更新。</value>
   </data>
 </root>

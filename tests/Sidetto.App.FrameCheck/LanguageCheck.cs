@@ -101,7 +101,7 @@ internal static class LanguageCheck
                 {
                     // 只模拟行尾状态，不占用用户的组合键。
                     var rows = Children(drawer).OfType<SettingsActionRow>().Where(r => r.Visible).ToArray();
-                    foreach (var (action, value) in new[] { (UiText.OpenAdvanced, UiText.ShortcutTaken),
+                    foreach (var (action, value) in new[] { (UiText.OpenAdvanced, UiText.PressShortcut),
                         (UiText.ToggleWatch, UiText.ChildShortcutUnavailable), (UiText.ToggleGameMouse, UiText.DuplicateShortcut) })
                     {
                         var row = rows.Single(r => r.Text == action);

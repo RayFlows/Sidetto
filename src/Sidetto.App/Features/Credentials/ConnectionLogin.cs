@@ -9,7 +9,7 @@ internal sealed class ConnectionLogin(SessionAccounts accounts, AccountVault vau
 {
     /// <summary>只在提交期间借出凭据。账户变化、弹窗取消和原生提交异常均不保留读取的密码。</summary>
     internal LoginStep Run(Func<(CredentialChoice Choice, bool Remember)> ask, Action<string> warn,
-        Action<WindowsChildSessionCredentials?, string> submit, Action<string> unreadable)
+        Action<WindowsChildSessionCredentials?, string> submit, Action<Exception> unreadable)
     {
         var target = accounts.Selected;
         var session = accounts.Existing;
@@ -24,7 +24,7 @@ internal sealed class ConnectionLogin(SessionAccounts accounts, AccountVault vau
             or System.ComponentModel.Win32Exception or ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             accounts.Require(target, session);
-            unreadable(ex.Message);
+            unreadable(ex);
             return LoginStep.Unavailable;
         }
         using var saved = value;

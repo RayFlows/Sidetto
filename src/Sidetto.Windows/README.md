@@ -20,6 +20,12 @@ panel1.Controls.Add(preview);
 2. **显示。** 有时候还需要您手动输入密码，所以在等连接完成的这段时间里，就要把登录界面显示出来。我们自己的窗口用定时器调用 [RefreshSessionStatus](../Sidetto.App/UI/MainWindow/ParchmentPreviewForm.cs)，读取 RDP 的连接状态和 Windows 返回的会话信息，再调用 `preview.SetPreviewState` 决定显示登录界面还是桌面。
 3. **断开。** 想保留里面运行的程序，调用 `preview.PreviewControl.DisconnectPreview()` 即可。要结束子会话，另有[注销接口](../Sidetto.Core/Sessions/IChildSessionTerminator.cs)。
 
+## 怎么确认子会话的分辨率？
+
+比如您选了 2560 × 1440，把预览窗口缩小后，子会话里的桌面有多大？在 Sidetto 的活动日志里，先看「准备连接子会话」时请求的分辨率，再看 Windows 桌面就绪后核对的结果。断开连接再重新连接时会重新核对。
+
+[RemoteDesktopDisplay](./RemoteDesktop/RemoteDesktopDisplay.cs) 读取的是 RDP 控件报告的远端显示器边界和桌面尺寸变化。如果控件没有提供这些信息，日志会说明暂时无法确认。`Settings.Resolution` 是请求值，`ClientSize` 是本地窗口的尺寸，两者都不能用来代替远端的回报。
+
 ## 其他几个文件夹呢？
 
 1. [RemoteDesktop](./RemoteDesktop/) 管连接和画面。比如子会话是 1080p，窗口只有 960 × 640，画面要放多大、黑边占多少，看 [PreviewViewport.cs](./RemoteDesktop/PreviewViewport.cs)。要把点击的位置换算回子会话里的坐标，看面板的 `TryMapToRemotePoint`。

@@ -147,6 +147,9 @@ internal static class Program
             args is ["--first-use", _] or ["--settings"] or ["--settings", _] ? new FirstUseSessions() : null;
         long buildStart = Stopwatch.GetTimestamp();
         string preferenceKey = $@"Software\Sidetto.FrameCheck\{Guid.NewGuid():N}";
+        // 设置入口验收先检查齿轮在标题栏上沿的滚动，再切换到另外两种样式。
+        if (entryStyles && !new PreviewPreferences(preferenceKey).SaveEntryStyle(SettingsEntryStyle.Brass))
+            throw new InvalidOperationException("无法设置验收用的黄铜齿轮。");
         // 让 1080p 的基本会话也能分别测到缩小和放大，只修改本轮临时设置。
         if (liveAdaptive && work.Height < 1300)
         {

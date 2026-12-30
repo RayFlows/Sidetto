@@ -1,0 +1,65 @@
+# AI 协助整理的反馈：保留观察与证据，避免把推测当成用户实测。
+name: AI 整理的反馈 / AI-assisted feedback
+description: 已经让 AI 帮您整理好问题或建议了？从这里提交。 / Use this if AI helped prepare your report.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只填已知信息，不清楚的留空。请核对 AI 整理的内容，删掉账户名、设备名、私人路径和凭据再提交。
+
+        Leave unknown fields blank. Review the draft and remove account names, device names, private paths and credentials.
+  - type: dropdown
+    id: category
+    attributes:
+      label: 反馈类型 / Feedback type
+      options:
+        - Bug 反馈 / Bug report
+        - 使用求助 / Usage question
+        - 功能建议 / Feature request
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 用户遇到的问题或需求 / User's issue or request
+      description: |
+        用户想做什么？实际发生了什么？请保留原意，原因推测另写。
+
+        What did the user want to do, and what happened? Keep possible causes separate.
+    validations:
+      required: true
+  - type: input
+    id: sidetto-version
+    attributes:
+      label: Sidetto 版本或提交 ID / Sidetto version or commit ID
+      description: 以实际运行的版本为准。 / Use the version that was actually running.
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows 版本 / Windows version
+      description: |
+        在「环境检查」里点击 Windows 版本号即可复制，保留小数点后的修订号。
+
+        Click the Windows version in System check to copy it, including the digits after the period.
+      placeholder: Windows 11 Pro 25H2 (26200.9457)
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤和复现情况 / Steps and frequency
+      description: |
+        区分用户的操作和 AI 实际做过的测试。连接问题请注明账户类型、首次连接还是重新连接，以及是否保存了凭据。不要贴密码或 PIN。
+
+        Distinguish the user's actions from tests the AI ran. For connection issues, include the account type, whether this was a new session or a reconnect, and whether credentials were saved. Never include a password or PIN.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 已验证的结果与证据 / Verified results and evidence
+      description: |
+        可以贴错误码、截图或「活动日志」里相关的几行。试过其他方法的话，分别写明结果。
+
+        Include error codes, screenshots or relevant lines from Activity log. List the results of any other steps tried.
+  - type: textarea
+    id: unverified
+    attributes:
+      label: 还有什么没确认？ / What remains unverified?
+      description: 把推测和没测过的情况放在这里。 / Put hypotheses and untested cases here.

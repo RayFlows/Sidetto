@@ -49,6 +49,7 @@
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Sidetto.App.Sidetto.ico" />
     <EmbeddedResource Include="Artwork/SettingsGear.png" LogicalName="Sidetto.App.SettingsGear.png" />
     <EmbeddedResource Include="Artwork/Paperclip.svg" LogicalName="Sidetto.App.Paperclip.svg" />
+    <EmbeddedResource Include="Artwork/Parchment/*.png" LogicalName="Sidetto.App.Parchment.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Artwork/RemoteApps/*.png" LogicalName="Sidetto.App.RemoteApps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Artwork/UpdateSources/*.svg" LogicalName="Sidetto.App.UpdateSources.%(Filename)%(Extension)" />
     <Content Include="Artwork/UpdateSources/NOTICE.txt" Link="Licenses/UpdateSources.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

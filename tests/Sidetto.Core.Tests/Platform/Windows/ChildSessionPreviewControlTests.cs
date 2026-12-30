@@ -13,6 +13,7 @@ using System.Reflection;
 using System.Security;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sidetto.Core.Sessions;
+using Sidetto.Windows.Interop;
 using Sidetto.Windows.RemoteDesktop;
 
 namespace Sidetto.Core.Tests.Platform.Windows;
@@ -23,6 +24,49 @@ namespace Sidetto.Core.Tests.Platform.Windows;
 [TestClass]
 public sealed class ChildSessionPreviewControlTests
 {
+    /// <summary>已配置的真实 ActiveX 仍未登录。改变本地尺寸和缩放模式不应被读成远端桌面尺寸。</summary>
+    [STATestMethod]
+    public void PreparedControlDoesNotReportTheConfiguredOrLocalSize()
+    {
+        using var host = new System.Windows.Forms.Panel { Visible = false };
+        using var preview = new ChildSessionPreviewControl();
+        host.Controls.Add(preview);
+        preview.PreparePreview();
+        object control = InvokePrivateMethod(preview, "GetActiveXOrThrow")!;
+        foreach (var scale in new[] { PreviewScalingMode.OneToOne, PreviewScalingMode.Adaptive })
+        {
+            preview.SetSettings(new(new(2560, 1440), scale));
+            InvokePrivateMethod(preview, "TrackDisplay", control);
+            preview.Size = new(925, 510);
+            Assert.IsNull(preview.DisplayFor(new(5)));
+            Assert.IsNull(RemoteMonitorBounds.Read(control));
+            Assert.AreEqual(RdpPreviewConnectionState.Disconnected, preview.GetConnectionState());
+        }
+    }
+
+    /// <summary>右下角是最后一个像素。负原点、非标准分辨率和真实少一行或一列时也按同一规则计数。</summary>
+    [TestMethod]
+    [DataRow(0, 0, 1919, 1079, 1920, 1080)]
+    [DataRow(-500, -50, 1419, 1029, 1920, 1080)]
+    [DataRow(0, 0, 1365, 767, 1366, 768)]
+    [DataRow(0, 0, 1918, 1079, 1919, 1080)]
+    [DataRow(0, 0, 1919, 1078, 1920, 1079)]
+    public void RemoteBoundsIncludeTheLastPixel(int left, int top, int right, int bottom, int width, int height)
+    {
+        Assert.AreEqual(new System.Drawing.Size(width, height), RemoteMonitorBounds.Measure(left, top, right, bottom));
+    }
+
+    /// <summary>未就绪的全零边界、退化的显示器和包含末像素后溢出的尺寸都不能当成桌面。</summary>
+    [TestMethod]
+    public void RemoteBoundsRejectInvalidExtents()
+    {
+        Assert.IsNull(RemoteMonitorBounds.Measure(0, 0, 0, 0));
+        Assert.IsNull(RemoteMonitorBounds.Measure(10, 0, 10, 1080));
+        Assert.IsNull(RemoteMonitorBounds.Measure(0, 22, 1920, 12));
+        Assert.IsNull(RemoteMonitorBounds.Measure(0, 0, int.MaxValue, 1079));
+        Assert.IsNull(RemoteMonitorBounds.Measure(int.MinValue, 0, int.MaxValue, 1080));
+    }
+
     /// <summary>在两次轮询之间模拟凭据被拒、继续登录和断开，确保事件顺序完整且相邻重复通知只报告一次。</summary>
     [STATestMethod]
     public void ConnectionNoticesPreserveLoginRetryAndDisconnect()

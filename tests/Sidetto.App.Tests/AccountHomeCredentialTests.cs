@@ -5,6 +5,35 @@ namespace Sidetto.App.Tests;
 
 public sealed partial class AccountHomeTests
 {
+    /// <summary>模拟存储异常带有私有路径。只保留操作和系统码，不能提交连接或把输入写入活动日志。</summary>
+    [STATestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void CredentialErrorsKeepTheWindowsCodeAndOmitInput(bool save)
+    {
+        _local.SelectedSid = "admin";
+        string marker = Guid.NewGuid().ToString("N");
+        var vault = new AccountVault(_ => new(() => !save, () => throw new System.ComponentModel.Win32Exception(5, marker),
+            _ => throw new System.ComponentModel.Win32Exception(5, marker), () => Assert.Fail()));
+        using var root = new Panel { Size = new(772, 544) };
+        using var form = Create(root, vault);
+        All(root).OfType<SessionTile>().Single().PerformClick();
+        if (save)
+        {
+            All(root).OfType<TextBox>().Single(x => x.Visible && x.AccessibleName == UiText.AccountPassword).Text = marker;
+            Button(root, UiText.SaveCredentials).PerformClick();
+        }
+        string hint = save ? UiText.CredentialSaveRetry : UiText.ReadCredentialError;
+        Assert.IsTrue(All(root).Any(c => c.Visible && c.Text == hint));
+        Button(root, UiText.ActivityLog).PerformClick();
+        Button(root, UiText.HomeLogError).PerformClick();
+        string text = ((ActivityLogView)Field(form, "_eventLog")).Text;
+        StringAssert.Contains(text, hint);
+        StringAssert.Contains(text, "Win32 5");
+        Assert.IsFalse(text.Contains(marker) || text.Contains("Sidetto-Admin"));
+        Assert.IsEmpty(_requests);
+    }
+
     /// <summary>保留已打开的编辑页，模拟连接命令再次到达，不要求首页按钮此时可见。</summary>
     private static void RequestWhileEditing(ParchmentPreviewForm form) =>
         typeof(ParchmentPreviewForm).GetMethod("ConnectPreview", Private)!.Invoke(form, [null, EventArgs.Empty]);

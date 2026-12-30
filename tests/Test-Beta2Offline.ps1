@@ -13,11 +13,11 @@ $cases = @{
         'ActivityLogTests.', 'ArchitectureTests.', 'AssistantPreferencesTests.', 'AssistantHandoffTests.', 'ChildConnectionFailureTests.',
         'SettingsComboBoxTests.ClosedSelectorScrollsPageWithoutChangingSelection',
         'ChildSessionProofTests.', 'CredentialConnectionGuideTests.', 'CredentialSaveCheckTests.', 'DesktopInstanceTests.',
-        'DisplayLanguageTests.', 'IndependentAccountUninstallerTests.', 'IndependentStartupRestoreTests.', 'IndependentTaskRestoreTests.',
+        'DisplayLanguageTests.', 'DesktopResolutionCheckTests.', 'IndependentAccountUninstallerTests.', 'IndependentStartupRestoreTests.', 'IndependentTaskRestoreTests.',
         'InstallationDirectoryTests.', 'InstallationRepairTests.', 'ParentDisconnectWatchTests.', 'PreviewCloseTests.',
         'PreviewInputLifecycleTests.', 'PreviewMouseCaptureTests.', 'PreviewPreferencesTests.', 'ReleaseUpdateFeedTests.',
         'RemoteAppIconTests.', 'RemoteAppInstallationsTests.', 'RemoteControlTests.', 'SessionAccountsTests.',
-        'RemoteLogonTests.', 'UnlockFailureTests.',
+        'RemoteLogonTests.', 'UnlockFailureTests.', 'WindowsFeedbackTests.',
         'SessionConnectionTests.', 'SettingsPlacementTests.', 'SettingsHotkeyTests.ChordsPreserveTypingAndReservedKeys',
         'ShortcutBannerTests.', 'SignedProjectFeedTests.', 'StartupElevationTests.', 'StartupInventoryTests.',
         'StartupRuleTests.RestoresOriginalShortcutBytes', 'StartupRuleTests.ScriptShortcutRespectsStartupFolderBoundaries',
@@ -51,6 +51,8 @@ $failed = @()
 foreach ($name in $Suite) {
     $project = Join-Path $PSScriptRoot "Sidetto.$name.Tests/Sidetto.$name.Tests.csproj"
     $filter = ($cases[$name] | ForEach-Object { "FullyQualifiedName~.$_" }) -join '|'
+    # 真实窗口即使不激活且完全在屏幕之外，也留给单独的窗口回归和 CI。
+    if ($name -eq 'App') { $filter = "($filter)&TestCategory!=OffscreenWindow" }
     foreach ($locale in $Language) {
         Write-Host "Sidetto.$name.Tests / $locale"
         dotnet test --project $project -c Release --no-build --filter $filter -e "SIDETTO_TEST_LANGUAGE=$locale" `

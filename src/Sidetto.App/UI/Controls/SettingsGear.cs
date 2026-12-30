@@ -45,7 +45,7 @@ internal sealed class SettingsGear : Form
     }
 
     /// <summary>位移时复用原像素。尺寸、转角或样式变化时才更新位图。</summary>
-    internal void Place(Form owner, Rectangle bounds, SettingsEntryStyle style, float angle)
+    internal void Place(Form owner, Rectangle bounds, SettingsEntryStyle style, float angle, FrameMoveBatch? move = null)
     {
         bool changed = !Visible || Size != bounds.Size || _style != style || _angle != angle;
         _style = style;
@@ -58,6 +58,11 @@ internal sealed class SettingsGear : Form
             Owner = owner;
         }
         if (TopMost != owner.TopMost) TopMost = owner.TopMost;
+        if (move != null && !changed && !ownerChanged)
+        {
+            if (Location != bounds.Location) move.Add(this, bounds.Location);
+            return;
+        }
         if (Bounds != bounds) Bounds = bounds;
         if (!Visible)
         {

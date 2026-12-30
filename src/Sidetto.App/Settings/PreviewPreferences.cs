@@ -1,5 +1,5 @@
 /*
- * 文件职责：为当前 Windows 用户记住画面、声音、输入模式、快捷键和设置入口样式。
+ * 文件职责：为当前 Windows 用户记住画面、声音、输入模式、快捷键、首页装扮和设置入口样式。
  * 保存时机：用户的修改被预览控件接受后立即写入。每个窗口只写自己改过的选项，
  * 避免另一个窗口使用较早的设置覆盖新选择。自定义模式和宽高作为一个值保存。
  */
@@ -14,6 +14,9 @@ namespace Sidetto.App;
 
 /// <summary>保存在用户配置里的入口样式。贴顶时的临时图标只由窗口决定。</summary>
 internal enum SettingsEntryStyle { Brass = 0, Paperclip = 1, Standard = 2 }
+
+/// <summary>首页装扮由当前主桌面用户选择，切换登录账户时沿用。</summary>
+internal enum HomeTheme { Default = 0, Parchment = 1 }
 
 /// <summary>导入操作属于主桌面用户个人偏好，不随公共工作区路径或当前子会话账户变化。</summary>
 internal enum WorkspaceImportPreference { Ask = 0, Copy = 1, Move = 2 }
@@ -35,7 +38,8 @@ internal sealed class PreviewPreferences : IPreviewPreferences
     internal bool GameMouse { get; private set; }
     internal bool HideWatchClickReminder { get; private set; }
     internal bool HideMousePauseReminder { get; private set; }
-    internal SettingsEntryStyle EntryStyle { get; private set; } = SettingsEntryStyle.Brass;
+    internal SettingsEntryStyle EntryStyle { get; private set; } = SettingsEntryStyle.Standard;
+    internal HomeTheme Theme { get; private set; } = HomeTheme.Default;
     internal WorkspaceImportPreference WorkspaceImport { get; private set; } = WorkspaceImportPreference.Ask;
     internal SessionWindowAction OnSessionWindowClose { get; private set; }
 
@@ -61,6 +65,8 @@ internal sealed class PreviewPreferences : IPreviewPreferences
             ShareClipboard = key.GetValue("ShareClipboard") is null or 1;
             if (key.GetValue("SettingsEntryStyle") is int style && Enum.IsDefined((SettingsEntryStyle)style))
                 EntryStyle = (SettingsEntryStyle)style;
+            if (key.GetValue("HomeTheme") is int theme && Enum.IsDefined((HomeTheme)theme))
+                Theme = (HomeTheme)theme;
             if (key.GetValue("WorkspaceImport") is int action && Enum.IsDefined((WorkspaceImportPreference)action))
                 WorkspaceImport = (WorkspaceImportPreference)action;
             if (key.GetValue("SessionWindowClose") is int close && Enum.IsDefined((SessionWindowAction)close))
@@ -134,14 +140,14 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         return TryWrite(key => key.SetValue(mousePause ? "HideMousePauseReminder" : "HideWatchClickReminder", 1));
     }
 
-    /// <summary>保存本机已接受的观看模式快捷键。</summary>
+    /// <summary>保存通过校验的观看模式快捷键。</summary>
     internal bool SaveWatchModeKey(Keys keys)
     {
         WatchModeKey = keys;
         return TryWrite(key => key.SetValue("WatchModeHotkey", (int)keys));
     }
 
-    /// <summary>保存本机已接受的游戏鼠标快捷键。</summary>
+    /// <summary>保存通过校验的游戏鼠标快捷键。</summary>
     internal bool SaveGameMouseKey(Keys keys)
     {
         GameMouseKey = keys;
@@ -195,6 +201,14 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         return TryWrite(key => key.SetValue("SettingsEntryStyle", (int)style));
     }
 
+    /// <summary>只保存首页装扮。写入失败时保留原选择，便于恢复选中项。</summary>
+    internal bool SaveHomeTheme(HomeTheme theme)
+    {
+        if (!Enum.IsDefined(theme) || !TryWrite(key => key.SetValue("HomeTheme", (int)theme))) return false;
+        Theme = theme;
+        return true;
+    }
+
     /// <summary>成功写入后再改变导入方式，防止界面显示复制、下次启动却仍然移动。</summary>
     internal bool SaveWorkspaceImport(WorkspaceImportPreference action)
     {
@@ -211,7 +225,7 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         return true;
     }
 
-    /// <summary>记录已被系统接受的设置快捷键。保存失败时仍保留本次启动的选择。</summary>
+    /// <summary>记录通过校验的设置快捷键。保存失败时仍保留本次启动的选择。</summary>
     internal bool SaveOpenSettingsKey(Keys keys)
     {
         OpenSettingsKey = keys;

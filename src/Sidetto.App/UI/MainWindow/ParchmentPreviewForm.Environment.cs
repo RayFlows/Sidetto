@@ -23,6 +23,8 @@ internal sealed partial class ParchmentPreviewForm
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Action<string> WriteWindowsClipboard { private get; set; } = Clipboard.SetText;
     private static string AdministratorPrivilegeHint => UiText.RequiresAdmin;
 
     /// <summary>
@@ -88,12 +90,30 @@ internal sealed partial class ParchmentPreviewForm
         if (!IsDisposed && !Disposing) DisplayWindowsEdition(edition);
     }
 
-    /// <summary>把同一次 WMI 查询的系统名称和兼容性结果显示在一行，不参与连接及权限判断。</summary>
+    /// <summary>版本文字只用于复制。两种账户分别提示兼容性，不改变实际连接条件或环境故障计数。</summary>
     internal void DisplayWindowsEdition(WindowsEdition? edition)
     {
         if (_systemText is null) return;
-        _systemText.Text = edition?.Name ?? UiText.EditionUnknown;
-        _editionIndicator?.Apply(edition?.Mark ?? EditionMark.Unknown);
+        string? specs = edition?.Feedback?.Specifications;
+        bool complete = !string.IsNullOrWhiteSpace(specs);
+        _systemText.Text = complete ? specs : edition?.Name ?? UiText.EditionUnknown;
+        _systemText.LinkArea = new LinkArea(0, complete ? _systemText.Text.Length : 0);
+        _systemText.TabStop = complete;
+        _systemText.AccessibleDescription = complete ? UiText.CopySpecsHint : null;
+        _commandHints.SetToolTip(_systemText, _systemText.AccessibleDescription);
+        _desktopSupport.Apply(edition?.SupportsDesktopAccount == true);
+        _separateSupport.Apply(edition?.SupportsSeparateAccount == true);
+        if (edition?.Feedback is { } specsRead) AppendLog($"Windows {specsRead.Version}");
+        RefreshHome();
+    }
+
+    /// <summary>点击版本文字或用键盘激活链接时复制当前显示的内容。提示只反馈结果，不需要再点一次。</summary>
+    private void CopyWindowsVersion(object? sender, LinkLabelLinkClickedEventArgs e)
+    {
+        if (_systemText is null || _systemText.LinkArea.Length == 0 || e.Button != MouseButtons.Left) return;
+        string message = WindowsFeedback.Copy(_systemText.Text, WriteWindowsClipboard);
+        if (Visible && _systemText.Visible)
+            _commandHints.Show(message, _systemText, _systemText.Width / 2, _systemText.Height, 1600);
     }
 
     /// <summary>区分开关关闭、已启用和无法查询三种状态。只有明确关闭时才提供启用操作。</summary>
@@ -206,7 +226,7 @@ internal sealed partial class ParchmentPreviewForm
             {
                 _configureCredentialsButton.Visible = false;
                 SetEnvironmentCheck(_checkCredentialIcon, _checkCredentialText, CheckResult.Error,
-                    UiText.ReadFailed, error.Message);
+                    UiText.ReadFailed, FailureDetail.Format(UiText.ReadCredentialError, error));
                 return;
             }
             if (!_accountHome) _loginRow.SetEditableValue(saved ? UiText.PasswordSaved : UiText.NoStoredLogin, TextMuted, SelectedCaption);

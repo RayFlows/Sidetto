@@ -6,10 +6,9 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    /// <summary>
-    /// 用本窗口的 RDP 控件状态更新标题和首页连接行。只有这条连接核验过的子会话编号才显示为已连接目标。
-    /// 控件状态读取失败时显示未知，当前子会话的生命周期由首页另一行独立展示。
-    /// </summary>
+    private string _connectionStatus = UiText.NotConnectedHere;
+
+    /// <summary>连接窗口标题和账户首页共用本次连接的进度。只展示核验过的目标编号。</summary>
     internal void UpdateHeaderStatus(RdpPreviewConnectionState? state, SessionId? verifiedTarget)
     {
         bool disconnecting = _previewPanel.PreviewControl.DisconnectPending;
@@ -37,15 +36,7 @@ internal sealed partial class ParchmentPreviewForm
         if (state != null && CurrentProgress is { } progress && (disconnecting ||
             (!verifiedTarget.HasValue && !_previewPanel.IsPresentingChildSignIn)))
             status = progress.Status;
-        UpdateCheckItem(_connectionIcon, _connectionText,
-            state switch
-            {
-                null => CheckResult.Error,
-                _ when failed => CheckResult.Error,
-                _ when disconnecting => CheckResult.Pending,
-                RdpPreviewConnectionState.Connected => verifiedTarget.HasValue ? CheckResult.Ok : CheckResult.Warn,
-                _ => CheckResult.Pending,
-            }, status);
+        _connectionStatus = status;
         string account = _accounts.HasSession && _accounts.Problem == null ? _accounts.Selected.Name + " · " : "";
         PreviewOwner.Text = $"{Program.DisplayName} — {account}{status}";
     }

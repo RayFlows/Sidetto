@@ -224,19 +224,12 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>把三种实际入口画在并排的单选项里，选中后立即更换标题栏入口。</summary>
-    private Control BuildStyleOptions()
+    private SettingsList BuildStyleOptions()
     {
-        SettingsList group = new() { ColumnCount = 3, RowCount = 1 };
-        group.ColumnStyles.Clear();
-        DrawerMetrics.Bind(group, () => group.Padding = DrawerMetrics.Space(group, 3, 3, 3, 3));
-        foreach (var style in Enum.GetValues<SettingsEntryStyle>())
-        {
-            group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-            var option = new SettingsStyleOption(style, _settingsArt, _labelFont, _drawerArrowFont,
-                style == _previewPreferences.EntryStyle, ChangeEntryStyle);
-            group.Controls.Add(option, (int)style, 0);
-        }
-        return group;
+        // 枚举值已写入旧版用户配置，显示顺序单独指定。
+        SettingsEntryStyle[] order = [SettingsEntryStyle.Standard, SettingsEntryStyle.Brass, SettingsEntryStyle.Paperclip];
+        return AppearanceOption.Group(UiText.ButtonStyle, [.. order.Select(style => new SettingsStyleOption(
+            style, _settingsArt, _labelFont, _drawerArrowFont, style == _previewPreferences.EntryStyle, ChangeEntryStyle))]);
     }
 
     /// <summary>选项只记录用户主动选择的样式，保留当前页面和列表位置。</summary>
@@ -336,7 +329,7 @@ internal sealed partial class ParchmentPreviewForm
     }
 
     /// <summary>跟随窗口移动和 DPI 调整入口。临时隐藏主窗时保留打开状态和当前子页。</summary>
-    public void PositionSettingsDrawer()
+    public void PositionSettingsDrawer(FrameMoveBatch? move = null)
     {
         var host = PreviewOwner;
         var settingsButton = host.FrameSettings;
@@ -352,9 +345,14 @@ internal sealed partial class ParchmentPreviewForm
                 _wing?.Hide();
                 return;
             }
-            var placement = SettingsPlacement.Measure(host.Bounds, SettingsWorkArea(host.Bounds), host.DeviceDpi,
+            var placement = SettingsPlacement.Measure(host.Bounds, host.DrawerWorkArea(SettingsWorkArea), host.DeviceDpi,
                 host.WindowState == FormWindowState.Maximized, _previewPreferences.EntryStyle);
-            if (_placement.Outside != placement.Outside || _placement.Style != placement.Style) _drawerMotion.Stop();
+            if (_placement.Outside != placement.Outside || _placement.Style != placement.Style)
+            {
+                _drawerMotion.Stop();
+                move = null;
+            }
+            if (_drawerMotion.Enabled) move = null;
             _placement = placement;
             if (!_drawerMotion.Enabled) _motionTime = _drawerOpen ? placement.Duration : 0;
             var frame = placement.Frame(_motionTime);
@@ -364,7 +362,7 @@ internal sealed partial class ParchmentPreviewForm
             {
                 _wing ??= new SettingsWing(_settingsDrawer.BackColor, HandlePreviewKey, () => SetDrawerOpen(false));
                 _wing.UseResizeFrame(host.ResizingFrame);
-                _wing.Place(host, placement.Wing, frame.Reveal);
+                _wing.Place(host, placement.Wing, frame.Reveal, move);
             }
             PlacePage(outside, inside);
             settingsButton.Visible = placement.Style == SettingsEntryStyle.Standard;
@@ -376,7 +374,7 @@ internal sealed partial class ParchmentPreviewForm
                     _gear = new SettingsGear(_settingsArt, ToggleSettings);
                     _commandHints.SetToolTip(_gear, UiText.Advanced);
                 }
-                _gear.Place(outside && placement.Travel > 0 ? _wing! : host, frame.Bounds, placement.Style, frame.Angle);
+                _gear.Place(outside && placement.Travel > 0 ? _wing! : host, frame.Bounds, placement.Style, frame.Angle, move);
             }
         }
         finally { _placingDrawer = false; }

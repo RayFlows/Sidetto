@@ -12,6 +12,7 @@
  */
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -55,14 +56,12 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     // ── UI 控件引用 ───────────────────────────────────────────────────────
     private Panel?  _centerCard;
     private ReconnectSurface? _reconnectSurface;
-    private Label?  _systemText;
-    private EditionIndicator? _editionIndicator;
+    private LinkLabel? _systemText;
+    private SessionSupportIndicator _desktopSupport = null!, _separateSupport = null!;
     private Label?  _checkCapabilityIcon;
     private Label?  _checkCapabilityText;
     private Label?  _checkParentIcon;
     private Label?  _checkParentText;
-    private Label?  _childSessionIcon, _childSessionText;
-    private Label?  _connectionIcon, _connectionText;
     private Label?  _checkRdpIcon, _checkRdpText;
     private Label?  _checkCredentialIcon, _checkCredentialText;
     private Button? _enableChildButton, _configureCredentialsButton;
@@ -139,7 +138,10 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _watchSessionChanges = pollSessions && sessionInspector is null;
         _independentAgentInstalled = accountHome && (independentAgentInstalled ?? (_watchSessionChanges && IndependentSessionAgent.Installed()));
         if (_watchSessionChanges && typeof(Program).Assembly == System.Reflection.Assembly.GetEntryAssembly())
+        {
             _assistant = new AssistantLink(AppendLog, new WindowsChildSessionProcessLauncher());
+            _assistant.Unavailable += message => ShowShortcutResult(message, ShortcutIcon.Warning);
+        }
         ReadAssistantSettings();
         _recovery = new(WindowsParentSessionRecovery.RecoverAsync, AppendLog);
         _remoteControl = new(remoteProvider ?? new UuRemoteProvider(), this);
@@ -166,6 +168,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _login = new(_accounts, _vault, new CredentialConnectionGuide(settingsKey));
         _askLoginMethod = askLoginMethod ?? (() => CredentialReminderDialog.Ask(this));
         _activityLog = new(logDirectory, openFolder, AppendLogLine);
+        _resolutionCheck = new(VerifiedDisplay, AppendLog, text => ShowShortcutResult(text, ShortcutIcon.Warning));
         _coordinator.Log += AppendLog;
         if (_accountHome)
         {
@@ -244,7 +247,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        if (_registerDesktopKeys) RegisterSettingsHotkey();
+        if (_registerDesktopKeys) Application.AddMessageFilter(this);
         RegisterSessionChanges();
         InstallSessionMenu(Handle);
         ConfigureFrameCompositor();
@@ -305,7 +308,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     {
         if (_accountHome) return BuildAccountShell();
         // 纸页自己绘制整张背景。透明底只用于中央小表，拖动时无需逐层回调父窗口重画整页。
-        PaperSurface container = new() { Margin = Padding.Empty, AutoScroll = true };
+        PaperSurface container = new(compositeChildren: true) { Margin = Padding.Empty, AutoScroll = true };
         _homePaper = container;
         PaperScrollPage viewport = new(container) { BackColor = container.BackColor };
         PaperSurface.BufferedTable card = new()
@@ -380,15 +383,22 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         for (int row = 0; row < checkCount; row++) _checkRows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
-        _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator);
-        _systemText.Text = UiText.Loading;
-        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
-        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 4, UiText.MainDesktop);
-        (_childSessionIcon, _childSessionText) = AddCheckRow(_checkRows, 5, UiText.CurrentChild);
-        (_connectionIcon, _connectionText) = AddCheckRow(_checkRows, 6, UiText.RdpConnection);
+        _systemText = new LinkLabel
+        {
+            Text = UiText.Loading, LinkArea = new LinkArea(0, 0), TabStop = false, UseMnemonic = false,
+            LinkColor = TextOnLight, ActiveLinkColor = PaperFieldSurface.Brass, LinkBehavior = LinkBehavior.HoverUnderline,
+            Anchor = AnchorStyles.Right
+        };
+        _systemText.LinkClicked += CopyWindowsVersion;
+        AddCheckRow(_checkRows, 0, UiText.Os, value: _systemText);
+        _desktopSupport = new(_labelFont, _drawerArrowFont, UiText.DesktopSessionHint);
+        _separateSupport = new(_labelFont, _drawerArrowFont, UiText.SeparateSessionHint, UiText.ReportSeparateSession, () => OpenIssue(46));
+        AddCheckRow(_checkRows, 1, UiText.DesktopSession, statusIcon: _desktopSupport);
+        AddCheckRow(_checkRows, 2, UiText.SeparateSession, statusIcon: _separateSupport);
+        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 3, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 4, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 5, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 6, UiText.MainDesktop);
         (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
 
         _checkRows.ResumeLayout(false);
@@ -396,16 +406,20 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
 
     /// <summary>构造由状态色标、字段名和右对齐动态值组成的一行。</summary>
     private (Label Icon, Label Value) AddCheckRow(TableLayoutPanel table, int row, string caption, Button? action = null,
-        EditionIndicator? statusIcon = null)
+        SessionSupportIndicator? statusIcon = null, Label? value = null)
     {
         Label icon = (Label?)statusIcon ?? new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty, Font = _labelFont };
         icon.AutoSize = true;
         Label label = new() { AutoSize = true, Text = caption, Font = _sectionFont, ForeColor = TextMuted,
             Anchor = AnchorStyles.Left, TextAlign = ContentAlignment.MiddleLeft };
-        Label value = new() { AccessibleName = caption + UiText.StatusSuffix, AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = _bodyFont, ForeColor = TextOnLight };
+        value ??= new Label { Dock = DockStyle.Fill };
+        value.AccessibleName = caption + UiText.StatusSuffix;
+        value.AutoSize = true;
+        value.TextAlign = ContentAlignment.MiddleRight;
+        value.Font = _bodyFont;
+        value.ForeColor = TextOnLight;
         icon.BackColor = label.BackColor = value.BackColor = Color.Transparent;
-        statusIcon?.BindHover(label);
-        statusIcon?.BindHover(value);
+        statusIcon?.BindRow(label, value);
         table.Controls.Add(icon, 0, row);
         table.Controls.Add(label, 1, row);
         if (action is null)
@@ -426,6 +440,28 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
             table.Controls.Add(trailing, 2, row);
         }
         return (icon, value);
+    }
+
+    /// <summary>用户点气泡里的链接后才打开对应的 GitHub 议题，不附带本机信息。</summary>
+    private void OpenIssue(int number) => OpenProjectPage($"issues/{number}", number);
+
+    /// <summary>仅接受代码中的项目相对路径。问题和日志留在本机。</summary>
+    private void OpenProjectPage(string path, int? issue = null)
+    {
+        try
+        {
+            string url = $"https://github.com/RayFlows/Sidetto/{path}";
+            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (IsDisplayable(ex))
+        {
+            if (issue.HasValue) AppendLog(string.Format(UiText.OpenIssueError, issue.Value, ex.Message), LogLevel.Warning);
+            else
+            {
+                AppendLog(FailureDetail.Format(UiText.FaqOpenError, ex), LogLevel.Error);
+                _showError(UiText.Faq, UiText.FaqOpenError);
+            }
+        }
     }
 
     /// <summary>建立检查项右端的轻量操作按钮。具体检查给出结果后才显示相应入口。</summary>
@@ -677,10 +713,10 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
             _gameMouse.Stop();
             SyncWatchMode(false);
         }
+        // 协调器已经把终止事件连同本次登录上下文写成一条错误。
+        if (failed) return;
         var (message, level) = RdpActivityLog.Describe(notice);
-        if (failed && notice is { Kind: RdpPreviewEvent.Disconnected, Code: 3 })
-            level = LogLevel.Error;
-        AppendLog(message, level);
+        AppendLog(_connection.Current is { } request ? $"#{request.Id} · {message}" : message, level);
     }
 
     /// <summary>在日志面板就绪后将窗口事件交给本次运行的活动日志。</summary>
@@ -688,9 +724,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     {
         if (_eventLog != null && !Disposing && !IsDisposed) _activityLog.Append(message, level);
     }
-
-    /// <summary>交给日志控件维护历史、颜色及当前筛选。</summary>
-    private void AppendLogLine(string line, LogLevel level) => _eventLog?.AppendEntry(line, level);
 
     /// <summary>消息循环结束后排空日志，不让窗口和 RDP 事件等待磁盘。</summary>
     internal Task CompleteLogging() => _activityLog.CompleteAsync();

@@ -74,7 +74,11 @@ You can choose Simplified Chinese or English during installation. To switch lang
 
 Separate accounts have their own connection settings, app settings and sign-ins. To let tools in the child session work on an existing project, open Shared workspace (共享工作区) on the home screen and choose the project folder. If access is missing, Sidetto lists the folder and the accounts that need access before asking you to approve; those accounts can then read, edit and delete files in the folder. You can also drag files or folders into the shared workspace and choose to copy or move them.
 
-Once Sidetto is installed, the assistant opens by default when you connect with either type of account. To reopen the assistant, launch Sidetto again inside the child session. To stop it from opening automatically, go to Account settings → Assistant. With the focus inside a child session app, the default shortcuts are Ctrl + Alt + S for settings, Ctrl + Alt + W for View-only mode and Ctrl + Alt + G for Relative mouse.
+Once Sidetto is installed, the assistant opens by default when you connect with either type of account. To reopen the assistant, launch Sidetto again inside the child session. To stop it from opening automatically, go to Account settings → Assistant.
+
+With the session window in focus, use Ctrl + Alt + S for settings, Ctrl + Alt + W for View-only mode and Ctrl + Alt + G for Relative mouse. When you switch to another app, Sidetto leaves these shortcuts to that app.
+
+On the home screen, press Ctrl + Alt + S to open General settings. To try the new look, choose Parchment under Home theme. The shortcut keeps you on the current page while you enter credentials, add an account or change its type.
 
 After a separate account's first sign-in, you can manage its personal startup apps from the main desktop. If you've saved the password for that account, you won't have to enter it again. You can also make changes in the child session's assistant. Separate accounts can turn their own standard logon tasks on or off. The lists may differ because each account has its own apps, personal startup entries and permissions to view scheduled tasks. For details, see [Startup apps in child sessions](./src/Sidetto.App/Features/Startup/README.md) (in Chinese).
 
@@ -95,7 +99,9 @@ After a separate account's first sign-in, you can manage its personal startup ap
    The main desktop stays unlocked. Each PC can have one active, connected child session at a time. The child session depends on the main session. Disconnecting Sidetto leaves the child session running. **Signing out of your Windows account on the main desktop** ends the child session as well. See Microsoft's [child sessions documentation](https://learn.microsoft.com/en-us/windows/win32/termserv/child-sessions).
 
 4. **Can I use Windows Home?**\
-   Microsoft's list of [editions that can host a regular Remote Desktop connection](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access) includes Pro, Enterprise, and Education. Sidetto connects to a local child session. On Windows Home, it shows a yellow warning and still lets you try connecting. Whether you can sign in depends on your PC.
+   We've heard from a Windows Home user who signed in with a separate account. Microsoft's [list of Remote Desktop host editions](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access) covers connections from other PCs. Sidetto connects to a child session on the same PC.
+
+   **System check** now has one row for each account type. On the same Windows 11 25H2 virtual machine, a separate account couldn't sign in on `26200.9457` but worked on `26200.9974`. We haven't tested every build in between. If you see **May not work**, you can still try connecting. Hover over the warning for details or share your results in [#46](https://github.com/RayFlows/Sidetto/issues/46).
 
 5. **Can scripts still capture windows with the monitor off?**\
    Keep Sidetto connected and minimize its window before turning off the monitor. If you also choose “Disconnect,” some scripts may stop receiving new frames.
@@ -103,8 +109,12 @@ After a separate account's first sign-in, you can manage its personal startup ap
 6. **Why does right-clicking an app and choosing “Run as administrator” sometimes fail in the child session?**\
    In our comparison, Windows returned the logon flags `0x8120` when we signed in with the account password and `0x48120` when we used the main desktop's identity. The extra `0x40000` (`LOGON_NO_ELEVATION`) means elevation was unavailable for that sign-in. We observed these values on the machine we tested. To try a fresh sign-in, save your work in the child session, sign out of that session, then sign in with your Windows account password. Disconnecting and reconnecting resumes the original session. Saving the password lets you skip entering it again. Your account keeps the same administrator rights.
 
-7. **Where can I find the logs?**\
-   Open Activity log (活动日志) in the sidebar. For the log files, hover over the information icon next to the filters and click Open log folder in the tooltip.
+7. **I clicked Connect and ended up back on the home page. What went wrong?**\
+   Click FAQ next to the message. If you got in once but couldn’t unlock the desktop after reconnecting, the steps are different from those for a failed first sign-in.
+
+   Click View errors to see what Windows reported. If you tried several times, switch to All and look for the same attempt number (such as `#2`). When reporting an issue, include the account type, whether you clicked Connect or Reconnect, and the error code from that attempt.
+
+   You can also open Activity log in the sidebar. For the log files, hover over the “i” next to the filters and click Open log folder.
 
 8. **Why does my browser open on the main desktop when I launch it in the child session?**\
    When both desktops share a browser profile, an existing browser process may open the new window on its own desktop. This can also happen when you use Codex with Computer Use.
@@ -116,6 +126,8 @@ After a separate account's first sign-in, you can manage its personal startup ap
 
 10. **What are the limits of a separate account, and what should I know before deleting one?**\
     On some PCs running older versions of Windows, you may not be able to sign in with a separate account (see [#46](https://github.com/RayFlows/Sidetto/issues/46)). Remote recovery is available only with the main desktop account. If you can't unlock a standard account's session after disconnecting, check Allow Remote Desktop sign-in under Account settings → Sign-in & account. To delete a separate account, save your work, sign out of its child session, then go to Account settings → Sign-in & account → Manage account. **Deleting a separate account also deletes the corresponding local Windows account.** Sidetto removes its saved password as well. The user folder stays on disk, but you may lose access to encrypted files, so back them up first. When you uninstall Sidetto, you can choose to delete separate accounts or keep them (the default).
+
+If something goes wrong, [open an issue](https://github.com/RayFlows/Sidetto/issues/new/choose) and tell us what you clicked and what happened. Screenshots are welcome. To include your Windows version, click the version number in **System check** to copy it. If you used AI to prepare your report, choose **AI-assisted feedback**.
 
 > P.S. Some issues come from Windows RDP itself. Feel free to discuss solutions in [Issues](https://github.com/RayFlows/Sidetto/issues). [BetterGI](https://github.com/babalae/better-genshin-impact)'s desktop clone feature was a big inspiration for this project. We wanted to use it with other apps too, so we built a standalone tool. You may also find answers in [BetterGI's desktop clone documentation](https://www.bettergi.com/feats/command/session.html) or [the related BetterGI issues](https://github.com/babalae/better-genshin-impact/issues?q=is%3Aissue%20label%3A%E6%A1%8C%E9%9D%A2%E5%88%86%E8%BA%AB). Thanks to the BetterGI team. We love your scripts!
 

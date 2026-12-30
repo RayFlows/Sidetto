@@ -12,7 +12,8 @@ internal sealed partial class ParchmentPreviewForm
     private HomePage _homePage;
     private Action? _returnFromCreate;
     private bool _homeSaved, _homeLive, _homeLayoutBusy;
-    private string? _homeFailure;
+    private ConnectionProblem? _homeFailure;
+    private LinkLabel _viewErrors = null!, _failureHelp = null!;
     private PaperSurface _shell = null!;
     private Panel _rail = null!, _homeBody = null!, _desk = null!;
     private HomeContentSurface _contentSurface = null!;
@@ -36,7 +37,7 @@ internal sealed partial class ParchmentPreviewForm
         var paper = new PaperSurface { Dock = DockStyle.Fill, Name = "AccountHome" };
         _shell = paper;
         paper.SuspendLayout();
-        _contentSurface = new HomeContentSurface(paper);
+        _contentSurface = new HomeContentSurface(this);
         _rail = new Panel { BackColor = HomeLink.RailPaper, Name = "HomeRail" };
         _checksLink = Link(UiText.HomeChecks, HomeIcon.Warning, (_, _) => GoHome(HomePage.Checks));
         _railHeading = Group(UiText.LoginAccounts);
@@ -50,12 +51,14 @@ internal sealed partial class ParchmentPreviewForm
         });
         _toolsHeading = GroupLabel(UiText.HomeTools);
         _workLink = Link(UiText.Workspace, HomeIcon.Folder, OpenWorkspacePage);
-        _logLink = Link(UiText.ActivityLog, HomeIcon.Log, (_, _) => GoHome(HomePage.Log));
+        _logLink = Link(UiText.ActivityLog, HomeIcon.Log, (_, _) => OpenHomeLog());
         _generalLink = Link(UiText.HomeGeneral, HomeIcon.Settings, (_, _) => GoHome(HomePage.General));
         _rail.Paint += (_, e) =>
         {
             int D(int n) => _rail.LogicalToDeviceUnits(n);
-            using var rule = new Pen(Color.FromArgb(201, 179, 143));
+            if (HomeArtwork != null)
+                e.Graphics.FillRectangle(HomeArtwork.Rail(RailBounds(Point.Empty)), e.ClipRectangle);
+            using var rule = new Pen(HomeArtwork == null ? Color.FromArgb(201, 179, 143) : Color.FromArgb(115, 152, 104, 49));
             foreach (int y in new[] { _railHeading.Top - D(10), _toolsHeading.Top - D(10), _generalLink.Top - D(10) })
                 e.Graphics.DrawLine(rule, D(29), y, _rail.Width - D(21), y);
         };
@@ -81,7 +84,15 @@ internal sealed partial class ParchmentPreviewForm
         ((PaperCommandButton)_homeSignOut).FaceColor = Color.FromArgb(241, 223, 211);
         ((PaperCommandButton)_endConnection).FaceColor = PaperFieldSurface.Hover;
         _accountNotice = new SettingsCaption { Font = _labelFont, ForeColor = TextMuted };
-        _desk.Controls.AddRange([_tile, _endConnection, _homeSignOut, _accountNotice]);
+        _viewErrors = new LinkLabel
+        {
+            Text = UiText.ViewErrors, Font = _labelFont, LinkColor = StatusErr, ActiveLinkColor = PaperFieldSurface.Brass,
+            TextAlign = ContentAlignment.MiddleRight, BackColor = Color.Transparent, Visible = false
+        };
+        _viewErrors.LinkClicked += (_, _) => OpenHomeLog(errors: true);
+        _failureHelp = FaqLink();
+        _failureHelp.Visible = false;
+        _desk.Controls.AddRange([_tile, _endConnection, _homeSignOut, _accountNotice, _viewErrors, _failureHelp]);
         RegisterHomePage(HomePage.Desktop, _desk);
         BuildCheckRows(paper);
         var checks = new PaperScrollPage();
@@ -95,6 +106,7 @@ internal sealed partial class ParchmentPreviewForm
         RegisterHomePage(HomePage.Checks, checks);
         BuildHomeOptions();
         BuildHomeLog();
+        ApplyHomeParchment(_previewPreferences.Theme == HomeTheme.Parchment);
         paper.SizeChanged += (_, _) => ArrangeHome();
         paper.DpiChangedAfterParent += (_, _) => ArrangeHome();
         paper.VisibleChanged += (_, _) => ArrangeHome();
@@ -200,11 +212,69 @@ internal sealed partial class ParchmentPreviewForm
             y = retained ? D(54) : 0;
             _endConnection.SetBounds(0, 0, TextWidth(_endConnection) + D(34), D(42));
             _homeSignOut.SetBounds(_homeLive ? _endConnection.Right + D(10) : 0, 0, TextWidth(_homeSignOut) + D(34), D(42));
-            int limit = _homeBody.Height - y - D(_homeLive ? 8 : 45);
+            int help = _failureHelp.Visible ? TextWidth(_failureHelp) + D(10) : 0;
+            int action = _viewErrors.Visible ? TextWidth(_viewErrors) + D(18) + help : 0;
+            int noteWidth = Math.Max(1, width - (action > 0 ? action + D(12) : 0));
+            int noteHeight = _homeLive && action == 0 ? 0 : Math.Max(D(35),
+                TextRenderer.MeasureText(_accountNotice.Text, _accountNotice.Font, new Size(noteWidth, int.MaxValue),
+                    TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height + D(2));
+            int limit = _homeBody.Height - y - D(10) - noteHeight;
             _tile.SetBounds(0, y, width, Math.Max(1, Math.Min(width * 9 / 16, limit)));
-            _accountNotice.SetBounds(0, _tile.Bottom + D(10), width, Math.Clamp(_homeBody.Height - _tile.Bottom - D(10), 0, D(36)));
+            _accountNotice.SetBounds(0, _tile.Bottom + D(10), noteWidth, noteHeight);
+            _viewErrors.SetBounds(width - action, _accountNotice.Top, Math.Max(0, action - help - D(8)), noteHeight);
+            _failureHelp.SetBounds(width - help, _accountNotice.Top, help, noteHeight);
         }
         finally { _homeLayoutBusy = false; }
+    }
+
+    /// <summary>首页切换装扮只替换画刷和文字样式。保留各页的滚动位置、壁纸和预览窗口。</summary>
+    private void ApplyHomeParchment(bool enabled)
+    {
+        if (enabled == (HomeArtwork != null)) return;
+        var previous = HomeArtwork;
+        HomeArtwork = enabled ? new ParchmentArtwork() : null;
+        ApplyLinks(_shell);
+        _heading.Title.ForeColor = enabled ? Color.FromArgb(57, 51, 67) : TextOnLight;
+        _heading.RuleColor = enabled ? ParchmentArtwork.Rule : HomePageHeading.DefaultRule;
+        foreach (var (id, page) in _homePages)
+        {
+            if (page is not PaperScrollPage) continue;
+            page.BackColor = enabled ? Color.Transparent : id == HomePage.Checks ? Color.Empty : CardLight;
+        }
+        _tile.SetParchment(enabled);
+        previous?.Dispose();
+        _shell.Invalidate(true);
+        Invalidate();
+
+        // 日志筛选按钮也使用和账户设置相同的二级页签，只在切换装扮时遍历。
+        void ApplyLinks(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                if (child is HomeLink link) link.SetArtwork(HomeArtwork, _sectionFont);
+                else if (child.HasChildren) ApplyLinks(child);
+            }
+        }
+    }
+
+    /// <summary>衬纸从左侧铜框内沿开始，覆盖正文左侧圆弧。原点是首页容器在当前绘图区域中的位置。</summary>
+    private Rectangle RailBounds(Point origin)
+    {
+        int rim = _shell.LogicalToDeviceUnits(BronzeWindowFrame.RimWidth);
+        return new Rectangle(origin.X + rim, origin.Y,
+            _rail.Width - rim + _shell.LogicalToDeviceUnits(AccountHomeCornerRadiusDip), _contentSurface.Height);
+    }
+
+    /// <summary>同一张正文纸由正文容器和窗框内沿共用，右边的铜框不占用纸张宽度。</summary>
+    private void PaintHomePage(Graphics graphics, GraphicsPath outline, Point origin)
+    {
+        if (HomeArtwork == null) _shell.PaintPath(graphics, outline, origin);
+        else
+        {
+            int width = _contentSurface.Width - _shell.LogicalToDeviceUnits(BronzeWindowFrame.RimWidth);
+            var bounds = new Rectangle(origin.X, origin.Y, width, _contentSurface.Height);
+            graphics.FillPath(HomeArtwork.Page(bounds), outline);
+        }
     }
 
     /// <summary>将侧栏底色和正文纸纹延续到整块首页与铜框共用的内沿，纹理原点与正文一致。</summary>
@@ -213,27 +283,27 @@ internal sealed partial class ParchmentPreviewForm
         int split = _shell.Left + _contentSurface.Left;
         var state = graphics.Save();
         graphics.SetClip(new Rectangle(0, 0, split, ClientSize.Height), CombineMode.Intersect);
-        using (var rail = new SolidBrush(_rail.BackColor))
-            graphics.FillPath(rail, inner);
+        using var rail = new SolidBrush(_rail.BackColor);
+        graphics.FillPath(HomeArtwork?.Rail(RailBounds(_shell.Location)) ?? rail, inner);
         graphics.Restore(state);
         var right = graphics.Save();
         graphics.SetClip(Rectangle.FromLTRB(split, 0, ClientSize.Width, ClientSize.Height), CombineMode.Intersect);
-        _shell.PaintPath(graphics, inner, new Point(split, _shell.Top + _contentSurface.Top));
+        PaintHomePage(graphics, inner, new Point(split, _shell.Top + _contentSurface.Top));
         graphics.Restore(right);
     }
 
     /// <summary>右侧主页容器的纸面。左侧圆角直接绘制，避免 Region 裁切产生锯齿和底角残影。</summary>
     private sealed class HomeContentSurface : Panel
     {
-        private readonly PaperSurface _paper;
+        private readonly ParchmentPreviewForm _home;
 
         /// <summary>正文和窗口内沿共用外层纸面持有的纹理，透明子控件从此容器取得背景。</summary>
-        internal HomeContentSurface(PaperSurface paper)
+        internal HomeContentSurface(ParchmentPreviewForm home)
         {
-            _paper = paper;
+            _home = home;
             Name = "HomeContentSurface";
             Margin = Padding.Empty;
-            BackColor = paper.BackColor;
+            BackColor = home._shell.BackColor;
             DoubleBuffered = true;
             ResizeRedraw = true;
         }
@@ -246,8 +316,8 @@ internal sealed partial class ParchmentPreviewForm
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             graphics.CompositingQuality = CompositingQuality.GammaCorrected;
-            using (var rail = new SolidBrush(HomeLink.RailPaper))
-                graphics.FillRectangle(rail, e.ClipRectangle);
+            using var rail = new SolidBrush(HomeLink.RailPaper);
+            graphics.FillRectangle(_home.HomeArtwork?.Rail(_home.RailBounds(new Point(-Left, -Top))) ?? rail, e.ClipRectangle);
 
             // 顶部与标题栏相接，其余三边对齐像素中心。
             var paperBounds = new RectangleF(.5f, 0, Width - 1f, Height - .5f);
@@ -261,7 +331,7 @@ internal sealed partial class ParchmentPreviewForm
             outline.AddLine(paperBounds.Left, paperBounds.Bottom - radius, paperBounds.Left, paperBounds.Top + radius);
             outline.AddArc(paperBounds.Left, paperBounds.Top, diameter, diameter, 180, 90);
             outline.CloseFigure();
-            _paper.PaintPath(graphics, outline, Point.Empty);
+            _home.PaintHomePage(graphics, outline, Point.Empty);
         }
     }
 
@@ -448,7 +518,7 @@ internal sealed partial class ParchmentPreviewForm
             tab.Mark(id == _homePage);
         }
         _createLink.Mark(_homePage == HomePage.Create);
-        _logLink.Mark(_homePage == HomePage.Log);
+        UpdateLogBadge();
         _workLink.Mark(_homePage == HomePage.Workspace);
         ArrangeHome();
     }
@@ -462,12 +532,14 @@ internal sealed partial class ParchmentPreviewForm
         _optionsTab.Enabled = !blocked;
         bool unavailable = blocked || !ConnectionEnvironmentReady;
         bool busy = !_homeLive && (_keepPreviewRunning || _canDisconnect);
-        var status = unavailable ? UiText.HomeBlocked : busy ? _connectionText!.Text : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
-        Color tone = unavailable ? StatusErr : retained && !_homeLive ? StatusWarn :
+        bool failed = _homeFailure != null && !_homeLive;
+        var status = unavailable ? UiText.HomeBlocked : failed ? UiText.HomeFailed : busy ? _connectionStatus : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
+        Color tone = unavailable || failed ? StatusErr : retained && !_homeLive ? StatusWarn :
             _homeLive ? Color.FromArgb(54, 101, 70) : PaperFieldSurface.EditableInk;
         bool error = unavailable || _checkError;
-        _checksLink.Mark(_homePage == HomePage.Checks, error ? UiText.HomeBlocked : _checksFailed ? UiText.HomeReview : UiText.HomePassed,
-            icon: error ? HomeIcon.Error : _checksFailed ? HomeIcon.Warning : HomeIcon.Pass);
+        bool review = _checksFailed || (_accounts.Separate ? _separateSupport : _desktopSupport)?.NeedsReview == true;
+        _checksLink.Mark(_homePage == HomePage.Checks, error ? UiText.HomeBlocked : review ? UiText.HomeReview : UiText.HomePassed,
+            icon: error ? HomeIcon.Error : review ? HomeIcon.Warning : HomeIcon.Pass);
         _generalLink.Mark(_homePage == HomePage.General, _updateOffer == null ? "" : "↑", PaperFieldSurface.Brass);
         foreach (var link in _accountLinks)
         {
@@ -489,10 +561,13 @@ internal sealed partial class ParchmentPreviewForm
             _homeLive, retained || _homeLive);
         _tile.Enabled = !busy && !blocked;
         _tile.Watch.Enabled = _tile.Enabled && (!_homeLive || _desktopReady);
-        _accountNotice.ForeColor = blocked || _homeFailure != null ? StatusErr : TextMuted;
-        _accountNotice.Text = blocked ? _accounts.Problem ?? UiText.OwnerMismatch : _homeFailure ??
+        _accountNotice.ForeColor = blocked || failed ? StatusErr : TextMuted;
+        string note = _lastPollError != null ? UiText.HomeStatusError : blocked ? _accounts.Problem ?? UiText.OwnerMismatch : _homeFailure?.Summary ??
             (unavailable ? UiText.HomeCheckHint : busy ? status : _homeLive ? "" : retained ? UiText.HomeRetained : _homeSaved ? UiText.HomeSaved : UiText.HomePassword);
-        _accountNotice.Visible = _accountNotice.Text.Length > 0;
+        layout |= _accountNotice.Text != note;
+        _accountNotice.Text = note;
+        _accountNotice.Visible = note.Length > 0;
+        _failureHelp.Visible = _viewErrors.Visible = _lastPollError != null || !blocked && failed;
         _restoreRow.Enabled = !retained && !busy && !_homeLive && !blocked;
         foreach (var (sizeHint, inputHint) in _viewHints)
         {

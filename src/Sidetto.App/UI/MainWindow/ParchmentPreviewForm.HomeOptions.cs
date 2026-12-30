@@ -90,8 +90,7 @@ internal sealed partial class ParchmentPreviewForm
         general.Controls.Add(preferences);
         general.Controls.Add(SectionHeading(UiText.GlobalShortcuts));
         AddSettingsHotkey(general);
-        general.Controls.Add(SectionHeading(UiText.ButtonStyle));
-        general.Controls.Add(BuildStyleOptions());
+        general.Controls.Add(BuildAppearanceOptions());
         general.Controls.Add(SectionHeading(UiText.HomeDefaults));
         general.Controls.Add(SettingsCaption.Footnote(UiText.HomeDefaultsHint, _labelFont));
         _defaultStack = Column();
@@ -99,6 +98,40 @@ internal sealed partial class ParchmentPreviewForm
         general.Controls.Add(SectionHeading(UiText.HomeUpdates));
         AddUpdateSettings(general);
         general.ResumeLayout(true);
+    }
+
+    /// <summary>两种装扮与三种按钮共用一行。两组间留出纸面，标题分别与各自的分组对齐。</summary>
+    private TableLayoutPanel BuildAppearanceOptions()
+    {
+        var themes = Enum.GetValues<HomeTheme>().Select(theme => new HomeThemeOption(
+            theme, _labelFont, theme == _previewPreferences.Theme)).ToArray();
+        foreach (var option in themes)
+            option.CheckedChanged += (_, _) => { if (option.Checked) ChangeTheme(option.Theme); };
+        var styles = BuildStyleOptions();
+        var row = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 3, RowCount = 2 };
+        var gap = new ColumnStyle(SizeType.Absolute);
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, themes.Length));
+        row.ColumnStyles.Add(gap);
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, styles.ColumnCount));
+        DrawerMetrics.Bind(row, () => gap.Width = row.LogicalToDeviceUnits(16));
+        row.Controls.Add(SectionHeading(UiText.HomeTheme), 0, 0);
+        row.Controls.Add(SectionHeading(UiText.ButtonStyle), 2, 0);
+        row.Controls.Add(AppearanceOption.Group(UiText.HomeTheme, themes), 0, 1);
+        row.Controls.Add(styles, 2, 1);
+        return row;
+
+        void ChangeTheme(HomeTheme next)
+        {
+            if (next == _previewPreferences.Theme) return;
+            if (_previewPreferences.SaveHomeTheme(next))
+                ApplyHomeParchment(next == HomeTheme.Parchment);
+            else
+            {
+                themes.Single(option => option.Theme == _previewPreferences.Theme).Checked = true;
+                _showError(UiText.HomeTheme, UiText.HomeThemeSaveError);
+            }
+        }
     }
 
     private PaperComboBox? _closeSelector;

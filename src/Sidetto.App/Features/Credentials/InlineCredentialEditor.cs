@@ -11,6 +11,7 @@ namespace Sidetto.App;
 
 internal sealed class InlineCredentialEditor : PaperScrollPage
 {
+    internal event Action<string, Exception?>? Failure;
     private readonly TextBox _account = new() { Text = Environment.UserName };
     private readonly TextBox _password = new(), _domain = new();
     private readonly SettingsSwitch _advanced;
@@ -220,7 +221,11 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             _feedback.Text = UiText.CredentialsRemoved;
             if (FindForm() is Form form) form.ActiveControl = null;
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { _feedback.Text = ex.Message; }
+        catch (Exception ex) when (IsOperationError(ex))
+        {
+            Failure?.Invoke(UiText.DeleteCredentialError, ex);
+            ShowError(ex.Message);
+        }
     }
 
     /// <summary>在输入区域下方显示原因。小窗口滚动到提示处，避免错误信息藏在活动日志后面。</summary>
@@ -235,8 +240,14 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
     /// <summary>区分首次填写和替换已有凭据，说明下次连接时会使用哪一份。</summary>
     private void ShowVerificationFailure(string message)
     {
+        Failure?.Invoke(message, null);
         ShowError(message + (_remove.Visible ? UiText.KeptCredentials : UiText.NotSaved));
     }
+
+    /// <summary>删除和保存都可能遇到存储不可用或账户状态改变。</summary>
+    private static bool IsOperationError(Exception ex) => ex is ArgumentException or Win32Exception or
+        InvalidOperationException or InvalidDataException or UnauthorizedAccessException or
+        System.Runtime.InteropServices.COMException or IOException or System.Security.SecurityException;
 
     /// <summary>开始修改表单时，恢复常规密码说明。</summary>
     private void ClearError(object? sender, EventArgs e)
@@ -270,6 +281,7 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
         if (_check.IsChecking) { ShowError(UiText.CheckInProgress); return; }
         if (string.IsNullOrWhiteSpace(_account.Text)) { _account.Focus(); ShowError(UiText.EnterUsername); return; }
         if (_password.TextLength == 0) { _password.Focus(); ShowError(UiText.EnterPassword); return; }
+        bool saving = false;
         try
         {
             _eye.SetRevealed(false);
@@ -282,12 +294,18 @@ internal sealed class InlineCredentialEditor : PaperScrollPage
             if (connectOnce != null) { connectOnce(credentials); return; }
             SetChecking(true);
             if (await _check.CanSaveAsync(this, credentials, ShowVerificationFailure, _owner?.Sid) && !IsDisposed && Visible)
+            {
+                saving = true;
                 _save(credentials);
+            }
         }
-        catch (Exception ex) when (ex is ArgumentException or Win32Exception or InvalidOperationException or InvalidDataException
-            or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or IOException or System.Security.SecurityException)
+        catch (Exception ex) when (IsOperationError(ex))
         {
-            ShowError(ex.Message);
+            string message = ex.Message == UiText.WrongSavedOwner || ex.Message == UiText.CredentialReadbackFailed ||
+                ex.Message == UiText.OwnerMismatch || ex.Message == UiText.TargetChanged ? ex.Message :
+                saving ? UiText.CredentialSaveRetry : connectOnce != null ? UiText.ConnectError : UiText.CheckCredentialError;
+            Failure?.Invoke(message, ex);
+            ShowError(saving ? message : ex.Message);
         }
         finally { if (!IsDisposed && !Disposing) SetChecking(false); }
     }

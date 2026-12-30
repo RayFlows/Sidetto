@@ -104,7 +104,7 @@ internal sealed class BronzeCornerEdges : IDisposable
     }
 
     /// <summary>按宿主屏幕坐标放置边缘。宽度改变时交回常规绘制，避免横向拖动反复上传底边位图。</summary>
-    internal void Place(Rectangle bounds, bool visible)
+    internal void Place(Rectangle bounds, bool visible, FrameMoveBatch? move = null)
     {
         if (BottomActive)
         {
@@ -121,7 +121,7 @@ internal sealed class BronzeCornerEdges : IDisposable
         {
             Point anchor = new((i & 1) == 0 ? bounds.Left : bounds.Right - _radius,
                 (i & 2) == 0 ? bounds.Top : bounds.Bottom - _radius);
-            _windows[i].Place(anchor, visible);
+            _windows[i].Place(anchor, visible, move);
         }
     }
 
@@ -250,10 +250,18 @@ internal sealed class BronzeCornerEdges : IDisposable
             }
         }
 
+        /// <summary>系统完成批量移动后才记住位置，失败时仍可按原路径逐个移动。</summary>
+        internal void MovedTo(Point position) => _position = position;
+
         /// <summary>更新屏幕位置和可见状态，保留宿主的焦点及层叠顺序。</summary>
-        internal void Place(Point position, bool visible)
+        internal void Place(Point position, bool visible, FrameMoveBatch? move = null)
         {
             if (_visible == visible && (!visible || _position == position)) return;
+            if (_visible && visible && move != null)
+            {
+                move.Add(this, position);
+                return;
+            }
             const uint noSize = 1, noMove = 2, noZOrder = 4, noActivate = 16, show = 64, hide = 128;
             uint flags = noSize | noActivate | noZOrder;
             if (!visible || _position == position) flags |= noMove;
