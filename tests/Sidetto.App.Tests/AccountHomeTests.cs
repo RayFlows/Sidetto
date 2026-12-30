@@ -92,7 +92,7 @@ public sealed partial class AccountHomeTests
         Assert.IsTrue(Button(root, UiText.WorkspaceChangeLocation).Enabled);
     }
 
-    /// <summary>直接激活版本文字复制可见内容；家庭版的兼容性说明仍由左侧图标提供。</summary>
+    /// <summary>系统行只提供复制，两种账户的提示独立更新。长名称和小窗口下都能看到完整版本。</summary>
     [STATestMethod]
     [DataRow(772, 544, false)]
     [DataRow(772, 544, true)]
@@ -107,12 +107,27 @@ public sealed partial class AccountHomeTests
         Button(root, UiText.HomeChecks).PerformClick();
         var table = All(root).OfType<PaperSurface.CheckTable>().Single();
         var value = (LinkLabel)table.GetControlFromPosition(2, 0)!;
+        // 这里不访问真实服务。离屏图用就绪示例补齐图标和状态。
+        var service = table.GetControlFromPosition(0, 5)!;
+        var privilege = table.GetControlFromPosition(0, 3)!;
+        service.Text = privilege.Text;
+        service.ForeColor = privilege.ForeColor;
+        table.GetControlFromPosition(2, 5)!.Text = UiText.Ready;
         var hint = (ToolTip)Field(form, "_commandHints");
         Assert.AreEqual(0, value.LinkArea.Length);
         string name = DisplayLanguage.IsEnglish ? "Windows 11 Pro for Workstations" : "Windows 11 专业工作站版";
-        var specs = WindowsFeedback.Format(name, new Version(10, 0, 26200), "25H2", "26200", 10251);
-        form.DisplayWindowsEdition(new(name, EditionMark.ListedHost, specs));
-        Assert.AreEqual(specs, value.Text);
+        Assert.AreEqual("", table.GetControlFromPosition(0, 0)!.Text);
+        var desktop = (SessionSupportIndicator)table.GetControlFromPosition(0, 1)!;
+        var separate = (SessionSupportIndicator)table.GetControlFromPosition(0, 2)!;
+        CollectionAssert.AreEqual(new[] { UiText.Os, UiText.DesktopSession, UiText.SeparateSession, UiText.AccessLevel,
+            UiText.ChildSessions, UiText.RemoteDesktop, UiText.MainDesktop, UiText.Credentials },
+            Enumerable.Range(0, table.RowCount).Select(i => table.GetControlFromPosition(1, i)!.Text).ToArray());
+        var specs = WindowsFeedback.Create(name, new Version(10, 0, 26200), "25H2", "26200", 10251)!;
+        form.DisplayWindowsEdition(new(name, EditionMark.Desktop, specs));
+        Assert.AreEqual(specs.Specifications, value.Text);
+        Assert.IsTrue(new[] { desktop, separate }.All(icon => !icon.TabStop && icon.Text == "✓"));
+        Assert.AreEqual(UiText.SessionSupported, table.GetControlFromPosition(2, 1)!.Text);
+        Assert.AreEqual(UiText.SessionSupported, table.GetControlFromPosition(2, 2)!.Text);
         Assert.AreEqual(value.Text.Length, value.LinkArea.Length);
         Assert.AreEqual(UiText.CopySpecsHint, hint.GetToolTip(value));
         Assert.IsTrue(value.TabStop && value.Visible);
@@ -121,21 +136,55 @@ public sealed partial class AccountHomeTests
         Assert.IsTrue(value.GetPreferredSize(new Size(value.Width, 0)).Height <= value.Height);
         Assert.IsEmpty(copies);
         ((IButtonControl)value).PerformClick();
-        Assert.AreEqual(specs, copies.Single());
-        var home = WindowsFeedback.Format("Windows 11 Home", new Version(10, 0, 26100), "24H2", "26100", 1234);
-        form.DisplayWindowsEdition(new("Windows 11 Home", EditionMark.Home, home));
-        Assert.IsTrue(All(table).OfType<EditionIndicator>().Single().TabStop);
+        Assert.AreEqual(specs.Specifications, copies.Single());
+        var older = WindowsFeedback.Create(name, new Version(10, 0, 26200), "25H2", "26200", 9457)!;
+        form.DisplayWindowsEdition(new(name, EditionMark.Desktop, older));
+        Assert.IsTrue(separate.TabStop && separate.Text == "\uE7BA");
+        Assert.AreEqual(UiText.SessionMayNotWork, table.GetControlFromPosition(2, 2)!.Text);
+        Assert.IsTrue(!desktop.TabStop && desktop.Text == "✓");
+        StringAssert.Contains(separate.AccessibleDescription, "26200.9457");
+        StringAssert.Contains(separate.AccessibleDescription, "26200.9974");
+        // 检查真实气泡里的说明和链接，不弹出顶层窗口或打开浏览器。
+        var popup = (PaperHintBubble)Field(Field(separate, "_hint"), "_popup");
+        var content = popup.Items.OfType<ToolStripControlHost>().Single().Control;
+        Assert.IsTrue(All(content).Any(c => c.Text == UiText.SeparateSessionHint));
+        Assert.AreEqual(UiText.ReportSeparateSession, All(content).OfType<LinkLabel>().Single().AccessibleName);
+        Assert.IsFalse(popup.Visible);
+        Capture(root, parchment ? "support-parchment" : "support");
         Assert.AreEqual(UiText.CopySpecsHint, hint.GetToolTip(value));
         ((IButtonControl)value).PerformClick();
-        CollectionAssert.AreEqual(new[] { specs, home }, copies);
-        form.DisplayWindowsEdition(new(name, EditionMark.ListedHost));
+        CollectionAssert.AreEqual(new[] { specs.Specifications, older.Specifications }, copies);
+        form.DisplayWindowsEdition(new(name, EditionMark.Desktop));
         Assert.AreEqual(name, value.Text);
         Assert.IsFalse(value.TabStop);
         Assert.AreEqual(0, value.LinkArea.Length);
         Assert.IsTrue(string.IsNullOrEmpty(hint.GetToolTip(value)));
         form.DisplayWindowsEdition(null);
+        Assert.IsTrue(desktop.TabStop && separate.TabStop);
         Assert.AreEqual(UiText.EditionUnknown, value.Text);
         Assert.AreEqual(0, value.LinkArea.Length);
+        Assert.AreEqual(0, _dialogs);
+    }
+
+    /// <summary>独立账户的黄色提示既不拦截试连，也不取代账户页上本次连接的进度。</summary>
+    [STATestMethod]
+    public void SeparateAccountWarningStillAllowsAnAttemptAndShowsProgress()
+    {
+        using var root = new Panel { Size = new(772, 544) };
+        using var form = Create(root);
+        form.DisplayWindowsEdition(new("Windows 11", EditionMark.Desktop,
+            WindowsFeedback.Create("Windows 11", new Version(10, 0, 26200), "25H2", "26200", 9457)));
+        Button(root, "Sidetto-Admin").PerformClick();
+        Refresh(form);
+        Assert.IsFalse((bool)Field(form, "_checksFailed"));
+        All(root).OfType<SessionTile>().Single().PerformClick();
+        All(root).OfType<TextBox>().Single(x => x.Visible && x.AccessibleName == UiText.AccountPassword).Text = Guid.NewGuid().ToString("N");
+        Button(root, UiText.ConnectOnce).PerformClick();
+        Assert.AreEqual("Sidetto-Admin", _requests.Single());
+        form.UpdateHeaderStatus(RdpPreviewConnectionState.Connecting, null);
+        form.SwitchMainView(RdpPreviewConnectionState.Connecting);
+        typeof(ParchmentPreviewForm).GetMethod("RefreshHome", Private)!.Invoke(form, null);
+        Assert.AreEqual(UiText.Connecting, ((Control)Field(form, "_accountNotice")).Text);
         Assert.AreEqual(0, _dialogs);
     }
 
@@ -457,7 +506,7 @@ public sealed partial class AccountHomeTests
         All(root).OfType<Button>().Single(x => x.Visible && x.AccessibleName == UiText.HomeBack).PerformClick();
     /// <summary>遍历已挂载的离屏控件树。</summary>
     private static IEnumerable<Control> All(Control root) => root.Controls.Cast<Control>().SelectMany(child => new[] { child }.Concat(All(child)));
-    /// <summary>读取页面内部的单例控件，验证连接前后没有重复创建设置实例。</summary>
-    private static object Field(Form form, string name) =>
-        typeof(ParchmentPreviewForm).GetField(name, Private)!.GetValue(form)!;
+    /// <summary>读取页面和气泡的内部控件，不用打开实际窗口。</summary>
+    private static object Field(object owner, string name) =>
+        owner.GetType().GetField(name, Private)!.GetValue(owner)!;
 }

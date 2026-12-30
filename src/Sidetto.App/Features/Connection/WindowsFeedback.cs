@@ -9,10 +9,10 @@ using Microsoft.Win32;
 
 namespace Sidetto.App;
 
-internal static class WindowsFeedback
+internal sealed record WindowsFeedback(string Specifications, Version Version)
 {
     /// <summary>沿用后台 WMI 的产品名与运行中的内部版本号。补丁修订号不可用时不猜测，也不影响环境检查。</summary>
-    internal static string? ReadSpecifications(string edition, Version? running)
+    internal static WindowsFeedback? Read(string edition, Version? running)
     {
         try
         {
@@ -21,7 +21,7 @@ internal static class WindowsFeedback
             object? Read(string field) => key.GetValue(field, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             // 旧系统尚无 DisplayVersion。较新系统的 ReleaseId 可能始终为 2009。
             var release = Read("DisplayVersion") ?? (running is { Build: < 19042 } ? Read("ReleaseId") : null);
-            return Format(edition, running, release, Read("CurrentBuildNumber"), Read("UBR"));
+            return Create(edition, running, release, Read("CurrentBuildNumber"), Read("UBR"));
         }
         catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
         {
@@ -30,7 +30,7 @@ internal static class WindowsFeedback
     }
 
     /// <summary>只拼接已核对的字段。更新等待重启时不把新系统的修订号附到旧版本上。</summary>
-    internal static string? Format(string edition, Version? running, object? release, object? build, object? revision)
+    internal static WindowsFeedback? Create(string edition, Version? running, object? release, object? build, object? revision)
     {
         if (running is not { Build: > 0 } || build is not string number ||
             number != running.Build.ToString(CultureInfo.InvariantCulture) || revision is not int patch || patch < 0 ||
@@ -38,7 +38,8 @@ internal static class WindowsFeedback
         if (release is not string { Length: 4 } version ||
             !(version.All(char.IsAsciiDigit) || (char.IsAsciiDigit(version[0]) && char.IsAsciiDigit(version[1]) &&
               version[2] == 'H' && version[3] is '1' or '2'))) return null;
-        return string.Format(CultureInfo.InvariantCulture, UiText.WindowsSpecsFormat, edition, version, number, patch);
+        return new(string.Format(CultureInfo.InvariantCulture, UiText.WindowsSpecsFormat, edition, version, number, patch),
+            new Version(running.Major, running.Minor, running.Build, patch));
     }
 
     /// <summary>写入剪贴板后返回行内提示，剪贴板被占用时允许再次点击。</summary>

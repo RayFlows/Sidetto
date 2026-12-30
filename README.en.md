@@ -99,7 +99,9 @@ After a separate account's first sign-in, you can manage its personal startup ap
    The main desktop stays unlocked. Each PC can have one active, connected child session at a time. The child session depends on the main session. Disconnecting Sidetto leaves the child session running. **Signing out of your Windows account on the main desktop** ends the child session as well. See Microsoft's [child sessions documentation](https://learn.microsoft.com/en-us/windows/win32/termserv/child-sessions).
 
 4. **Can I use Windows Home?**\
-   Microsoft's list of [editions that can host a regular Remote Desktop connection](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access) includes Pro, Enterprise, and Education. Sidetto connects to a local child session. On Windows Home, it shows a yellow warning and still lets you try connecting. Whether you can sign in depends on your PC.
+   We've heard from a Windows Home user who signed in with a separate account. Microsoft's [list of Remote Desktop host editions](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access) covers connections from other PCs. Sidetto connects to a child session on the same PC.
+
+   **System check** now has one row for each account type. On the same Windows 11 25H2 virtual machine, a separate account couldn't sign in on `26200.9457` but worked on `26200.9974`. We haven't tested every build in between. If you see **May not work**, you can still try connecting. Hover over the warning for details or share your results in [#46](https://github.com/RayFlows/Sidetto/issues/46).
 
 5. **Can scripts still capture windows with the monitor off?**\
    Keep Sidetto connected and minimize its window before turning off the monitor. If you also choose “Disconnect,” some scripts may stop receiving new frames.

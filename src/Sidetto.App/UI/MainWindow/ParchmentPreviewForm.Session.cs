@@ -168,10 +168,7 @@ internal sealed partial class ParchmentPreviewForm
                     ? LogLevel.Warning : LogLevel.Info);
                 _lastWindowsSessionStatus = windowsStatus;
             }
-            UpdateCheckItem(_childSessionIcon, _childSessionText,
-                child is null ? CheckResult.Pending : child.IsDesktopReady ? CheckResult.Ok : CheckResult.Warn,
-                child is null ? UiText.NoChildSession : SessionStatus.Describe(child));
-            _childNeedsUnlock              = child?.IsLocked == true;
+            _childNeedsUnlock = child?.IsLocked == true;
 
             // 环境检查指示
             UpdateCheckItem(_checkParentIcon, _checkParentText,
@@ -256,11 +253,7 @@ internal sealed partial class ParchmentPreviewForm
             _lastPollError = ex.Message;
             if (capability is null) UpdateCapabilityCheck(null);
             UpdateCheckItem(_checkParentIcon, _checkParentText, CheckResult.Error, UiText.NotConfirmed);
-            if (!childWasRead)
-            {
-                UpdateCheckItem(_childSessionIcon, _childSessionText, CheckResult.Error, UiText.CannotConfirm);
-                ShowHomeSessionActions(false);
-            }
+            if (!childWasRead) ShowHomeSessionActions(false);
             _previewPanel.SetPreviewUnavailable(string.Format(UiText.WindowsStatusError, ex.Message));
             SwitchMainView(RdpPreviewConnectionState.Disconnected);
             UpdateHeaderStatus(observedConnection, null);

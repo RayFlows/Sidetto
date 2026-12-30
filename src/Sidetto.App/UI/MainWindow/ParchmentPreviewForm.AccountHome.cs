@@ -515,7 +515,7 @@ internal sealed partial class ParchmentPreviewForm
         _optionsTab.Enabled = !blocked;
         bool unavailable = blocked || !ConnectionEnvironmentReady;
         bool busy = !_homeLive && (_keepPreviewRunning || _canDisconnect);
-        var status = unavailable ? UiText.HomeBlocked : busy ? _connectionText!.Text : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
+        var status = unavailable ? UiText.HomeBlocked : busy ? _connectionStatus : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
         Color tone = unavailable ? StatusErr : retained && !_homeLive ? StatusWarn :
             _homeLive ? Color.FromArgb(54, 101, 70) : PaperFieldSurface.EditableInk;
         bool error = unavailable || _checkError;
