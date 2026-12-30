@@ -7,6 +7,7 @@ public sealed partial class AccountHomeTests
 {
     /// <summary>同屏平移复用工作区但逐步判断侧栏能否外展；松开后按新的工作区重新判断。</summary>
     [STATestMethod]
+    [TestCategory("OffscreenWindow")]
     [DataRow("Brass")]
     [DataRow("Paperclip")]
     [DataRow("Standard")]

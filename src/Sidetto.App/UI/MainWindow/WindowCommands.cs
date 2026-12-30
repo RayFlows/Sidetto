@@ -15,6 +15,7 @@ internal interface IFrameCommands
     SettingsGear? DrawerGear { get; }
     void HintSettings(Button button);
     void SettleDrawer();
+    /// <summary>按连接窗口的位置摆放设置侧栏；平移时可将附属窗口并入同一批移动。</summary>
     void PositionSettingsDrawer(FrameMoveBatch? move = null);
     void PositionWatchSurface();
     void PaintHomePaper(Graphics graphics, GraphicsPath inner);

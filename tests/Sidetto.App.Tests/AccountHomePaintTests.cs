@@ -31,10 +31,14 @@ public sealed partial class AccountHomeTests
 
     /// <summary>滚动区出现后，处理绘制消息应能收敛；移动窗口不需要重画正文，主动刷新仍应生效。</summary>
     [STATestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void AccountPageSettlesBeforeAndDuringMove(bool login)
+    [TestCategory("OffscreenWindow")]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void AccountPageSettlesBeforeAndDuringMove(bool login, bool parchment)
     {
+        if (parchment) Assert.IsTrue(new PreviewPreferences(_key).SaveHomeTheme(HomeTheme.Parchment));
         using var root = new Panel { Size = new(850, 600) };
         using var controller = Create(root);
         using var window = new PaintHost

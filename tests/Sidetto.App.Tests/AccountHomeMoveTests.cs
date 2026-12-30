@@ -63,14 +63,19 @@ public sealed partial class AccountHomeTests
 
     /// <summary>两个问题页在同屏平移时各读取一次工作区，不重排或重建页面，结束和失焦都核对最终尺寸。</summary>
     [STATestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void SameMonitorHomeMovePreservesSettingsPage(bool login)
+    [TestCategory("OffscreenWindow")]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void SameMonitorHomeMovePreservesSettingsPage(bool login, bool parchment)
     {
+        if (parchment) Assert.IsTrue(new PreviewPreferences(_key).SaveHomeTheme(HomeTheme.Parchment));
         using var root = new Panel { Size = new(850, 600) };
         using var controller = Create(root);
         using var window = new MovingHome(controller);
         window.ShowPage(root);
+        Assert.IsFalse(SystemInformation.VirtualScreen.IntersectsWith(window.Bounds));
         Button(root, "Sidetto-Admin").PerformClick();
         Button(root, UiText.HomeSettings).PerformClick();
         if (login) Button(root, UiText.HomeLogin).PerformClick();
@@ -90,6 +95,7 @@ public sealed partial class AccountHomeTests
         window.MoveLoop(true);
         Assert.IsTrue(window.MovingFrame);
         for (int i = 0; i < 32; i++) window.Location += new Size(2, 1);
+        Assert.IsFalse(SystemInformation.VirtualScreen.IntersectsWith(window.Bounds));
         Assert.AreEqual(1, window.Reads - before);
         Assert.AreEqual(0, layouts);
         Assert.AreEqual(position, page.CapturePosition());
@@ -107,6 +113,7 @@ public sealed partial class AccountHomeTests
 
     /// <summary>首次显示和隐藏后需单独放置角窗。纯平移时检查四个真实 HWND 同时到达新位置，反向拖回后缓存也同步。</summary>
     [STATestMethod]
+    [TestCategory("OffscreenWindow")]
     public void CornerWindowsFollowMovesInBothDirections()
     {
         using var owner = new Form { ShowInTaskbar = false };
@@ -116,8 +123,13 @@ public sealed partial class AccountHomeTests
         using var c = new BronzeCornerEdges.CornerWindow(owner.Handle, pixels);
         using var d = new BronzeCornerEdges.CornerWindow(owner.Handle, pixels);
         BronzeCornerEdges.CornerWindow[] corners = [a, b, c, d];
-        Point[] origin = [new(-240, -180), new(-140, -180), new(-240, -80), new(-140, -80)];
+        // 副屏可能在主屏左上方；从整个虚拟桌面的边界向外留出平移和角窗的空间。
+        var screen = SystemInformation.VirtualScreen;
+        var start = screen.Location - new Size(240, 180);
+        Point[] origin = [start, start + new Size(100, 0), start + new Size(0, 100), start + new Size(100, 100)];
         var moved = origin.Select(point => point + new Size(-23, 11)).ToArray();
+        foreach (var point in origin.Concat(moved))
+            Assert.IsFalse(screen.IntersectsWith(new Rectangle(point, pixels.Size)));
         var move = new FrameMoveBatch();
         for (int i = 0; i < corners.Length; i++) corners[i].Place(origin[i], true, move);
         foreach (var positions in new[] { moved, origin })
