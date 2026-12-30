@@ -124,15 +124,17 @@ public sealed class PreviewPreferencesTests
     public void SettingsEntryRoundTrips()
     {
         var current = new PreviewPreferences(Key);
-        Assert.AreEqual(SettingsEntryStyle.Brass, current.EntryStyle);
+        Assert.AreEqual(SettingsEntryStyle.Standard, current.EntryStyle);
         foreach (var style in Enum.GetValues<SettingsEntryStyle>())
         {
             Assert.IsTrue(current.SaveEntryStyle(style));
             Assert.AreEqual(style, new PreviewPreferences(Key).EntryStyle);
         }
         using var key = Registry.CurrentUser.CreateSubKey(Key);
-        key.SetValue("SettingsEntryStyle", -1);
+        key.SetValue("SettingsEntryStyle", 0);
         Assert.AreEqual(SettingsEntryStyle.Brass, new PreviewPreferences(Key).EntryStyle);
+        key.SetValue("SettingsEntryStyle", -1);
+        Assert.AreEqual(SettingsEntryStyle.Standard, new PreviewPreferences(Key).EntryStyle);
     }
 
     /// <summary>旧用户沿用默认首页。两个窗口先后调整装扮和按钮样式，重开后各自保留。</summary>

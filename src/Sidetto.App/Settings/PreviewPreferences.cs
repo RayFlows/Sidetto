@@ -38,7 +38,7 @@ internal sealed class PreviewPreferences : IPreviewPreferences
     internal bool GameMouse { get; private set; }
     internal bool HideWatchClickReminder { get; private set; }
     internal bool HideMousePauseReminder { get; private set; }
-    internal SettingsEntryStyle EntryStyle { get; private set; } = SettingsEntryStyle.Brass;
+    internal SettingsEntryStyle EntryStyle { get; private set; } = SettingsEntryStyle.Standard;
     internal HomeTheme Theme { get; private set; } = HomeTheme.Default;
     internal WorkspaceImportPreference WorkspaceImport { get; private set; } = WorkspaceImportPreference.Ask;
     internal SessionWindowAction OnSessionWindowClose { get; private set; }
