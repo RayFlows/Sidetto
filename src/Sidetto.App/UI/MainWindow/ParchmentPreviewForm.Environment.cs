@@ -7,7 +7,6 @@
  */
 
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
@@ -24,8 +23,8 @@ internal sealed partial class ParchmentPreviewForm
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
-    private Button? _feedbackButton;
-    private string? _windowsSpecifications;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Action<string> WriteWindowsClipboard { private get; set; } = Clipboard.SetText;
     private static string AdministratorPrivilegeHint => UiText.RequiresAdmin;
 
     /// <summary>
@@ -91,29 +90,27 @@ internal sealed partial class ParchmentPreviewForm
         if (!IsDisposed && !Disposing) DisplayWindowsEdition(edition);
     }
 
-    /// <summary>把同一次 WMI 查询的系统名称和兼容性结果显示在一行，不参与连接及权限判断。</summary>
+    /// <summary>完整版本可点击复制；缺少可靠的内部版本号时只显示系统名称，保留左侧兼容性提示。</summary>
     internal void DisplayWindowsEdition(WindowsEdition? edition)
     {
         if (_systemText is null) return;
-        _systemText.Text = edition?.Name ?? UiText.EditionUnknown;
+        string? specs = edition?.Specifications;
+        bool complete = !string.IsNullOrWhiteSpace(specs);
+        _systemText.Text = complete ? specs : edition?.Name ?? UiText.EditionUnknown;
+        _systemText.LinkArea = new LinkArea(0, complete ? _systemText.Text.Length : 0);
+        _systemText.TabStop = complete;
+        _systemText.AccessibleDescription = complete ? UiText.CopySpecsHint : null;
+        _commandHints.SetToolTip(_systemText, _systemText.AccessibleDescription);
         _editionIndicator?.Apply(edition?.Mark ?? EditionMark.Unknown);
-        _windowsSpecifications = edition?.Specifications;
-        if (_feedbackButton != null) _feedbackButton.Enabled = true;
     }
 
-    /// <summary>仅响应用户点击。无法复制时先说明剪贴板状态，再由用户决定是否只打开网页。</summary>
-    private void ReportWindowsIssue(object? sender, EventArgs e)
+    /// <summary>点击版本文字或用键盘激活链接时复制当前显示的内容。提示只反馈结果，不需要再点一次。</summary>
+    private void CopyWindowsVersion(object? sender, LinkLabelLinkClickedEventArgs e)
     {
-        string? error = WindowsFeedback.Report(_windowsSpecifications, Clipboard.SetText, warning =>
-        {
-            using var dialog = new PaperDialog(Program.DisplayName, UiText.CopySpecsAndReport, warning);
-            dialog.AddConfirmation(UiText.OpenReportOnly);
-            return _showAccountDialog(dialog) == DialogResult.OK;
-        }, url =>
-        {
-            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        });
-        if (error != null) _showError(UiText.CopySpecsAndReport, error);
+        if (_systemText is null || _systemText.LinkArea.Length == 0 || e.Button != MouseButtons.Left) return;
+        string message = WindowsFeedback.Copy(_systemText.Text, WriteWindowsClipboard);
+        if (Visible && _systemText.Visible)
+            _commandHints.Show(message, _systemText, _systemText.Width / 2, _systemText.Height, 1600);
     }
 
     /// <summary>区分开关关闭、已启用和无法查询三种状态。只有明确关闭时才提供启用操作。</summary>

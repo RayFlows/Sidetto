@@ -92,27 +92,51 @@ public sealed partial class AccountHomeTests
         Assert.IsTrue(Button(root, UiText.WorkspaceChangeLocation).Enabled);
     }
 
-    /// <summary>环境检查首行提供反馈入口。查询结束才可用，缺失时允许取消，不调用真实剪贴板或浏览器。</summary>
+    /// <summary>直接激活版本文字复制可见内容；家庭版的兼容性说明仍由左侧图标提供。</summary>
     [STATestMethod]
-    [DataRow(772, 544)]
-    [DataRow(1252, 742)]
-    public void SystemCheckOffersFeedbackBesideEdition(int width, int height)
+    [DataRow(772, 544, false)]
+    [DataRow(772, 544, true)]
+    [DataRow(1252, 742, false)]
+    public void SystemCheckCopiesDisplayedWindowsVersion(int width, int height, bool parchment)
     {
+        if (parchment) Assert.IsTrue(new PreviewPreferences(_key).SaveHomeTheme(HomeTheme.Parchment));
         using var root = new Panel { Size = new(width, height) };
         using var form = Create(root);
+        var copies = new List<string>();
+        form.WriteWindowsClipboard = copies.Add;
         Button(root, UiText.HomeChecks).PerformClick();
-        var button = Button(root, UiText.CopySpecsAndReport);
-        Assert.IsFalse(button.Enabled);
-        Assert.AreEqual(UiText.CopySpecsHint, button.AccessibleDescription);
-        form.DisplayWindowsEdition(new WindowsEdition("Windows 11 Pro", EditionMark.ListedHost, "sample"));
-        var value = All(root).OfType<Label>().Single(c => c.AccessibleName == UiText.Os + UiText.StatusSuffix);
-        Assert.AreSame(value.Parent, button.Parent);
-        Assert.IsTrue(button.Enabled && value.Right <= button.Left && button.Right <= button.Parent!.ClientSize.Width);
-        Capture(root, "feedback");
+        var table = All(root).OfType<PaperSurface.CheckTable>().Single();
+        var value = (LinkLabel)table.GetControlFromPosition(2, 0)!;
+        var hint = (ToolTip)Field(form, "_commandHints");
+        Assert.AreEqual(0, value.LinkArea.Length);
+        string name = DisplayLanguage.IsEnglish ? "Windows 11 Pro for Workstations" : "Windows 11 专业工作站版";
+        var specs = WindowsFeedback.Format(name, new Version(10, 0, 26200), "25H2", "26200", 10251);
+        form.DisplayWindowsEdition(new(name, EditionMark.ListedHost, specs));
+        Assert.AreEqual(specs, value.Text);
+        Assert.AreEqual(value.Text.Length, value.LinkArea.Length);
+        Assert.AreEqual(UiText.CopySpecsHint, hint.GetToolTip(value));
+        Assert.IsTrue(value.TabStop && value.Visible);
+        Capture(root, parchment ? "version-parchment" : "version");
+        Assert.IsTrue(table.GetControlFromPosition(1, 0)!.Right <= value.Left && value.Right <= table.ClientSize.Width);
+        Assert.IsTrue(value.GetPreferredSize(new Size(value.Width, 0)).Height <= value.Height);
+        Assert.IsEmpty(copies);
+        ((IButtonControl)value).PerformClick();
+        Assert.AreEqual(specs, copies.Single());
+        var home = WindowsFeedback.Format("Windows 11 Home", new Version(10, 0, 26100), "24H2", "26100", 1234);
+        form.DisplayWindowsEdition(new("Windows 11 Home", EditionMark.Home, home));
+        Assert.IsTrue(All(table).OfType<EditionIndicator>().Single().TabStop);
+        Assert.AreEqual(UiText.CopySpecsHint, hint.GetToolTip(value));
+        ((IButtonControl)value).PerformClick();
+        CollectionAssert.AreEqual(new[] { specs, home }, copies);
+        form.DisplayWindowsEdition(new(name, EditionMark.ListedHost));
+        Assert.AreEqual(name, value.Text);
+        Assert.IsFalse(value.TabStop);
+        Assert.AreEqual(0, value.LinkArea.Length);
+        Assert.IsTrue(string.IsNullOrEmpty(hint.GetToolTip(value)));
         form.DisplayWindowsEdition(null);
-        _answers.Add(DialogResult.Cancel);
-        button.PerformClick();
-        Assert.AreEqual(1, _dialogs);
+        Assert.AreEqual(UiText.EditionUnknown, value.Text);
+        Assert.AreEqual(0, value.LinkArea.Length);
+        Assert.AreEqual(0, _dialogs);
     }
 
     /// <summary>验证最小与常规布局、右侧导航、凭据生命周期、账户默认值及重连归属。</summary>
