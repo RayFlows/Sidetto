@@ -134,14 +134,14 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         return TryWrite(key => key.SetValue(mousePause ? "HideMousePauseReminder" : "HideWatchClickReminder", 1));
     }
 
-    /// <summary>保存本机已接受的观看模式快捷键。</summary>
+    /// <summary>保存通过校验的观看模式快捷键。</summary>
     internal bool SaveWatchModeKey(Keys keys)
     {
         WatchModeKey = keys;
         return TryWrite(key => key.SetValue("WatchModeHotkey", (int)keys));
     }
 
-    /// <summary>保存本机已接受的游戏鼠标快捷键。</summary>
+    /// <summary>保存通过校验的游戏鼠标快捷键。</summary>
     internal bool SaveGameMouseKey(Keys keys)
     {
         GameMouseKey = keys;
@@ -211,7 +211,7 @@ internal sealed class PreviewPreferences : IPreviewPreferences
         return true;
     }
 
-    /// <summary>记录已被系统接受的设置快捷键。保存失败时仍保留本次启动的选择。</summary>
+    /// <summary>记录通过校验的设置快捷键。保存失败时仍保留本次启动的选择。</summary>
     internal bool SaveOpenSettingsKey(Keys keys)
     {
         OpenSettingsKey = keys;

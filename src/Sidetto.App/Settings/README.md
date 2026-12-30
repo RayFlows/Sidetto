@@ -18,7 +18,7 @@
    「关闭连接窗口时」使用独立的 `SessionWindowClose` 值，所有子会话账户共用。默认每次询问，未勾选「记住这次选择」时只执行当次操作。保存后可在通用设置改回「每次询问」。退出首页仍单独确认。
 3. **远程断开后接回主桌面。** [RecoveryPreferences.cs](./RecoveryPreferences.cs) 记录您上次选了什么。这次打开应用有没有管理员权限，由[主窗口](../UI/MainWindow/ParchmentPreviewForm.Recovery.cs)另外检查。
 4. **检查更新。** [UpdatePreferences.cs](./UpdatePreferences.cs) 分别记录启动时检查更新、接收测试版、跳过的版本和下载来源。比如您选了 GitHub，这次下载时网络中断，Sidetto 自动换到 CNB 继续下载。下次打开更新窗口，依然会选中 GitHub。
-5. **全局快捷键。** `OpenSettingsHotkey`、`WatchModeHotkey` 和 `GameMouseHotkey` 分别对应高级设置、观看模式和游戏鼠标。升级时优先沿用您保存的组合。比如旧版已经用 `Ctrl + Alt + W` 打开高级设置，升级后仍然可以用它打开设置，观看模式的快捷键会显示「未设置」。
+5. **窗口快捷键。** 首页只处理打开设置的组合。预览与其设置侧栏在前台时处理三组按键，切到其他程序时不占用主桌面的按键。 `OpenSettingsHotkey`、`WatchModeHotkey` 和 `GameMouseHotkey` 分别对应高级设置、观看模式和游戏鼠标。升级时优先沿用您保存的组合。比如旧版已经用 `Ctrl + Alt + W` 打开高级设置，升级后仍然可以用它打开设置，观看模式的快捷键会显示「未设置」。
 6. **UU 远程。** [RemoteControlPreferences.cs](./RemoteControlPreferences.cs) 用 `UuMainDesktop` 记录两个开关。`0` 是关闭，`1` 是运行期间先询问，`2` 是运行期间自动恢复。关闭「保持 UU 远程连接主桌面」后再打开，运行期间会先询问。
 7. **ToDesk。** [ToDeskPreferences](./RemoteControlPreferences.cs) 单独用 `ToDeskMainDesktop` 保存「运行期间自动恢复（实验版）」。默认关闭，确认开启后写入 `1`。这个开关和 UU 的两个开关互相独立，都只在主桌面账户下使用。
 8. **项目公告。** 点「我知道了」后，[UpdatePreferences.cs](./UpdatePreferences.cs) 会把这条公告的发布时间记在 `AcknowledgedProjectNotice` 里。点右上角关闭或按 Esc，下次打开应用时还能看到这条公告。公告过期后就不会再提醒您了。

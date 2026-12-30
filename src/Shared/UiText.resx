@@ -336,9 +336,6 @@
   <data name="ChangePassword" xml:space="preserve">
     <value>Windows 要求更改密码。请先在 Windows 中修改密码，再保存新密码。</value>
   </data>
-  <data name="ChangeShortcut" xml:space="preserve">
-    <value>「{0}」的快捷键不可用，请在「全局快捷键」中更换组合。</value>
-  </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>在 Windows「设置 → 账户 → 你的信息」里查看账户类型。Windows 不显示原密码，忘记了可以按下面的方法重置。</value>
   </data>
@@ -997,7 +994,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>常规</value>
   </data>
   <data name="GlobalShortcuts" xml:space="preserve">
-    <value>全局快捷键</value>
+    <value>快捷键</value>
   </data>
   <data name="GotIt" xml:space="preserve">
     <value>知道了</value>
@@ -1182,9 +1179,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="InvalidSessionId" xml:space="preserve">
     <value>{0} 返回了无效会话编号 0xFFFFFFFF。</value>
-  </data>
-  <data name="InvalidShortcut" xml:space="preserve">
-    <value>组合不可用，请换一组</value>
   </data>
   <data name="InvalidShortcutNotice" xml:space="preserve">
     <value>子会话快捷键通知无效。</value>
@@ -2286,14 +2280,8 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="ShortcutSuffix" xml:space="preserve">
     <value>的快捷键</value>
   </data>
-  <data name="ShortcutTaken" xml:space="preserve">
-    <value>本机组合已被占用</value>
-  </data>
-  <data name="ShortcutTakenHint" xml:space="preserve">
-    <value>本机已有程序占用了这个快捷键，请换一组。</value>
-  </data>
   <data name="ShortcutTip" xml:space="preserve">
-    <value>点击更改快捷键。按 Esc 取消，按 Delete 清除。</value>
+    <value>仅在 Sidetto 窗口聚焦时生效。点击更改，按 Esc 取消，按 Delete 清除。</value>
   </data>
   <data name="ShortcutUnavailable" xml:space="preserve">
     <value>远程画面内的快捷键不可用。{0}</value>

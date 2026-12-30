@@ -339,9 +339,6 @@ Unchanged: {1}</value>
   <data name="ChangePassword" xml:space="preserve">
     <value>Windows requires a password change. Change your password in Windows, then save the new one here.</value>
   </data>
-  <data name="ChangeShortcut" xml:space="preserve">
-    <value>The shortcut for “{0}” is unavailable. Choose another key combination under Global shortcuts.</value>
-  </data>
   <data name="CheckAccount" xml:space="preserve">
     <value>In Windows, go to Settings &gt; Accounts &gt; Your info to check your account type. Windows can't show your current password. If you've forgotten it, follow the steps below.</value>
   </data>
@@ -1000,7 +997,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>General</value>
   </data>
   <data name="GlobalShortcuts" xml:space="preserve">
-    <value>Global shortcuts</value>
+    <value>Keyboard shortcuts</value>
   </data>
   <data name="GotIt" xml:space="preserve">
     <value>Got it</value>
@@ -1185,9 +1182,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="InvalidSessionId" xml:space="preserve">
     <value>{0} returned an invalid session ID (0xFFFFFFFF).</value>
-  </data>
-  <data name="InvalidShortcut" xml:space="preserve">
-    <value>Try another shortcut</value>
   </data>
   <data name="InvalidShortcutNotice" xml:space="preserve">
     <value>Invalid child session shortcut notification.</value>
@@ -2292,14 +2286,8 @@ You can also switch back later under Remote access.</value>
   <data name="ShortcutSuffix" xml:space="preserve">
     <value> shortcut</value>
   </data>
-  <data name="ShortcutTaken" xml:space="preserve">
-    <value>In use on this PC</value>
-  </data>
-  <data name="ShortcutTakenHint" xml:space="preserve">
-    <value>This shortcut is already in use on this PC. Choose a different shortcut.</value>
-  </data>
   <data name="ShortcutTip" xml:space="preserve">
-    <value>Click to change. Press Esc to cancel or Delete to clear.</value>
+    <value>Shortcuts work while Sidetto has focus. Click to change, Esc to cancel, Delete to clear.</value>
   </data>
   <data name="ShortcutUnavailable" xml:space="preserve">
     <value>Shortcuts aren't available in the remote desktop. {0}</value>

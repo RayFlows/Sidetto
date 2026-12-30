@@ -49,7 +49,7 @@ internal sealed class SettingsWing : Form
         base.WndProc(ref message);
     }
 
-    /// <summary>录入全局快捷键或按 Esc 时复用内侧抽屉的键盘处理规则。</summary>
+    /// <summary>录入快捷键或按 Esc 时复用内侧抽屉的键盘处理规则。</summary>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
         _handleKeys(keyData) || base.ProcessCmdKey(ref msg, keyData);
 

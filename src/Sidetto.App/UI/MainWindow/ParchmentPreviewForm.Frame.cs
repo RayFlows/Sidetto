@@ -672,10 +672,9 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>主窗口句柄消失后停止快捷键和当前会话通知。</summary>
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        if (_registerDesktopKeys && _accountHome) Application.RemoveMessageFilter(this);
+        if (_registerDesktopKeys) Application.RemoveMessageFilter(this);
         _childShortcut.Stop();
         ReleasePreviewInput();
-        foreach (var item in _shortcuts) item.Registration.Release();
         _shortcutBanner?.Dispose();
         _shortcutBanner = null;
         UnregisterSessionChanges();

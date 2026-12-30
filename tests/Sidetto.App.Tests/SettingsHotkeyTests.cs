@@ -2,15 +2,53 @@
  * 文件职责：验证设置快捷键对系统资源的占用、冲突和释放。
  * 测试约束：只使用独立窗口和临时组合，不向用户正在操作的程序发送按键。
  */
+using Microsoft.Win32;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-
 using Sidetto.Input;
+using Sidetto.Windows.Platform.Windows;
 
 namespace Sidetto.App.Tests;
 
 [TestClass]
 public sealed class SettingsHotkeyTests
 {
+    /// <summary>即使主窗句柄已创建，其他窗口也能注册 Sidetto 保存的三组组合。不发送真实按键。</summary>
+    [STATestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void DesktopWindowDoesNotReserveSavedShortcuts(bool accountHome)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        string path = @"Software\Sidetto.Tests\" + id;
+        const Keys modifiers = Keys.Control | Keys.Alt | Keys.Shift;
+        Keys[] keys = [modifiers | Keys.F8, modifiers | Keys.F9, modifiers | Keys.F10];
+        using var other = new Form();
+        var competitor = new SettingsHotkey();
+        try
+        {
+            var preferences = new PreviewPreferences(path);
+            Assert.IsTrue(preferences.SaveOpenSettingsKey(keys[0]));
+            Assert.IsTrue(preferences.SaveWatchModeKey(keys[1]));
+            Assert.IsTrue(preferences.SaveGameMouseKey(keys[2]));
+            var accounts = new FakeAccounts();
+            using var host = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(id),
+                Path.Combine(AppContext.BaseDirectory, "hotkey-tests"), pollSessions: false, settingsKey: path,
+                sessionInspector: accounts, localAccounts: accounts, readRemoteApps: () => default,
+                workspace: new FakeSharedWorkspaceService(), accountHome: accountHome);
+            Assert.AreNotEqual(nint.Zero, host.Handle);
+            foreach (var chord in keys)
+            {
+                Assert.IsTrue(competitor.TryBind(other.Handle, chord), chord.ToString());
+                competitor.Release();
+            }
+        }
+        finally
+        {
+            competitor.Release();
+            Registry.CurrentUser.DeleteSubKeyTree(path, false);
+        }
+    }
+
     /// <summary>三项命令在同一窗口同时注册，消息编号只能命中自己的操作。</summary>
     [STATestMethod]
     public void ThreeCommandsHaveIndependentRegistrations()
