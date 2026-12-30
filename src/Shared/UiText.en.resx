@@ -1565,29 +1565,17 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="OpenLogs" xml:space="preserve">
     <value>Open log folder</value>
   </data>
-  <data name="CopySpecsAndReport" xml:space="preserve">
-    <value>Copy specs and report</value>
-  </data>
   <data name="CopySpecsHint" xml:space="preserve">
-    <value>Copy the Windows edition, version and full OS build, then open the GitHub bug report form. Paste into Windows specifications.</value>
+    <value>Click to copy</value>
   </data>
   <data name="WindowsSpecsFormat" xml:space="preserve">
-    <value>{0} {1} (OS build {2}.{3})</value>
+    <value>{0} {1} ({2}.{3})</value>
   </data>
-  <data name="OpenReportOnly" xml:space="preserve">
-    <value>Open form only</value>
-  </data>
-  <data name="WindowsSpecsMissing" xml:space="preserve">
-    <value>Could not read the full Windows specifications. Nothing was copied. In Windows Settings, open System → About and copy Windows specifications. Leave out Device specifications.</value>
+  <data name="WindowsSpecsCopied" xml:space="preserve">
+    <value>Copied</value>
   </data>
   <data name="WindowsSpecsCopyFailed" xml:space="preserve">
-    <value>Could not copy Windows specifications. Another app may be using the clipboard. Try again or open the form and fill in the details manually.</value>
-  </data>
-  <data name="FeedbackCopiedNoBrowser" xml:space="preserve">
-    <value>Windows specifications copied. Could not open the browser. Open {0} and paste into Windows specifications.</value>
-  </data>
-  <data name="FeedbackNoBrowser" xml:space="preserve">
-    <value>Nothing was copied and the browser could not open. Open {0} and enter the Windows specifications manually.</value>
+    <value>Could not copy. Try again.</value>
   </data>
   <data name="Os" xml:space="preserve">
     <value>Operating system</value>

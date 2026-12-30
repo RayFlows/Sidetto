@@ -55,7 +55,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     // ── UI 控件引用 ───────────────────────────────────────────────────────
     private Panel?  _centerCard;
     private ReconnectSurface? _reconnectSurface;
-    private Label?  _systemText;
+    private LinkLabel? _systemText;
     private EditionIndicator? _editionIndicator;
     private Label?  _checkCapabilityIcon;
     private Label?  _checkCapabilityText;
@@ -382,13 +382,14 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
         _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        _feedbackButton = MakeCheckAction(UiText.CopySpecsAndReport, ReportWindowsIssue);
-        _feedbackButton.Visible = true;
-        _feedbackButton.Enabled = false;
-        _feedbackButton.AccessibleDescription = UiText.CopySpecsHint;
-        _commandHints.SetToolTip(_feedbackButton, UiText.CopySpecsHint);
-        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, _feedbackButton, _editionIndicator);
-        _systemText.Text = UiText.Loading;
+        _systemText = new LinkLabel
+        {
+            Text = UiText.Loading, LinkArea = new LinkArea(0, 0), TabStop = false, UseMnemonic = false,
+            LinkColor = TextOnLight, ActiveLinkColor = PaperFieldSurface.Brass, LinkBehavior = LinkBehavior.HoverUnderline,
+            Anchor = AnchorStyles.Right
+        };
+        _systemText.LinkClicked += CopyWindowsVersion;
+        AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator, value: _systemText);
         (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
         (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
         (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
@@ -402,16 +403,20 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
 
     /// <summary>构造由状态色标、字段名和右对齐动态值组成的一行。</summary>
     private (Label Icon, Label Value) AddCheckRow(TableLayoutPanel table, int row, string caption, Button? action = null,
-        EditionIndicator? statusIcon = null)
+        EditionIndicator? statusIcon = null, Label? value = null)
     {
         Label icon = (Label?)statusIcon ?? new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty, Font = _labelFont };
         icon.AutoSize = true;
         Label label = new() { AutoSize = true, Text = caption, Font = _sectionFont, ForeColor = TextMuted,
             Anchor = AnchorStyles.Left, TextAlign = ContentAlignment.MiddleLeft };
-        Label value = new() { AccessibleName = caption + UiText.StatusSuffix, AutoSize = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = _bodyFont, ForeColor = TextOnLight };
+        value ??= new Label { Dock = DockStyle.Fill };
+        value.AccessibleName = caption + UiText.StatusSuffix;
+        value.AutoSize = true;
+        value.TextAlign = ContentAlignment.MiddleRight;
+        value.Font = _bodyFont;
+        value.ForeColor = TextOnLight;
         icon.BackColor = label.BackColor = value.BackColor = Color.Transparent;
         statusIcon?.BindHover(label);
-        statusIcon?.BindHover(value);
         table.Controls.Add(icon, 0, row);
         table.Controls.Add(label, 1, row);
         if (action is null)

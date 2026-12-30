@@ -47,7 +47,7 @@ internal sealed class EditionIndicator : Label
         Apply(EditionMark.Unknown);
     }
 
-    /// <summary>让图标、字段名和版本文字都能唤出同一条家庭版说明。</summary>
+    /// <summary>图标和字段名共用家庭版说明，版本文字保留自己的复制提示。</summary>
     internal void BindHover(Control target)
     {
         _targets.Add(target);

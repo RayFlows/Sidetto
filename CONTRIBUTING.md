@@ -6,6 +6,12 @@
 
 如果您已经把项目拉下来了，想找某个功能具体写在哪里，可以直接看[源码目录](./src/README.md)。如果您是想在自己的应用里用到子会话，可以从[读取本机的会话信息](./src/Sidetto.Core/README.md)或者[把 RDP 画面放进自己的窗口](./src/Sidetto.Windows/README.md)开始看。
 
+## 我想提个 Issue，需要写些什么？
+
+在[反馈入口](https://github.com/RayFlows/Sidetto/issues/new/choose)里选 Bug 反馈、使用求助或功能建议，把遇到的情况或想法写下来就行。比如「用独立账户点重新连接，过几秒又回到了首页」。有截图的话可以直接贴上来。
+
+假如是 AI 帮您整理的，可以用[单独的表单](https://github.com/RayFlows/Sidetto/issues/new?template=04-ai-feedback.yml)。用命令行提交时也可以照着[表单里的小标题](./.github/ISSUE_TEMPLATE/04-ai-feedback.yml)写。请把您遇到的情况、AI 实际测过的结果和还没确认的猜测分开，不知道的部分留空就好。
+
 ## 我想交一个 PR，需要做些什么？
 
 1. **先看一下这个问题怎么复现。** 比如「快捷键用不了」，是在主桌面就用不了，还是点了一下子会话里的应用之后才用不了？这两种情况要看的代码其实在两个地方。已经有对应 issue 的话，在 PR 里附上编号即可。

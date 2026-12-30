@@ -1,8 +1,7 @@
 /*
  * 文件职责：给故障反馈准备 Windows 版本、发行版本与完整内部版本号。
- * 隐私边界：只复制这些系统字段。浏览器只打开固定模板，粘贴和提交由用户自己完成。
+ * 隐私边界：环境检查只展示这三项，用户点击版本文字时才复制。
  */
-using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -12,8 +11,6 @@ namespace Sidetto.App;
 
 internal static class WindowsFeedback
 {
-    internal const string FormUrl = "https://github.com/RayFlows/Sidetto/issues/new?template=01-bug-report.yml";
-
     /// <summary>沿用后台 WMI 的产品名与运行中的内部版本号。补丁修订号不可用时不猜测，也不影响环境检查。</summary>
     internal static string? ReadSpecifications(string edition, Version? running)
     {
@@ -44,28 +41,17 @@ internal static class WindowsFeedback
         return string.Format(CultureInfo.InvariantCulture, UiText.WindowsSpecsFormat, edition, version, number, patch);
     }
 
-    /// <summary>复制成功后直接打开模板。未复制时先提醒用户，取消就不打开网页。返回需要显示的打开错误。</summary>
-    internal static string? Report(string? specifications, Action<string> copy, Func<string, bool> continueWithoutCopy,
-        Action<string> open)
+    /// <summary>写入剪贴板后返回行内提示，剪贴板被占用时允许再次点击。</summary>
+    internal static string Copy(string specifications, Action<string> copy)
     {
-        string? warning = null;
-        if (string.IsNullOrWhiteSpace(specifications)) warning = UiText.WindowsSpecsMissing;
-        else
+        try
         {
-            try { copy(specifications); }
-            catch (Exception ex) when (ex is ExternalException or ThreadStateException or SecurityException)
-            {
-                warning = UiText.WindowsSpecsCopyFailed;
-            }
+            copy(specifications);
+            return UiText.WindowsSpecsCopied;
         }
-        if (warning != null && !continueWithoutCopy(warning)) return null;
-
-        try { open(FormUrl); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or
-                                      UnauthorizedAccessException or NotSupportedException or SecurityException)
+        catch (Exception ex) when (ex is ExternalException or ThreadStateException or SecurityException)
         {
-            return string.Format(warning == null ? UiText.FeedbackCopiedNoBrowser : UiText.FeedbackNoBrowser, FormUrl);
+            return UiText.WindowsSpecsCopyFailed;
         }
-        return null;
     }
 }
