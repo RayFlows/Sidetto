@@ -1,4 +1,5 @@
 // 文件职责：给正式账户首页和原生预览窗口做双窗回归；模拟会话和身份，不向 Windows 发起登录。
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -55,6 +56,7 @@ internal static partial class AccountHomeCheck
             Bounds = Screen.PrimaryScreen!.Bounds,
             TopMost = true,
         };
+        int drawerMeasures = 0;
         using var home = new ParchmentPreviewForm(new WindowsChildSessionCredentialStore(id), Path.GetDirectoryName(image),
             pollSessions: false, sessionInspector: sessions, settingsKey: key, updateFeed: new ReleaseUpdateFeed(client, "1.0.0", null),
             localAccounts: accounts, vault: vault, accountHome: true, registerDesktopKeys: false,
@@ -63,7 +65,7 @@ internal static partial class AccountHomeCheck
             showAccountDialog: interactive ? null : dialog =>
                 dialog is SessionWindowDialog ? DialogResult.OK : dialog.ShowDialog())
         {
-            SettingsWorkArea = Program.RightEdge, TopMost = true
+            SettingsWorkArea = bounds => { drawerMeasures++; return Program.RightEdge(bounds); }, TopMost = true
         };
         home.Disposed += (_, _) => Registry.CurrentUser.DeleteSubKey(key, false);
         backdrop.Show();
@@ -254,6 +256,14 @@ internal static partial class AccountHomeCheck
             "RDP 窗口保持原四边安全留边与可缩放布局");
         Save(home, "connected");
         CheckWatchBackground(tile);
+        Click(UiText.HomeSettings);
+        CheckConnectionRows(home);
+        CheckHomeMove(home, host, UiText.HomeConnection, () => drawerMeasures);
+        Click(UiText.HomeLogin);
+        Check(All(home).OfType<InlineCredentialEditor>().Any(editor => editor.Visible), "已连接时打开登录与账户页");
+        CheckHomeMove(home, host, UiText.HomeLogin, () => drawerMeasures);
+        Click(UiText.HomeDesktop);
+        Check(preview.Handle == handle, "平移两个账户设置页后预览句柄保持不变");
         home.TopMost = false;
         host.TopMost = true;
         host.Size = new(1040, 690);
@@ -335,6 +345,40 @@ internal static partial class AccountHomeCheck
         Check(home.IsDisposed && host.IsDisposed && preview.IsDisposed, "退出首页同时释放隐藏的预览窗和原生控件");
         return CheckConnectionScenarios(activityLog: false);
     }
+
+    /// <summary>模拟已连接时在同一屏幕平移首页，记录单步耗时，核对预览侧栏没有跟着重排。</summary>
+    private static void CheckHomeMove(ParchmentPreviewForm home, Form preview, string title, Func<int> measures)
+    {
+        Program.Settle(100);
+        Rectangle start = home.Bounds, other = preview.Bounds;
+        int before = measures();
+        double[] elapsed = new double[64];
+        SendMessage(home.Handle, 0x0231, 0, 0); // WM_ENTERSIZEMOVE
+        try
+        {
+            for (int i = 0; i < elapsed.Length; i++)
+            {
+                int offset = Math.Min(i + 1, elapsed.Length - i - 1);
+                long tick = Stopwatch.GetTimestamp();
+                home.Location = start.Location + new Size(offset * 2, offset);
+                home.Update();
+                elapsed[i] = Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+            }
+        }
+        finally
+        {
+            SendMessage(home.Handle, 0x0232, 0, 0); // WM_EXITSIZEMOVE
+            home.Location = start.Location;
+        }
+        Array.Sort(elapsed);
+        int p95 = (int)Math.Ceiling(elapsed.Length * 0.95) - 1;
+        Console.WriteLine($"{title} 平移 {elapsed.Length} 步，窗口更新 P95 {elapsed[p95]:F2} ms，最大 {elapsed[^1]:F2} ms");
+        Check(home.Bounds == start && preview.Bounds == other && before == measures(), $"{title} 仅平移首页，不重排预览侧栏");
+    }
+
+    /// <summary>向本次验收的测试窗口发送进入和退出移动循环的消息。</summary>
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", ExactSpelling = true)]
+    private static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
 
     /// <summary>主桌面和独立账户都只提供四个二级标签，在固定宽度下保持单行排列。</summary>
     private static void CheckAccountTabs(Form home)
