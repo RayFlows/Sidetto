@@ -138,7 +138,10 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _watchSessionChanges = pollSessions && sessionInspector is null;
         _independentAgentInstalled = accountHome && (independentAgentInstalled ?? (_watchSessionChanges && IndependentSessionAgent.Installed()));
         if (_watchSessionChanges && typeof(Program).Assembly == System.Reflection.Assembly.GetEntryAssembly())
+        {
             _assistant = new AssistantLink(AppendLog, new WindowsChildSessionProcessLauncher());
+            _assistant.Unavailable += message => ShowShortcutResult(message, ShortcutIcon.Warning);
+        }
         ReadAssistantSettings();
         _recovery = new(WindowsParentSessionRecovery.RecoverAsync, AppendLog);
         _remoteControl = new(remoteProvider ?? new UuRemoteProvider(), this);
@@ -440,16 +443,24 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     }
 
     /// <summary>用户点气泡里的链接后才打开对应的 GitHub 议题，不附带本机信息。</summary>
-    private void OpenIssue(int number)
+    private void OpenIssue(int number) => OpenProjectPage($"issues/{number}", number);
+
+    /// <summary>仅接受代码中的项目相对路径。问题和日志留在本机。</summary>
+    private void OpenProjectPage(string path, int? issue = null)
     {
         try
         {
-            string url = $"https://github.com/RayFlows/Sidetto/issues/{number}";
+            string url = $"https://github.com/RayFlows/Sidetto/{path}";
             using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (Exception ex) when (IsDisplayable(ex))
         {
-            AppendLog(string.Format(UiText.OpenIssueError, number, ex.Message), LogLevel.Warning);
+            if (issue.HasValue) AppendLog(string.Format(UiText.OpenIssueError, issue.Value, ex.Message), LogLevel.Warning);
+            else
+            {
+                AppendLog(FailureDetail.Format(UiText.FaqOpenError, ex), LogLevel.Error);
+                _showError(UiText.Faq, UiText.FaqOpenError);
+            }
         }
     }
 
@@ -702,10 +713,10 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
             _gameMouse.Stop();
             SyncWatchMode(false);
         }
+        // 协调器已经把终止事件连同本次登录上下文写成一条错误。
+        if (failed) return;
         var (message, level) = RdpActivityLog.Describe(notice);
-        if (failed && notice is { Kind: RdpPreviewEvent.Disconnected, Code: 3 })
-            level = LogLevel.Error;
-        AppendLog(message, level);
+        AppendLog(_connection.Current is { } request ? $"#{request.Id} · {message}" : message, level);
     }
 
     /// <summary>在日志面板就绪后将窗口事件交给本次运行的活动日志。</summary>
@@ -713,9 +724,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     {
         if (_eventLog != null && !Disposing && !IsDisposed) _activityLog.Append(message, level);
     }
-
-    /// <summary>交给日志控件维护历史、颜色及当前筛选。</summary>
-    private void AppendLogLine(string line, LogLevel level) => _eventLog?.AppendEntry(line, level);
 
     /// <summary>消息循环结束后排空日志，不让窗口和 RDP 事件等待磁盘。</summary>
     internal Task CompleteLogging() => _activityLog.CompleteAsync();

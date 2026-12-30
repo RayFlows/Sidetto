@@ -134,30 +134,4 @@ internal sealed partial class ParchmentPreviewForm
         if (_watchGuard && _showingPreview) FocusWatchSurface();
         if (_reconnectSurface?.Visible == true) _reconnectSurface.Visible = false;
     }
-
-    /// <summary>首页单独显示完整活动日志，可筛选或打开原日志目录。</summary>
-    private void BuildHomeLog()
-    {
-        var log = new Panel();
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, WrapContents = false, Margin = Padding.Empty };
-        DrawerMetrics.Bind(bar, () => bar.Height = bar.LogicalToDeviceUnits(46));
-        var buttons = new List<(HomeLink Link, LogLevel? Filter)>();
-        foreach (var (title, filter) in new[] { (UiText.HomeLogAll, (LogLevel?)null), (UiText.HomeLogWarn, LogLevel.Warning), (UiText.HomeLogError, LogLevel.Error) })
-        {
-            var button = new HomeLink(title, _bodyFont, _drawerArrowFont, _labelFont, HomeIcon.None, (_, _) =>
-            {
-                if (!_eventLog!.SetFilter(filter)) return;
-                foreach (var entry in buttons) entry.Link.Mark(entry.Filter == filter);
-            }, HomeLink.Style.Section);
-            button.Mark(filter == null);
-            buttons.Add((button, filter));
-            DrawerMetrics.Bind(button, () => button.Size = new(TextRenderer.MeasureText(title, button.Font).Width + button.LogicalToDeviceUnits(22), button.LogicalToDeviceUnits(34)));
-            bar.Controls.Add(button);
-        }
-        bar.Controls.Add(new ActivityLogInfoButton(_drawerArrowFont, _labelFont, _activityLog.OpenDirectory));
-        _eventLog = new ActivityLogView { AccessibleName = UiText.ActivityLog, Font = _bodyFont };
-        log.Controls.Add(new PaperTextFrame(_eventLog));
-        log.Controls.Add(bar);
-        RegisterHomePage(HomePage.Log, log);
-    }
 }

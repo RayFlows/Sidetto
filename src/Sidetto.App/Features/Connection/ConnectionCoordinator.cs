@@ -58,6 +58,7 @@ internal sealed class ConnectionCoordinator : IDisposable
     private bool _lockedReconnect, _unlockDenied;
     private DateTime _startedUtc;
     private long? _readyRequest;
+    internal ConnectionAttempt Attempt { get; private set; }
     private bool _disposed;
     internal SessionConnection State { get; } = new();
     internal LoginAccount? Owner { get; private set; }
@@ -65,7 +66,7 @@ internal sealed class ConnectionCoordinator : IDisposable
     internal Action<RdpPreviewNotice> NoticeSink { get; private set; }
     internal bool Recovering { get; set; }
     internal event Action<RdpPreviewNotice, bool>? Notice;
-    internal event Action<string>? Failure;
+    internal event Action<ConnectionProblem>? Failure;
     internal event Action<long>? UnlockDenied;
     internal event Action<string, LogLevel>? Log;
 
@@ -97,7 +98,7 @@ internal sealed class ConnectionCoordinator : IDisposable
         }
         if (state.Phase != ConnectionPhase.Ready || _readyRequest == state.Id || state.Target.Child is not { } child) return;
         _readyRequest = state.Id;
-        Log?.Invoke(string.Format(UiText.ChildDesktopReady, child.Value), LogLevel.Info);
+        Log?.Invoke($"{Attempt} · {string.Format(UiText.ChildDesktopReady, child.Value)}", LogLevel.Info);
     }
 
     /// <summary>操作前重新读取归属，使在途的异步快照失效。</summary>
@@ -118,6 +119,7 @@ internal sealed class ConnectionCoordinator : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         Retire();
         long id = State.Begin(_accounts.Binding, watch);
+        Attempt = new(id, _accounts.Access.Independent, _accounts.Administrator, _accounts.Existing.HasValue);
         Owner = _accounts.Selected;
         _startedUtc = default;
         _transport.Notice -= NoticeSink;
@@ -270,6 +272,7 @@ internal sealed class ConnectionCoordinator : IDisposable
         if (_unlockDenied || !CanCheckUnlock(id) || UnlockDenied == null) return;
         _unlockDenied = true;
         _diagnostic?.Cancel();
+        Log?.Invoke($"{Attempt} · {UiText.HomeLogonDenied} (0xC000015B)", LogLevel.Error);
         UnlockDenied.Invoke(id);
     }
 
@@ -284,27 +287,27 @@ internal sealed class ConnectionCoordinator : IDisposable
         {
             _broker?.Dispose();
             _broker = null;
-            if (Failure != null && !State.Disconnecting && !Recovering && _readyRequest != id)
+            bool wasReady = _readyRequest == id;
+            if (Failure != null && !State.Disconnecting && !Recovering &&
+                (!wasReady || notice.Kind == RdpPreviewEvent.FatalError || RdpErrorDescription.IsDisconnectError(notice.Code)))
             {
                 failed = true;
-                ReportFailure(request, notice);
+                ReportFailure(request, notice, wasReady);
             }
         }
         if (!_disposed && State.Current?.Id == id) Notice?.Invoke(notice, failed);
     }
 
     /// <summary>先反馈登录提示或断开，再按本次时间窗异步核对证据。原因码本身不足以诊断。</summary>
-    private void ReportFailure(ConnectionSnapshot request, RdpPreviewNotice notice)
+    private void ReportFailure(ConnectionSnapshot request, RdpPreviewNotice notice, bool wasReady)
     {
-        if (request.LogonError is int code &&
-            RdpActivityLog.Describe(new(RdpPreviewEvent.LogonNotice, code)) is { Level: LogLevel.Warning } detail)
-        {
-            Failure?.Invoke(detail.Message);
-            return;
-        }
-        Failure?.Invoke(UiText.HomeFailure);
-        if (_disposed || State.Current?.Id != request.Id || _checkFailure == null || request.Target.Child != null ||
+        var (home, detail) = RdpActivityLog.Failure(request, notice, wasReady, Attempt);
+        Log?.Invoke($"{Attempt} · {detail}", LogLevel.Error);
+        Failure?.Invoke(home);
+        if (wasReady || _disposed || State.Current?.Id != request.Id || _checkFailure == null || request.Target.Child != null ||
             notice.Kind != RdpPreviewEvent.Disconnected || _startedUtc == default) return;
+        if (request.LogonError is int code && RdpActivityLog.Describe(new(RdpPreviewEvent.LogonNotice, code)).Level == LogLevel.Warning)
+            return;
         EarlyFailure? suspect = notice switch
         {
             { Code: 3, ExtendedCode: 0 } when request.Phase == ConnectionPhase.Requested => EarlyFailure.Initialization,
@@ -328,13 +331,13 @@ internal sealed class ConnectionCoordinator : IDisposable
                 !_accounts.Access.Verified || _accounts.Binding != request.Target) return;
             if (suspect == EarlyFailure.Initialization)
             {
-                Failure?.Invoke(UiText.HomeInitializationFailed);
-                Log?.Invoke(UiText.ChildInitializationFailed, LogLevel.Error);
+                Failure?.Invoke(new(UiText.HomeInitializationFailed, UiText.FaqInitialization));
+                Log?.Invoke($"{Attempt} · {UiText.ChildInitializationFailed} {UiText.HomeInitializationFailed}", LogLevel.Error);
             }
             else if (_accounts.Access.Independent)
             {
-                Failure?.Invoke(UiText.HomeDenied);
-                Log?.Invoke(UiText.HomeDenied, LogLevel.Warning);
+                Failure?.Invoke(new(UiText.HomeDenied, UiText.FaqDenied));
+                Log?.Invoke($"{Attempt} · {UiText.HomeDenied} (RDP_SEC · 0x80070005)", LogLevel.Error);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

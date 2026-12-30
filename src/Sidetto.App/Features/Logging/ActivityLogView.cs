@@ -12,14 +12,25 @@ internal sealed class ActivityLogView : PaperTextView
     private readonly record struct Entry(string Text, LogLevel Level, Color Color);
     private readonly Queue<Entry> _history = new();
     private readonly Queue<int> _entryLengths = new();
-    private LogLevel? _filter;
+    internal LogLevel? Filter { get; private set; }
     private bool _tailPending;
+
+    /// <summary>只在用户明确查看本次失败时定位。找不到已淘汰的记录时回到末尾，不匹配其他编号。</summary>
+    internal void RevealError(ConnectionAttempt? attempt)
+    {
+        _tailPending = false;
+        string text = Text;
+        int index = attempt.HasValue ? text.LastIndexOf($"{attempt} · ", StringComparison.Ordinal) : -1;
+        if (index < 0) Select(TextLength, 0);
+        else Select(index, $"#{attempt?.Id}".Length);
+        ScrollToCaret();
+    }
 
     /// <summary>切换筛选时一次性替换正文，连续同色记录合并着色，不为每条消息滚动和重绘。</summary>
     internal bool SetFilter(LogLevel? filter)
     {
-        if (_filter == filter) return false;
-        _filter = filter;
+        if (Filter == filter) return false;
+        Filter = filter;
         _entryLengths.Clear();
         var text = new StringBuilder();
         var runs = new List<(int Start, Color Color)>();
@@ -60,10 +71,10 @@ internal sealed class ActivityLogView : PaperTextView
         if (_history.Count == ActivityLogStore.VisibleEntries)
         {
             var oldest = _history.Dequeue();
-            evict = _filter == null || oldest.Level == _filter;
+            evict = Filter == null || oldest.Level == Filter;
         }
         _history.Enqueue(entry);
-        bool append = _filter == null || _filter == level;
+        bool append = Filter == null || Filter == level;
         if (!evict && !append) return;
         int start = SelectionStart, length = SelectionLength;
         if (evict)

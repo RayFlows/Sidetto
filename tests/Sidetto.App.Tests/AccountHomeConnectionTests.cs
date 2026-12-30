@@ -7,6 +7,118 @@ namespace Sidetto.App.Tests;
 
 public sealed partial class AccountHomeTests
 {
+    /// <summary>提前结束即使只有未知码也可直达错误。旧筛选不丢，已读标记不会被轮询复活。</summary>
+    [STATestMethod]
+    [DataRow(772, 544, true)]
+    [DataRow(1252, 742, false)]
+    public void FailureLinkOpensTheErrorAndRetainsTheOriginalAttempt(int width, int height, bool parchment)
+    {
+        if (parchment) Assert.IsTrue(new PreviewPreferences(_key).SaveHomeTheme(HomeTheme.Parchment));
+        _local.SelectedSid = _local.ChildSid = "standard";
+        _local.Accounts.Add(new("Sidetto-Standard", "standard", "test"));
+        var vault = new AccountVault(_ => new(() => true, () => Sample("Sidetto-Standard"), _ => Assert.Fail(), () => Assert.Fail()));
+        using var root = new Panel { Size = new(width, height) };
+        using var form = Create(root, vault, inspectDialog: dialog =>
+        {
+            Assert.IsTrue(All(dialog).Any(c => c.Text.ReplaceLineEndings() == UiText.FaqUnlock.ReplaceLineEndings()));
+            Assert.IsTrue(All(dialog).Any(c => c.Text == UiText.MoreFaq));
+        });
+        var log = Button(root, UiText.ActivityLog);
+        var view = (ActivityLogView)Field(form, "_eventLog");
+        var tile = All(root).OfType<SessionTile>().Single();
+        log.PerformClick();
+        Button(root, UiText.HomeLogWarn).PerformClick();
+        Button(root, "Sidetto-Standard").PerformClick();
+        tile.PerformClick();
+        var report = ((ConnectionCoordinator)Field(form, "_coordinator")).NoticeSink;
+        report(new(RdpPreviewEvent.Connected));
+        report(new(RdpPreviewEvent.LogonNotice, unchecked((int)0xC000015B)));
+        Assert.AreNotEqual(UiText.HomeLogError, log.AccessibleDescription);
+        report(new(RdpPreviewEvent.Disconnected, 9988));
+        Refresh(form);
+        Assert.AreEqual(UiText.HomeLogError, log.AccessibleDescription);
+        var note = (Label)Field(form, "_accountNotice");
+        var link = All(root).OfType<LinkLabel>().Single(x => x.Visible && x.Text == UiText.ViewErrors);
+        Assert.AreEqual(UiText.HomeLogonDenied, note.Text);
+        Assert.IsTrue(note.Bottom <= note.Parent!.Height && note.Right < link.Left && link.Width > 0);
+        Capture(root, "failure");
+        _answers.Add(DialogResult.Cancel);
+        ((IButtonControl)All(root).OfType<LinkLabel>().Single(x => x.Visible && x.Text == UiText.Faq)).PerformClick();
+        Assert.AreEqual(1, _dialogs);
+        Assert.AreEqual(UiText.HomeLogError, log.AccessibleDescription);
+        form.AppendLog("unrelated", LogLevel.Error);
+        ((IButtonControl)link).PerformClick();
+        Assert.AreEqual(LogLevel.Error, view.Filter);
+        Assert.AreEqual("#1", view.SelectedText);
+        Assert.AreEqual("", log.AccessibleDescription);
+        foreach (string part in new[] { "#1", UiText.OwnAccount, UiText.StandardRole, UiText.Reconnect,
+            UiText.WaitingForSignInFailed, "0xC000015B", "9988" }) StringAssert.Contains(view.Text, part);
+        Assert.IsFalse(view.Text.Contains("Sidetto-Standard") || view.Text.Contains(UiText.CheckCredentials));
+        Capture(root, "error-log");
+        Button(root, UiText.HomeLogWarn).PerformClick();
+        form.AppendLog("next", LogLevel.Error);
+        Assert.AreEqual(LogLevel.Warning, view.Filter);
+        log.PerformClick();
+        Assert.IsNull(view.Filter);
+        StringAssert.Contains(view.Text, "next");
+        Assert.AreEqual("", log.AccessibleDescription);
+        Assert.IsFalse(form.IsHandleCreated);
+    }
+
+    /// <summary>只有同一轮的 Windows 证据才能把「可能」改成明确拒绝。</summary>
+    [STATestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SeparateAccountHelpNeedsEvidenceForADiagnosis(bool confirmed)
+    {
+        _local.SelectedSid = "admin";
+        var vault = new AccountVault(_ => new(() => true, () => Sample("Sidetto-Admin"), _ => Assert.Fail(), () => Assert.Fail()));
+        using var root = new Panel { Size = new(772, 544) };
+        using var form = Create(root, vault, checkFailure: (_, _, _, suspect) => Task.FromResult(confirmed && suspect == EarlyFailure.AccessDenied));
+        All(root).OfType<SessionTile>().Single().PerformClick();
+        ((ConnectionCoordinator)Field(form, "_coordinator")).NoticeSink(new(RdpPreviewEvent.Disconnected, 4, 7));
+        var problem = (ConnectionProblem)Field(form, "_homeFailure");
+        Assert.AreEqual(confirmed ? UiText.HomeDenied : UiText.HomeSeparateClosed, problem.Summary);
+        Assert.AreEqual(confirmed ? UiText.FaqDenied : UiText.FaqSeparate, problem.Advice);
+        Button(root, UiText.ActivityLog).PerformClick();
+        Button(root, UiText.HomeLogError).PerformClick();
+        string text = ((ActivityLogView)Field(form, "_eventLog")).Text;
+        Assert.AreEqual(confirmed, text.Contains("0x80070005"));
+        Assert.IsFalse(text.Contains(UiText.CheckCredentials));
+        StringAssert.Contains(text, RdpErrorDescription.DescribeDisconnect(4, 7));
+    }
+
+    /// <summary>登录时输错密码仍可在原窗口纠正；桌面就绪后再中断，不沿用之前的密码提示。</summary>
+    [STATestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ARecoveredPasswordNoticeIsNotTheCauseOfALaterInterruption(bool ready)
+    {
+        using var root = new Panel { Size = new(772, 544) };
+        using var form = Create(root);
+        All(root).OfType<SessionTile>().Single().PerformClick();
+        var coordinator = (ConnectionCoordinator)Field(form, "_coordinator");
+        var report = coordinator.NoticeSink;
+        report(new(RdpPreviewEvent.Connected));
+        report(new(RdpPreviewEvent.LogonNotice, unchecked((int)0xC000006A)));
+        Assert.IsNull(Field(form, "_homeFailure"));
+        if (ready)
+        {
+            report(new(RdpPreviewEvent.LoginComplete));
+            var request = coordinator.State.Current!;
+            coordinator.State.Observe(request.Id, request.Target with { Child = FakeAccounts.Child.Id }, true, false, false);
+        }
+        report(new(RdpPreviewEvent.Disconnected, 2308));
+        var problem = (ConnectionProblem)Field(form, "_homeFailure");
+        Assert.AreEqual(ready ? UiText.FaqInterrupted : UiText.FaqPassword, problem.Advice);
+        Button(root, UiText.ActivityLog).PerformClick();
+        Button(root, UiText.HomeLogError).PerformClick();
+        string error = ((ActivityLogView)Field(form, "_eventLog")).Text;
+        Assert.AreEqual(!ready, error.Contains("0xC000006A"));
+        Assert.AreEqual(ready, error.Contains(UiText.SessionInterrupted));
+        StringAssert.Contains(error, "2308");
+    }
+
     /// <summary>实机上收到了正在连接和原因码 3，中间没有连接成功或登录完成。仅看「错误」也应能找到这次失败。</summary>
     [STATestMethod]
     public void EarlyServerCloseIsVisibleInErrorsWithoutGuessingTheCause()
@@ -180,14 +292,14 @@ public sealed partial class AccountHomeTests
             tile.PerformClick();
             var old = ((ConnectionCoordinator)Field(form, "_coordinator")).NoticeSink;
             old(new(RdpPreviewEvent.Disconnected, 4, 7));
-            Assert.AreEqual(UiText.HomeFailure, Field(form, "_homeFailure"));
+            Assert.AreEqual(UiText.HomeSeparateClosed, ((ConnectionProblem)Field(form, "_homeFailure")).Summary);
             tile.PerformClick();
             var report = ((ConnectionCoordinator)Field(form, "_coordinator")).NoticeSink;
             report(new(RdpPreviewEvent.Connected));
             report(new(RdpPreviewEvent.LogonNotice, unchecked((int)0xC000015B)));
             report(new(RdpPreviewEvent.FatalError, 8399));
             old(new(RdpPreviewEvent.FatalError, 8181));
-            Assert.IsTrue(((string)Field(form, "_homeFailure")).Contains(UiText.LogonRightDenied));
+            Assert.AreEqual(UiText.HomeLogonDenied, ((ConnectionProblem)Field(form, "_homeFailure")).Summary);
             Click(UiText.ActivityLog);
             var view = (ActivityLogView)Field(form, "_eventLog");
             string all = view.Text;
@@ -195,7 +307,7 @@ public sealed partial class AccountHomeTests
             Click(UiText.HomeLogWarn);
             Assert.IsTrue(view.Text.Contains(UiText.LogonRightDenied) && !view.Text.Contains("8399"));
             Click(UiText.HomeLogError);
-            Assert.IsTrue(view.Text.Contains("8399") && !view.Text.Contains(UiText.LogonRightDenied));
+            Assert.IsTrue(view.Text.Contains("8399") && view.Text.Contains(UiText.LogonRightDenied));
             Click(UiText.HomeLogAll);
             Click(UiText.DesktopAccount);
             Assert.IsNull(Field(form, "_homeFailure"));

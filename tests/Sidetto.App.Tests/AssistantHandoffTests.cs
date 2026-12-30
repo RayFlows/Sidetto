@@ -33,7 +33,7 @@ public sealed class AssistantHandoffTests
         int starts = 0, actions = 0;
         var link = new AssistantLink((message, level) =>
         {
-            if (level == LogLevel.Warning) rejected.TrySetResult();
+            if (level == LogLevel.Error && message.Contains(UiText.AssistantIdentityError)) rejected.TrySetResult();
             if (message == string.Format(UiText.AssistantShown, session.Value)) opened.TrySetResult();
         }, new NoDesktopLauncher(), async (id, user, stop) =>
         {

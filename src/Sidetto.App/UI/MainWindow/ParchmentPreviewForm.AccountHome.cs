@@ -12,7 +12,8 @@ internal sealed partial class ParchmentPreviewForm
     private HomePage _homePage;
     private Action? _returnFromCreate;
     private bool _homeSaved, _homeLive, _homeLayoutBusy;
-    private string? _homeFailure;
+    private ConnectionProblem? _homeFailure;
+    private LinkLabel _viewErrors = null!, _failureHelp = null!;
     private PaperSurface _shell = null!;
     private Panel _rail = null!, _homeBody = null!, _desk = null!;
     private HomeContentSurface _contentSurface = null!;
@@ -50,7 +51,7 @@ internal sealed partial class ParchmentPreviewForm
         });
         _toolsHeading = GroupLabel(UiText.HomeTools);
         _workLink = Link(UiText.Workspace, HomeIcon.Folder, OpenWorkspacePage);
-        _logLink = Link(UiText.ActivityLog, HomeIcon.Log, (_, _) => GoHome(HomePage.Log));
+        _logLink = Link(UiText.ActivityLog, HomeIcon.Log, (_, _) => OpenHomeLog());
         _generalLink = Link(UiText.HomeGeneral, HomeIcon.Settings, (_, _) => GoHome(HomePage.General));
         _rail.Paint += (_, e) =>
         {
@@ -83,7 +84,15 @@ internal sealed partial class ParchmentPreviewForm
         ((PaperCommandButton)_homeSignOut).FaceColor = Color.FromArgb(241, 223, 211);
         ((PaperCommandButton)_endConnection).FaceColor = PaperFieldSurface.Hover;
         _accountNotice = new SettingsCaption { Font = _labelFont, ForeColor = TextMuted };
-        _desk.Controls.AddRange([_tile, _endConnection, _homeSignOut, _accountNotice]);
+        _viewErrors = new LinkLabel
+        {
+            Text = UiText.ViewErrors, Font = _labelFont, LinkColor = StatusErr, ActiveLinkColor = PaperFieldSurface.Brass,
+            TextAlign = ContentAlignment.MiddleRight, BackColor = Color.Transparent, Visible = false
+        };
+        _viewErrors.LinkClicked += (_, _) => OpenHomeLog(errors: true);
+        _failureHelp = FaqLink();
+        _failureHelp.Visible = false;
+        _desk.Controls.AddRange([_tile, _endConnection, _homeSignOut, _accountNotice, _viewErrors, _failureHelp]);
         RegisterHomePage(HomePage.Desktop, _desk);
         BuildCheckRows(paper);
         var checks = new PaperScrollPage();
@@ -203,9 +212,17 @@ internal sealed partial class ParchmentPreviewForm
             y = retained ? D(54) : 0;
             _endConnection.SetBounds(0, 0, TextWidth(_endConnection) + D(34), D(42));
             _homeSignOut.SetBounds(_homeLive ? _endConnection.Right + D(10) : 0, 0, TextWidth(_homeSignOut) + D(34), D(42));
-            int limit = _homeBody.Height - y - D(_homeLive ? 8 : 45);
+            int help = _failureHelp.Visible ? TextWidth(_failureHelp) + D(10) : 0;
+            int action = _viewErrors.Visible ? TextWidth(_viewErrors) + D(18) + help : 0;
+            int noteWidth = Math.Max(1, width - (action > 0 ? action + D(12) : 0));
+            int noteHeight = _homeLive && action == 0 ? 0 : Math.Max(D(35),
+                TextRenderer.MeasureText(_accountNotice.Text, _accountNotice.Font, new Size(noteWidth, int.MaxValue),
+                    TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height + D(2));
+            int limit = _homeBody.Height - y - D(10) - noteHeight;
             _tile.SetBounds(0, y, width, Math.Max(1, Math.Min(width * 9 / 16, limit)));
-            _accountNotice.SetBounds(0, _tile.Bottom + D(10), width, Math.Clamp(_homeBody.Height - _tile.Bottom - D(10), 0, D(36)));
+            _accountNotice.SetBounds(0, _tile.Bottom + D(10), noteWidth, noteHeight);
+            _viewErrors.SetBounds(width - action, _accountNotice.Top, Math.Max(0, action - help - D(8)), noteHeight);
+            _failureHelp.SetBounds(width - help, _accountNotice.Top, help, noteHeight);
         }
         finally { _homeLayoutBusy = false; }
     }
@@ -501,7 +518,7 @@ internal sealed partial class ParchmentPreviewForm
             tab.Mark(id == _homePage);
         }
         _createLink.Mark(_homePage == HomePage.Create);
-        _logLink.Mark(_homePage == HomePage.Log);
+        UpdateLogBadge();
         _workLink.Mark(_homePage == HomePage.Workspace);
         ArrangeHome();
     }
@@ -515,12 +532,14 @@ internal sealed partial class ParchmentPreviewForm
         _optionsTab.Enabled = !blocked;
         bool unavailable = blocked || !ConnectionEnvironmentReady;
         bool busy = !_homeLive && (_keepPreviewRunning || _canDisconnect);
-        var status = unavailable ? UiText.HomeBlocked : busy ? _connectionStatus : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
-        Color tone = unavailable ? StatusErr : retained && !_homeLive ? StatusWarn :
+        bool failed = _homeFailure != null && !_homeLive;
+        var status = unavailable ? UiText.HomeBlocked : failed ? UiText.HomeFailed : busy ? _connectionStatus : _homeLive ? UiText.Connected : retained ? UiText.Disconnected : UiText.HomeAvailable;
+        Color tone = unavailable || failed ? StatusErr : retained && !_homeLive ? StatusWarn :
             _homeLive ? Color.FromArgb(54, 101, 70) : PaperFieldSurface.EditableInk;
         bool error = unavailable || _checkError;
-        _checksLink.Mark(_homePage == HomePage.Checks, error ? UiText.HomeBlocked : _checksFailed ? UiText.HomeReview : UiText.HomePassed,
-            icon: error ? HomeIcon.Error : _checksFailed ? HomeIcon.Warning : HomeIcon.Pass);
+        bool review = _checksFailed || (_accounts.Separate ? _separateSupport : _desktopSupport)?.NeedsReview == true;
+        _checksLink.Mark(_homePage == HomePage.Checks, error ? UiText.HomeBlocked : review ? UiText.HomeReview : UiText.HomePassed,
+            icon: error ? HomeIcon.Error : review ? HomeIcon.Warning : HomeIcon.Pass);
         _generalLink.Mark(_homePage == HomePage.General, _updateOffer == null ? "" : "↑", PaperFieldSurface.Brass);
         foreach (var link in _accountLinks)
         {
@@ -542,10 +561,13 @@ internal sealed partial class ParchmentPreviewForm
             _homeLive, retained || _homeLive);
         _tile.Enabled = !busy && !blocked;
         _tile.Watch.Enabled = _tile.Enabled && (!_homeLive || _desktopReady);
-        _accountNotice.ForeColor = blocked || _homeFailure != null ? StatusErr : TextMuted;
-        _accountNotice.Text = blocked ? _accounts.Problem ?? UiText.OwnerMismatch : _homeFailure ??
+        _accountNotice.ForeColor = blocked || failed ? StatusErr : TextMuted;
+        string note = _lastPollError != null ? UiText.HomeStatusError : blocked ? _accounts.Problem ?? UiText.OwnerMismatch : _homeFailure?.Summary ??
             (unavailable ? UiText.HomeCheckHint : busy ? status : _homeLive ? "" : retained ? UiText.HomeRetained : _homeSaved ? UiText.HomeSaved : UiText.HomePassword);
-        _accountNotice.Visible = _accountNotice.Text.Length > 0;
+        layout |= _accountNotice.Text != note;
+        _accountNotice.Text = note;
+        _accountNotice.Visible = note.Length > 0;
+        _failureHelp.Visible = _viewErrors.Visible = _lastPollError != null || !blocked && failed;
         _restoreRow.Enabled = !retained && !busy && !_homeLive && !blocked;
         foreach (var (sizeHint, inputHint) in _viewHints)
         {

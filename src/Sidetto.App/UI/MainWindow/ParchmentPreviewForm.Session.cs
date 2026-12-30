@@ -77,7 +77,7 @@ internal sealed partial class ParchmentPreviewForm
         CancelRemoteControl();
         _recovery.Cancel();
         SignOutVerified(account, id);
-        AppendLog(string.Format(UiText.SignOutAccepted, id.Value), LogLevel.Warning);
+        AppendLog(string.Format(UiText.SignOutAccepted, id.Value));
     }
 
     /// <summary>定期读取会话状态，避免把传输层连接误认为已登录。</summary>
@@ -243,7 +243,7 @@ internal sealed partial class ParchmentPreviewForm
             if (_connection.Current is { Active: true } pending && pending.Id == observedRequest)
                 _connection.Observe(pending.Id, pending.Target, false, null, false);
             ApplyAccountBoundary(default);
-            _accountNotice.Text = UiText.OwnerMismatch;
+            _accountNotice.Text = UiText.HomeStatusError;
             _accountNotice.Visible = true;
             _displayAccount = null;
             if (_drawerChild is InlineCredentialEditor or AccountEditor) LeaveDrawerPage();
