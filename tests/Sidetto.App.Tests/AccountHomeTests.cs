@@ -92,6 +92,29 @@ public sealed partial class AccountHomeTests
         Assert.IsTrue(Button(root, UiText.WorkspaceChangeLocation).Enabled);
     }
 
+    /// <summary>环境检查首行提供反馈入口。查询结束才可用，缺失时允许取消，不调用真实剪贴板或浏览器。</summary>
+    [STATestMethod]
+    [DataRow(772, 544)]
+    [DataRow(1252, 742)]
+    public void SystemCheckOffersFeedbackBesideEdition(int width, int height)
+    {
+        using var root = new Panel { Size = new(width, height) };
+        using var form = Create(root);
+        Button(root, UiText.HomeChecks).PerformClick();
+        var button = Button(root, UiText.CopySpecsAndReport);
+        Assert.IsFalse(button.Enabled);
+        Assert.AreEqual(UiText.CopySpecsHint, button.AccessibleDescription);
+        form.DisplayWindowsEdition(new WindowsEdition("Windows 11 Pro", EditionMark.ListedHost, "sample"));
+        var value = All(root).OfType<Label>().Single(c => c.AccessibleName == UiText.Os + UiText.StatusSuffix);
+        Assert.AreSame(value.Parent, button.Parent);
+        Assert.IsTrue(button.Enabled && value.Right <= button.Left && button.Right <= button.Parent!.ClientSize.Width);
+        Capture(root, "feedback");
+        form.DisplayWindowsEdition(null);
+        _answers.Add(DialogResult.Cancel);
+        button.PerformClick();
+        Assert.AreEqual(1, _dialogs);
+    }
+
     /// <summary>验证最小与常规布局、右侧导航、凭据生命周期、账户默认值及重连归属。</summary>
     [STATestMethod]
     [DataRow(772, 544)]

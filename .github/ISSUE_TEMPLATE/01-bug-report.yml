@@ -64,9 +64,9 @@ body:
     attributes:
       label: Windows 规格 / Windows specifications
       description: |
-        右键点击「开始」，选择「系统」。点击 **Windows 规格** 旁的「复制」，然后粘贴到这里。请保留完整的内部版本号（含小数点后的数字），请勿复制「设备规格」。
+        如果通过 Sidetto「环境检查 → 复制规格并反馈」成功复制了 Windows 规格，请直接粘贴到这里。也可以右键点击「开始」，选择「系统」，复制 **Windows 规格**。请保留完整的内部版本号（含小数点后的数字），请勿复制「设备规格」。
 
-        Right-click Start and select System. Click **Copy** next to **Windows specifications** and paste here. Keep the full OS build number, including the digits after the period. Leave out Device specifications.
+        If Sidetto copied your Windows specifications from **System check → Copy specs and report**, paste them here. Otherwise, right-click Start, select System and copy **Windows specifications**. Keep the full OS build number, including the digits after the period. Leave out Device specifications.
       placeholder: Windows 11 25H2 专业版 / Windows 11 25H2 Pro (OS build 26200.9457)
       render: text
     validations:

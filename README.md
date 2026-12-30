@@ -110,6 +110,8 @@
 10. **Q：独立账户有什么限制？删除时要注意什么？**\
     **A：** 独立账户有自己的应用设置和登录状态，但不是隔离沙箱，仍不要用它运行来路不明的程序。部分电脑上 Windows 仍可能拒绝独立账户登录，远控恢复也只支持主桌面账户。标准账户断开后若无法解锁，可在「账户设置 → 登录与账户」里检查「允许远程桌面登录」。要删除独立账户，请先保存工作并注销它的子会话，再到「账户设置 → 登录与账户」的「账户管理」里操作。删除会清除 Sidetto 为它保存的密码，用户文件夹会保留，但原来的加密文件可能打不开，请先备份。卸载时默认保留独立账户，也可以选择一并删除。
 
+反馈故障时，点击「环境检查 → 复制规格并反馈」，再把剪贴板内容粘贴到 GitHub 表单的「Windows 规格」栏。Sidetto 只复制 Windows 版本和完整内部版本号，由您检查后提交。
+
 > （PS 有些问题和 Windows 自身的 RDP 有关，欢迎大家在 [issue](https://github.com/RayFlows/Sidetto/issues) 里留言讨论解决方案。本项目其实有很大一部分动力与灵感来自 [BetterGI](https://github.com/babalae/better-genshin-impact) 的桌面分身。当时想把桌面分身单独拿出来给别的应用用，于是就有了这个项目。有些问题也许在 [BetterGI 的桌面分身文档](https://www.bettergi.com/feats/command/session.html) 或 [BetterGI 的相关 issue](https://github.com/babalae/better-genshin-impact/issues?q=is%3Aissue%20label%3A%E6%A1%8C%E9%9D%A2%E5%88%86%E8%BA%AB) 里能找到解决方案，可以进行参考【感谢一下 BetterGI 的开发组，脚本 tql 太好用了】）
 
 ## 源码运行
