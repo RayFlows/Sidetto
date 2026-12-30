@@ -44,13 +44,26 @@ public sealed class ChildSessionPreviewControlTests
         }
     }
 
-    /// <summary>边界按远端坐标差换算，空矩形或溢出不能影响连接。</summary>
+    /// <summary>右下角是最后一个像素。负原点、非标准分辨率和真实少一行或一列时也按同一规则计数。</summary>
     [TestMethod]
-    public void RemoteBoundsAllowNegativeOriginsButRejectInvalidExtents()
+    [DataRow(0, 0, 1919, 1079, 1920, 1080)]
+    [DataRow(-500, -50, 1419, 1029, 1920, 1080)]
+    [DataRow(0, 0, 1365, 767, 1366, 768)]
+    [DataRow(0, 0, 1918, 1079, 1919, 1080)]
+    [DataRow(0, 0, 1919, 1078, 1920, 1079)]
+    public void RemoteBoundsIncludeTheLastPixel(int left, int top, int right, int bottom, int width, int height)
     {
-        Assert.AreEqual(new System.Drawing.Size(1920, 1080), RemoteMonitorBounds.Measure(-500, -50, 1420, 1030));
+        Assert.AreEqual(new System.Drawing.Size(width, height), RemoteMonitorBounds.Measure(left, top, right, bottom));
+    }
+
+    /// <summary>未就绪的全零边界、退化的显示器和包含末像素后溢出的尺寸都不能当成桌面。</summary>
+    [TestMethod]
+    public void RemoteBoundsRejectInvalidExtents()
+    {
+        Assert.IsNull(RemoteMonitorBounds.Measure(0, 0, 0, 0));
         Assert.IsNull(RemoteMonitorBounds.Measure(10, 0, 10, 1080));
         Assert.IsNull(RemoteMonitorBounds.Measure(0, 22, 1920, 12));
+        Assert.IsNull(RemoteMonitorBounds.Measure(0, 0, int.MaxValue, 1079));
         Assert.IsNull(RemoteMonitorBounds.Measure(int.MinValue, 0, int.MaxValue, 1080));
     }
 
