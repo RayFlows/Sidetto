@@ -33,11 +33,13 @@ internal static class RemoteMonitorBounds
         finally { Marshal.Release(unknown); }
     }
 
-    /// <summary>虚拟屏幕的原点可以为负数，空矩形和异常坐标都不能当成有效尺寸。</summary>
+    /// <summary>将包含右下角像素的 RDP 显示器边界换算为尺寸。虚拟屏幕的原点可以为负数。</summary>
     internal static Size? Measure(int left, int top, int right, int bottom)
     {
-        long width = (long)right - left, height = (long)bottom - top;
-        return width is > 0 and <= int.MaxValue && height is > 0 and <= int.MaxValue
+        // 守住未就绪的全零或退化边界。RDP 的 TS_MONITOR_DEF 与 Win32 RECT 不同，末列和末行也在屏幕内。
+        if (right <= left || bottom <= top) return null;
+        long width = (long)right - left + 1, height = (long)bottom - top + 1;
+        return width <= int.MaxValue && height <= int.MaxValue
             ? new Size((int)width, (int)height) : null;
     }
 }
