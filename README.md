@@ -99,7 +99,9 @@
    **A：** 不会。连接本机子会话不会因为这次连接而锁住主桌面。同一台电脑同一时间只能有一个处于活动且已连接状态的子会话。它依附于主会话：断开 Sidetto 不等于注销，但如果你**注销主桌面上的 Windows 账户**，子会话也会结束。见微软的[子会话说明](https://learn.microsoft.com/zh-cn/windows/win32/termserv/child-sessions)。
 
 4. **Q：Windows 家庭版能用吗？**\
-   **A：** 微软[列出的普通远程桌面主机版本](https://learn.microsoft.com/zh-cn/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access)包括专业版、企业版和教育版，不包括家庭版。Sidetto 连接的是本机子会话：家庭版会显示黄色提示，但不会仅因为版本就禁止连接。能否登录，以这台电脑上的实际结果为准。
+   **A：** 可以试试，我们收到过家庭版用独立账户登录成功的反馈。微软[列出的远程桌面主机版本](https://learn.microsoft.com/zh-cn/windows-server/remote/remote-desktop-services/remotepc/remote-desktop-allow-access)说的是从其他电脑连进来，Sidetto 连接的是本机的子会话。
+
+   「环境检查」里可以分别看到主桌面账户和独立账户的支持情况。我们在同一台 Windows 11 25H2 虚拟机上试过，独立账户在 `26200.9457` 上没能登录，在 `26200.9974` 上可以。中间的版本没挨个测过，所以看到「可能不支持」也可以直接试试。鼠标移到感叹号上可以看说明，也欢迎到 [#46](https://github.com/RayFlows/Sidetto/issues/46) 告诉我们结果。
 
 5. **Q：关掉显示器，脚本还能截图吗？**\
    **A：** 保持 Sidetto 连接，把窗口最小化，再关掉显示器就行。假如您还点了「断开连接」，部分脚本就拿不到新的画面了。

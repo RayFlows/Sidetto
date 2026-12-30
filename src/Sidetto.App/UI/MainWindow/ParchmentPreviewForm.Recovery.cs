@@ -12,7 +12,6 @@ namespace Sidetto.App;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private const string RecoveryIssueUrl = "https://github.com/RayFlows/Sidetto/issues/5";
     private static string RecoveryFooter => UiText.LeaveOn;
     private static string RecoveryNote => string.Format(UiText.RdpRecoveryHelp, Program.DisplayName);
     private readonly bool _watchSessionChanges;
@@ -31,7 +30,7 @@ internal sealed partial class ParchmentPreviewForm
     {
         _recoveryWarning = AddRemoteHeading(options, UiText.WindowsRdp, RemoteAppIcon.WindowsDesktop(_drawerArrowFont),
             UiText.RecoveryPermission, new PaperInfoButton(_drawerArrowFont, _labelFont, UiText.AboutRecovery, RecoveryNote,
-                UiText.ViewIssue, OpenRecoveryIssue, RecoveryFooter));
+                UiText.ViewIssue, () => OpenIssue(5), RecoveryFooter));
         var list = new SettingsList();
         _recoverParent = new SettingsSwitch(UiText.RestoreAfterDisconnect, _bodyFont) { Enabled = false };
         list.AddRow(_recoverParent);
@@ -53,13 +52,6 @@ internal sealed partial class ParchmentPreviewForm
         _recoverParent.AccessibleDescription = allowed ? null : AdministratorPrivilegeHint;
         _recoverParent.CheckedChanged += ChangeRecoveryPreference;
         _recoveryWarning.Visible = !allowed;
-    }
-
-    /// <summary>用户激活链接时用默认浏览器打开固定的 GitHub 议题，系统未配置浏览器时记录原因。</summary>
-    private void OpenRecoveryIssue()
-    {
-        try { using var browser = Process.Start(new ProcessStartInfo(RecoveryIssueUrl) { UseShellExecute = true }); }
-        catch (Exception ex) when (IsDisplayable(ex)) { AppendLog(string.Format(UiText.OpenIssueError, ex.Message), LogLevel.Warning); }
     }
 
     /// <summary>关闭立即取消本次等待，重新开启仅对以后的远程断开生效。</summary>

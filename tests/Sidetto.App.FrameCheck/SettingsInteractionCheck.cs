@@ -1351,32 +1351,35 @@ internal static class SettingsInteractionCheck
             "系统确认启用后开放连接，可继续配置凭据");
         CheckEditionHint(window, connect, screenshot);
         CheckRunPrivilege(window, home, connect, screenshot);
-        var connection = Descendants(home).OfType<Label>().Single(l => l.AccessibleName == "RDP 连接状态");
-        var child = Descendants(home).OfType<Label>().Single(l => l.AccessibleName == "当前子会话状态");
+        var log = Descendants(window).OfType<ActivityLogView>().Single();
+        Require(!Descendants(home).Any(c => c.AccessibleName is "RDP 连接状态" or "当前子会话状态"),
+            "环境检查不再重复展示账户页的连接状态");
         var existing = new SessionSnapshot(new SessionId(9), SessionConnectionState.Active, true, DateTimeOffset.UtcNow) { IsLocked = false };
-        Require(child.Text == "无子会话", "启用子会话功能后，系统仍可没有子会话");
+        Require(log.Text.Contains(UiText.NoChild), "启用子会话功能后，系统仍可没有子会话");
 
-        // 让真实刷新定时器采到下一份快照，同时确认窗口标题和 RDP 状态均来自未连接的客户端。
+        // 会话变化仍写入活动日志；已有子会话不表示当前窗口已连接。
         void CheckPoll(Func<SessionSnapshot?> readChild, string expected)
         {
+            int before = log.TextLength;
             sessions.ReadChild = readChild;
             long until = Environment.TickCount64 + 3000;
-            while (child.Text != expected && Environment.TickCount64 < until) Wait(35);
-            Require(child.Text == expected && connection.Text == "本窗口未连接" && window.Text.EndsWith("本窗口未连接"),
-                $"本窗口未连接时，子会话独立显示「{expected}」（实际为「{child.Text}」）");
+            bool Recorded() => log.Text.IndexOf(expected, before, StringComparison.Ordinal) >= 0;
+            while (!Recorded() && Environment.TickCount64 < until) Wait(35);
+            Require(Recorded() && window.Text.EndsWith(UiText.NotConnectedHere),
+                $"本窗口未连接时，活动日志记录「{expected}」");
         }
         CheckPoll(() => existing, "会话 9 · 活动中");
         if (screenshot is not null) Capture(window, Path.ChangeExtension(screenshot, "active-child.png"));
         CheckPoll(() => existing with { IsLocked = true }, "会话 9 · 已锁定");
         CheckPoll(() => existing with { ConnectionState = SessionConnectionState.Disconnected }, "会话 9 · 已断开");
         CheckPoll(() => existing with { IsLocked = null, StateQueryError = 5 }, "会话 9 · 状态待确认（5）");
-        CheckPoll(() => throw new UnauthorizedAccessException("模拟会话查询被拒绝"), "无法确认");
-        CheckPoll(() => null, "无子会话");
+        CheckPoll(() => throw new UnauthorizedAccessException("模拟会话查询被拒绝"), "模拟会话查询被拒绝");
+        CheckPoll(() => null, UiText.NoChild);
 
         window.UpdateHeaderStatus(RdpPreviewConnectionState.Connecting, null);
-        Require(connection.Text == "正在连接", "尚在握手的连接不显示已连接");
+        Require(window.Text.EndsWith(UiText.Connecting), "尚在握手的连接不显示已连接");
         window.UpdateHeaderStatus(RdpPreviewConnectionState.Connected, existing.Id);
-        Require(connection.Text == "已连接 · 会话 9", "已核验连接显示实际会话编号");
+        Require(window.Text.EndsWith("已连接 · 会话 9"), "已核验连接显示实际会话编号");
         window.UpdateHeaderStatus(RdpPreviewConnectionState.Disconnected, null);
     }
 
@@ -1399,34 +1402,33 @@ internal static class SettingsInteractionCheck
         window.DisplayPrivilegeCheck(elevated);
     }
 
-    /// <summary>按 SKU 验证版本分类，用真实指针打开家庭版气泡，退出后还原本机系统信息和鼠标位置。</summary>
+    /// <summary>在两次 25H2 对照的内部版本上检查独立账户提示，退出后还原本机系统信息和鼠标位置。</summary>
     private static void CheckEditionHint(ParchmentPreviewForm window, Button connect, string? screenshot)
     {
-        Version win = new(10, 0, 26200);
-        var indicator = Descendants(window).OfType<EditionIndicator>().Single();
+        var table = Descendants(window).OfType<PaperSurface.CheckTable>().Single();
+        var indicator = (SessionSupportIndicator)table.GetControlFromPosition(0, 2)!;
         var real = WindowsEdition.Read();
-        Require(new uint[] { 48, 161, 121, 4 }.All(sku => WindowsEdition.Classify(win, 1, sku, false) == EditionMark.ListedHost)
-            && new uint[] { 98, 99, 100, 101 }.All(sku => WindowsEdition.Classify(win, 1, sku, false) == EditionMark.Home)
-            && WindowsEdition.Classify(win, 3, 7, false) == EditionMark.Unknown
-            && WindowsEdition.Classify(win, 3, 7, true) == EditionMark.ListedHost
-            && WindowsEdition.Classify(win, 1, 0xFFFF, false) == EditionMark.Unknown, "版本分类区分专业、工作站、教育、企业、家庭及未知版本");
         var origin = Cursor.Position;
+        const string name = "Windows 11 专业版";
+        WindowsEdition Sample(int patch) => new(name, EditionMark.Desktop,
+            WindowsFeedback.Create(name, new Version(10, 0, 26200), "25H2", "26200", patch));
         try
         {
-            window.DisplayWindowsEdition(new("Windows 11 专业工作站版", EditionMark.ListedHost));
-            Require(indicator.Text == "✓" && !indicator.TabStop, "工作站专业版显示勾");
-            window.DisplayWindowsEdition(new("Windows 11 家庭版", WindowsEdition.Classify(win, 1, 101, false)));
-            Require(indicator.TabStop && indicator.Text == "\uE7BA" && connect.Enabled, "家庭版显示警告但允许连接");
+            window.DisplayWindowsEdition(Sample(9974));
+            Require(indicator.Text == "✓" && !indicator.TabStop, "新版显示支持");
+            window.DisplayWindowsEdition(Sample(9457));
+            Require(indicator.TabStop && indicator.Text == "\uE7BA" && connect.Enabled, "较旧版本说明风险但仍可试连");
             Cursor.Position = indicator.PointToScreen(new Point(indicator.Width / 2, indicator.Height / 2));
             Wait(SystemInformation.MouseHoverTime + 220);
             var hit = Control.FromChildHandle(WindowFromPoint(indicator.PointToScreen(new Point(25, indicator.Height + 23))));
             while (hit is not null and not PaperHintBubble) hit = hit.Parent;
-            Require(hit is PaperHintBubble && Descendants(hit).OfType<Label>().Any(l => l.Text.Contains("本机子会话")),
-                "悬停家庭版图标显示兼容性说明");
-            if (screenshot != null) Capture(window, Path.ChangeExtension(screenshot, "home-edition.png"));
+            Require(hit is PaperHintBubble && Descendants(hit).OfType<Label>().Any(l => l.Text == UiText.SeparateSessionHint)
+                && Descendants(hit).OfType<LinkLabel>().Any(l => l.AccessibleName == UiText.ReportSeparateSession),
+                "悬停显示实测说明和反馈入口");
+            if (screenshot != null) Capture(window, Path.ChangeExtension(screenshot, "separate-account.png"));
             Cursor.Position = window.PointToScreen(new Point(25, window.Height - 34));
             Wait(550);
-            Require(!hit!.Visible, "移出后收起家庭版气泡");
+            Require(!hit!.Visible, "移出后收起兼容性气泡");
         }
         finally { Cursor.Position = origin; window.DisplayWindowsEdition(real); }
     }

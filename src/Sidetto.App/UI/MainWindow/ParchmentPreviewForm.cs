@@ -12,6 +12,7 @@
  */
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -56,13 +57,11 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     private Panel?  _centerCard;
     private ReconnectSurface? _reconnectSurface;
     private LinkLabel? _systemText;
-    private EditionIndicator? _editionIndicator;
+    private SessionSupportIndicator _desktopSupport = null!, _separateSupport = null!;
     private Label?  _checkCapabilityIcon;
     private Label?  _checkCapabilityText;
     private Label?  _checkParentIcon;
     private Label?  _checkParentText;
-    private Label?  _childSessionIcon, _childSessionText;
-    private Label?  _connectionIcon, _connectionText;
     private Label?  _checkRdpIcon, _checkRdpText;
     private Label?  _checkCredentialIcon, _checkCredentialText;
     private Button? _enableChildButton, _configureCredentialsButton;
@@ -381,7 +380,6 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         for (int row = 0; row < checkCount; row++) _checkRows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
-        _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
         _systemText = new LinkLabel
         {
             Text = UiText.Loading, LinkArea = new LinkArea(0, 0), TabStop = false, UseMnemonic = false,
@@ -389,13 +387,15 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
             Anchor = AnchorStyles.Right
         };
         _systemText.LinkClicked += CopyWindowsVersion;
-        AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator, value: _systemText);
-        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
-        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);
-        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 3, UiText.RemoteDesktop);
-        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 4, UiText.MainDesktop);
-        (_childSessionIcon, _childSessionText) = AddCheckRow(_checkRows, 5, UiText.CurrentChild);
-        (_connectionIcon, _connectionText) = AddCheckRow(_checkRows, 6, UiText.RdpConnection);
+        AddCheckRow(_checkRows, 0, UiText.Os, value: _systemText);
+        _desktopSupport = new(_labelFont, _drawerArrowFont, UiText.DesktopSessionHint);
+        _separateSupport = new(_labelFont, _drawerArrowFont, UiText.SeparateSessionHint, UiText.ReportSeparateSession, () => OpenIssue(46));
+        AddCheckRow(_checkRows, 1, UiText.DesktopSession, statusIcon: _desktopSupport);
+        AddCheckRow(_checkRows, 2, UiText.SeparateSession, statusIcon: _separateSupport);
+        (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 3, UiText.AccessLevel);
+        (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 4, UiText.ChildSessions, _enableChildButton);
+        (_checkRdpIcon, _checkRdpText) = AddCheckRow(_checkRows, 5, UiText.RemoteDesktop);
+        (_checkParentIcon, _checkParentText) = AddCheckRow(_checkRows, 6, UiText.MainDesktop);
         (_checkCredentialIcon, _checkCredentialText) = AddCheckRow(_checkRows, 7, UiText.Credentials, _configureCredentialsButton);
 
         _checkRows.ResumeLayout(false);
@@ -403,7 +403,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
 
     /// <summary>构造由状态色标、字段名和右对齐动态值组成的一行。</summary>
     private (Label Icon, Label Value) AddCheckRow(TableLayoutPanel table, int row, string caption, Button? action = null,
-        EditionIndicator? statusIcon = null, Label? value = null)
+        SessionSupportIndicator? statusIcon = null, Label? value = null)
     {
         Label icon = (Label?)statusIcon ?? new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = Padding.Empty, Font = _labelFont };
         icon.AutoSize = true;
@@ -416,7 +416,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         value.Font = _bodyFont;
         value.ForeColor = TextOnLight;
         icon.BackColor = label.BackColor = value.BackColor = Color.Transparent;
-        statusIcon?.BindHover(label);
+        statusIcon?.BindRow(label, value);
         table.Controls.Add(icon, 0, row);
         table.Controls.Add(label, 1, row);
         if (action is null)
@@ -437,6 +437,20 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
             table.Controls.Add(trailing, 2, row);
         }
         return (icon, value);
+    }
+
+    /// <summary>用户点气泡里的链接后才打开对应的 GitHub 议题，不附带本机信息。</summary>
+    private void OpenIssue(int number)
+    {
+        try
+        {
+            string url = $"https://github.com/RayFlows/Sidetto/issues/{number}";
+            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (IsDisplayable(ex))
+        {
+            AppendLog(string.Format(UiText.OpenIssueError, number, ex.Message), LogLevel.Warning);
+        }
     }
 
     /// <summary>建立检查项右端的轻量操作按钮。具体检查给出结果后才显示相应入口。</summary>

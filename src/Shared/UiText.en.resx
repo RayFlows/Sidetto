@@ -636,9 +636,6 @@ Saving will replace any existing credentials. Windows may ask for your password 
   <data name="CredentialsUpdated" xml:space="preserve">
     <value>Updated the child session credentials in Windows Credential Manager.</value>
   </data>
-  <data name="CurrentChild" xml:space="preserve">
-    <value>Current child session</value>
-  </data>
   <data name="CurrentSession" xml:space="preserve">
     <value>Current session</value>
   </data>
@@ -1044,17 +1041,8 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="History" xml:space="preserve">
     <value>Activity</value>
   </data>
-  <data name="HomeCompatibility" xml:space="preserve">
-    <value>Windows Home compatibility</value>
-  </data>
-  <data name="HomeSupport" xml:space="preserve">
-    <value>Windows Home can't accept Remote Desktop connections from other PCs. {0} connects to a child session on this PC. Try connecting to see if Windows lets you sign in.</value>
-  </data>
   <data name="HookModeMismatch" xml:space="preserve">
     <value>KeyboardHookMode returned {0}. Expected {1}.</value>
-  </data>
-  <data name="HostEdition" xml:space="preserve">
-    <value>Remote Desktop host requirements</value>
   </data>
   <data name="IconMissing" xml:space="preserve">
     <value>Missing app icon for {0}.</value>
@@ -1469,9 +1457,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="NoChild" xml:space="preserve">
     <value>No child session.</value>
   </data>
-  <data name="NoChildSession" xml:space="preserve">
-    <value>None</value>
-  </data>
   <data name="NoCredentialTip" xml:space="preserve">
     <value>Save your Windows account password to fill it in automatically, or enter it when you connect.</value>
   </data>
@@ -1560,7 +1545,7 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
     <value>Open settings</value>
   </data>
   <data name="OpenIssueError" xml:space="preserve">
-    <value>Couldn't open issue #5. {0}</value>
+    <value>Couldn't open issue #{0}. {1}</value>
   </data>
   <data name="OpenLogs" xml:space="preserve">
     <value>Open log folder</value>
@@ -1576,6 +1561,29 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="WindowsSpecsCopyFailed" xml:space="preserve">
     <value>Could not copy. Try again.</value>
+  </data>
+  <data name="DesktopSession" xml:space="preserve">
+    <value>Main desktop session</value>
+  </data>
+  <data name="SeparateSession" xml:space="preserve">
+    <value>Separate account session</value>
+  </data>
+  <data name="SessionSupported" xml:space="preserve">
+    <value>Supported</value>
+  </data>
+  <data name="SessionMayNotWork" xml:space="preserve">
+    <value>May not work</value>
+  </data>
+  <data name="DesktopSessionHint" xml:space="preserve">
+    <value>This version of Windows may not support child sessions with your main desktop account. You can still try connecting.</value>
+  </data>
+  <data name="SeparateSessionHint" xml:space="preserve">
+    <value>We tested Windows 11 25H2 on the same PC. A separate account couldn’t sign in to a child session on build 26200.9457, but it worked on 26200.9974.
+
+Your version may not support separate accounts. You can still try connecting and let us know how it goes.</value>
+  </data>
+  <data name="ReportSeparateSession" xml:space="preserve">
+    <value>Share your results in issue #46</value>
   </data>
   <data name="Os" xml:space="preserve">
     <value>Operating system</value>
@@ -1726,9 +1734,6 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   </data>
   <data name="RdpConnecting" xml:space="preserve">
     <value>Connecting to Remote Desktop on this PC.</value>
-  </data>
-  <data name="RdpConnection" xml:space="preserve">
-    <value>RDP connection</value>
   </data>
   <data name="RdpDisconnectError" xml:space="preserve">
     <value>Couldn't disconnect Remote Desktop</value>
@@ -2701,9 +2706,6 @@ In Current session, select Retry input mode change.</value>
   </data>
   <data name="UnknownArgument" xml:space="preserve">
     <value>Unknown agent argument {0}.</value>
-  </data>
-  <data name="UnknownCompatibility" xml:space="preserve">
-    <value>Compatibility unknown</value>
   </data>
   <data name="UnknownLock" xml:space="preserve">
     <value>The lock status of child session {0} is unknown.</value>

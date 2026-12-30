@@ -9,12 +9,8 @@ namespace Sidetto.App;
 /// <summary>设置和日志共用的信息入口，保留一致的边缘、键盘和悬停行为。</summary>
 internal class PaperInfoButton : Button
 {
-    private readonly PaperHintBubble _popup;
-    private readonly LinkLabel? _link;
-    private readonly System.Windows.Forms.Timer _leaveTimer = new() { Interval = 300 };
-    private bool _keyboardOpen;
-    /// <summary>当前已展开气泡的实际屏幕范围，包含 Windows 对位置的自动调整。</summary>
-    internal Rectangle BubbleBounds => _popup.Visible ? _popup.Bounds : Rectangle.Empty;
+    private readonly PaperInfoHint _hint;
+    internal Rectangle BubbleBounds => _hint.BubbleBounds;
 
     /// <summary>为受权限限制的设置创建黄铜色三角提示，沿用普通说明气泡的悬停和键盘交互。</summary>
     internal static PaperInfoButton PrivilegeWarning(Font iconFont, Font bodyFont, string title, string note) =>
@@ -38,6 +34,47 @@ internal class PaperInfoButton : Button
         DrawerMetrics.Bind(this, () => Size = new Size(LogicalToDeviceUnits(28), DrawerMetrics.RowHeight(this, 27, 3)));
         Anchor = AnchorStyles.Right;
         DrawerMetrics.Margin(this, 0, 0, 5, 3);
+        _hint = new PaperInfoHint(this, bodyFont, note, linkText, openLink, footer);
+    }
+
+    /// <summary>沿用父控件绘制的底色，仅绘制图标和键盘焦点框，避免系统按钮在悬停或按下时添加阴影。</summary>
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? ForeColor : SystemColors.GrayText,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+        if (Focused && ShowFocusCues)
+            ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -2, -2));
+    }
+
+    /// <summary>随按钮一起释放说明浮层。</summary>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _hint.Dispose();
+        base.Dispose(disposing);
+    }
+}
+
+/// <summary>设置按钮和环境检查的提示共用同一套链接、键盘与指针移入逻辑。</summary>
+internal sealed class PaperInfoHint : IDisposable
+{
+    private readonly Control _anchor;
+    private readonly bool _tipAtLeft;
+    private readonly List<Control> _targets = [];
+    private readonly PaperHintBubble _popup;
+    private readonly LinkLabel? _link;
+    private readonly System.Windows.Forms.Timer _leaveTimer = new() { Interval = 300 };
+    private bool _keyboardOpen;
+    internal bool Enabled { get; set; } = true;
+    /// <summary>当前已展开气泡的实际屏幕范围，包含 Windows 对位置的自动调整。</summary>
+    internal Rectangle BubbleBounds => _popup.Visible ? _popup.Bounds : Rectangle.Empty;
+
+    /// <summary>按入口位置选择尖角方向。只有用户激活气泡里的链接时才执行对应动作。</summary>
+    internal PaperInfoHint(Control anchor, Font bodyFont, string note, string? linkText = null, Action? openLink = null,
+        string? footer = null, bool tipAtLeft = false)
+    {
+        _anchor = anchor;
+        _tipAtLeft = tipAtLeft;
         Color surface = PaperHintBubble.Surface;
         TableLayoutPanel content = new()
         {
@@ -68,34 +105,35 @@ internal class PaperInfoButton : Button
             content.Controls.Add(last, 0, 2);
             DrawerMetrics.Margin(last, 0, 5, 0, 0);
         }
-        _popup = new PaperHintBubble(this);
+        _popup = new PaperHintBubble(anchor, tipAtLeft);
         _popup.Items.Add(new ToolStripControlHost(content) { Padding = Padding.Empty, Margin = Padding.Empty });
         _popup.Closed += (_, _) => { _leaveTimer.Stop(); _keyboardOpen = false; };
         _leaveTimer.Tick += (_, _) =>
         {
-            if (!_keyboardOpen && !_popup.Bounds.Contains(MousePosition) && !ClientRectangle.Contains(PointToClient(MousePosition)))
+            if (!_keyboardOpen && !_popup.Bounds.Contains(Control.MousePosition) &&
+                !_targets.Any(target => target.ClientRectangle.Contains(target.PointToClient(Control.MousePosition))))
                 _popup.Close();
         };
-        MouseHover += (_, _) => ShowBubble(false);
-        Click += (_, _) => ShowBubble(true);
-        VisibleChanged += (_, _) => { if (!Visible) _popup.Close(); };
+        BindHover(anchor);
+        anchor.Click += (_, _) => ShowBubble(true);
+        anchor.VisibleChanged += (_, _) => { if (!anchor.Visible) Close(); };
     }
 
-    /// <summary>沿用父控件绘制的底色，仅绘制图标和键盘焦点框，避免系统按钮在悬停或按下时添加阴影。</summary>
-    protected override void OnPaint(PaintEventArgs e)
+    /// <summary>让相邻的行标题和图标共用气泡，允许指针经过标题移向链接。</summary>
+    internal void BindHover(Control target)
     {
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? ForeColor : SystemColors.GrayText,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-        if (Focused && ShowFocusCues)
-            ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -2, -2));
+        _targets.Add(target);
+        target.MouseHover += (_, _) => ShowBubble(false);
     }
+
+    /// <summary>切换页面或状态后收起原来的说明。</summary>
+    internal void Close() => _popup.Close();
 
     /// <summary>限制气泡段落的行宽并保留自动增高，兼顾较大字号。</summary>
     private Label CreateParagraph(string text)
     {
         Label body = new() { Text = text, AutoSize = true, Margin = Padding.Empty, ForeColor = Color.FromArgb(249, 243, 229) };
-        DrawerMetrics.Bind(body, () => body.MaximumSize = new Size(LogicalToDeviceUnits(264), 0));
+        DrawerMetrics.Bind(body, () => body.MaximumSize = new Size(_anchor.LogicalToDeviceUnits(264), 0));
         return body;
     }
 
@@ -105,19 +143,21 @@ internal class PaperInfoButton : Button
         if (!_popup.Visible) return;
         bool restoreFocus = _keyboardOpen;
         _popup.Close();
-        if (restoreFocus && CanFocus) Focus();
+        if (restoreFocus && _anchor.CanFocus) _anchor.Focus();
         openLink();
     }
 
-    /// <summary>让气泡右缘与图标对齐。键盘激活时将焦点移给链接，鼠标悬停时保留当前操作。</summary>
-    private void ShowBubble(bool focusLink)
+    /// <summary>沿图标所在的一侧展开气泡。键盘激活时将焦点移给链接，鼠标悬停时保留当前操作。</summary>
+    internal void ShowBubble(bool focusLink)
     {
+        if (!Enabled || !_anchor.Visible || (_keyboardOpen && !focusLink)) return;
         _keyboardOpen = focusLink;
         // 悬停不取得焦点，避免菜单在弹出时因系统焦点消息立即消失。键盘打开才启用原生菜单退出行为。
         _popup.AutoClose = focusLink;
         if (!_popup.Visible)
         {
-            _popup.Show(this, new Point(Width, Height), ToolStripDropDownDirection.BelowLeft);
+            _popup.Show(_anchor, new Point(_tipAtLeft ? 0 : _anchor.Width, _anchor.Height),
+                _tipAtLeft ? ToolStripDropDownDirection.BelowRight : ToolStripDropDownDirection.BelowLeft);
             _popup.UpdateEdge();
         }
         if (focusLink) _link?.Focus();
@@ -125,12 +165,12 @@ internal class PaperInfoButton : Button
     }
 
     /// <summary>释放气泡、其中的链接控件以及用于延迟收起的计时器。</summary>
-    protected override void Dispose(bool disposing)
+    public void Dispose()
     {
-        if (disposing) { _popup.Close(); _leaveTimer.Dispose(); _popup.Dispose(); }
-        base.Dispose(disposing);
+        Close();
+        _leaveTimer.Dispose();
+        _popup.Dispose();
     }
-
 }
 
 /// <summary>日志与环境检查共用的纸面气泡，按入口所在方向放置尖角。</summary>

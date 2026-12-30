@@ -90,18 +90,19 @@ internal sealed partial class ParchmentPreviewForm
         if (!IsDisposed && !Disposing) DisplayWindowsEdition(edition);
     }
 
-    /// <summary>完整版本可点击复制；缺少可靠的内部版本号时只显示系统名称，保留左侧兼容性提示。</summary>
+    /// <summary>版本文字只用于复制。两种账户分别提示兼容性，不改变实际连接条件或环境故障计数。</summary>
     internal void DisplayWindowsEdition(WindowsEdition? edition)
     {
         if (_systemText is null) return;
-        string? specs = edition?.Specifications;
+        string? specs = edition?.Feedback?.Specifications;
         bool complete = !string.IsNullOrWhiteSpace(specs);
         _systemText.Text = complete ? specs : edition?.Name ?? UiText.EditionUnknown;
         _systemText.LinkArea = new LinkArea(0, complete ? _systemText.Text.Length : 0);
         _systemText.TabStop = complete;
         _systemText.AccessibleDescription = complete ? UiText.CopySpecsHint : null;
         _commandHints.SetToolTip(_systemText, _systemText.AccessibleDescription);
-        _editionIndicator?.Apply(edition?.Mark ?? EditionMark.Unknown);
+        _desktopSupport.Apply(edition?.SupportsDesktopAccount == true);
+        _separateSupport.Apply(edition?.SupportsSeparateAccount == true);
     }
 
     /// <summary>点击版本文字或用键盘激活链接时复制当前显示的内容。提示只反馈结果，不需要再点一次。</summary>
