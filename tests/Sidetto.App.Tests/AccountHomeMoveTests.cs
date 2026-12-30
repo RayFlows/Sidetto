@@ -118,11 +118,14 @@ public sealed partial class AccountHomeTests
         BronzeCornerEdges.CornerWindow[] corners = [a, b, c, d];
         Point[] origin = [new(-240, -180), new(-140, -180), new(-240, -80), new(-140, -80)];
         var moved = origin.Select(point => point + new Size(-23, 11)).ToArray();
-        Assert.IsFalse(BronzeCornerEdges.CornerWindow.TryMoveTogether(corners, origin));
-        for (int i = 0; i < corners.Length; i++) corners[i].Place(origin[i], true);
+        var move = new FrameMoveBatch();
+        for (int i = 0; i < corners.Length; i++) corners[i].Place(origin[i], true, move);
         foreach (var positions in new[] { moved, origin })
         {
-            Assert.IsTrue(BronzeCornerEdges.CornerWindow.TryMoveTogether(corners, positions));
+            for (int i = 0; i < corners.Length; i++) corners[i].Place(positions[i], true, move);
+            Assert.IsTrue(GetWindowRect(a.Handle, out var previous));
+            Assert.AreNotEqual(positions[0], previous.TopLeft);
+            Assert.IsTrue(move.Apply());
             for (int i = 0; i < corners.Length; i++)
             {
                 Assert.IsTrue(GetWindowRect(corners[i].Handle, out var bounds));
@@ -130,8 +133,10 @@ public sealed partial class AccountHomeTests
                 Assert.AreEqual(positions[i] + pixels.Size, bounds.BottomRight);
             }
         }
-        a.Place(Point.Empty, false);
-        Assert.IsFalse(BronzeCornerEdges.CornerWindow.TryMoveTogether(corners, moved));
+        a.Place(Point.Empty, false, move);
+        a.Place(moved[0], true, move);
+        Assert.IsTrue(GetWindowRect(a.Handle, out var restored));
+        Assert.AreEqual(moved[0], restored.TopLeft);
     }
 
     /// <summary>Win32 RECT 的后两个值是右下角坐标。</summary>
