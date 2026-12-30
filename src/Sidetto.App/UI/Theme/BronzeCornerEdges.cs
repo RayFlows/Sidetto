@@ -104,7 +104,7 @@ internal sealed class BronzeCornerEdges : IDisposable
     }
 
     /// <summary>按宿主屏幕坐标放置边缘。宽度改变时交回常规绘制，避免横向拖动反复上传底边位图。</summary>
-    internal void Place(Rectangle bounds, bool visible, bool moving = false)
+    internal void Place(Rectangle bounds, bool visible, FrameMoveBatch? move = null)
     {
         if (BottomActive)
         {
@@ -117,13 +117,12 @@ internal sealed class BronzeCornerEdges : IDisposable
                 HideResizeRim();
             }
         }
-        Span<Point> anchors = stackalloc Point[_windows.Length];
         for (int i = 0; i < _windows.Length; i++)
-            anchors[i] = new((i & 1) == 0 ? bounds.Left : bounds.Right - _radius,
+        {
+            Point anchor = new((i & 1) == 0 ? bounds.Left : bounds.Right - _radius,
                 (i & 2) == 0 ? bounds.Top : bounds.Bottom - _radius);
-        if (moving && visible && CornerWindow.TryMoveTogether(_windows, anchors)) return;
-        for (int i = 0; i < _windows.Length; i++)
-            _windows[i].Place(anchors[i], visible);
+            _windows[i].Place(anchor, visible, move);
+        }
     }
 
     /// <summary>
@@ -251,30 +250,18 @@ internal sealed class BronzeCornerEdges : IDisposable
             }
         }
 
-        /// <summary>将已经显示的四个角窗一次提交，避免每移动一角就更新桌面。批处理失败时由调用方逐个定位。</summary>
-        internal static bool TryMoveTogether(CornerWindow[] windows, ReadOnlySpan<Point> anchors)
-        {
-            for (int i = 0; i < windows.Length; i++)
-                if (!windows[i]._visible || windows[i]._position == anchors[i]) return false;
-            nint batch = BeginDeferWindowPos(windows.Length);
-            if (batch == 0) return false;
-            const uint noSize = 1, noZOrder = 4, noActivate = 16;
-            for (int i = 0; i < windows.Length; i++)
-            {
-                batch = DeferWindowPos(batch, windows[i].Handle, 0, anchors[i].X, anchors[i].Y, 0, 0,
-                    noSize | noZOrder | noActivate);
-                // DeferWindowPos 失败时系统已销毁批次，不能再调用 EndDeferWindowPos。
-                if (batch == 0) return false;
-            }
-            if (!EndDeferWindowPos(batch)) return false;
-            for (int i = 0; i < windows.Length; i++) windows[i]._position = anchors[i];
-            return true;
-        }
+        /// <summary>系统完成批量移动后才记住位置，失败时仍可按原路径逐个移动。</summary>
+        internal void MovedTo(Point position) => _position = position;
 
         /// <summary>更新屏幕位置和可见状态，保留宿主的焦点及层叠顺序。</summary>
-        internal void Place(Point position, bool visible)
+        internal void Place(Point position, bool visible, FrameMoveBatch? move = null)
         {
             if (_visible == visible && (!visible || _position == position)) return;
+            if (_visible && visible && move != null)
+            {
+                move.Add(this, position);
+                return;
+            }
             const uint noSize = 1, noMove = 2, noZOrder = 4, noActivate = 16, show = 64, hide = 128;
             uint flags = noSize | noActivate | noZOrder;
             if (!visible || _position == position) flags |= noMove;
@@ -304,13 +291,6 @@ internal sealed class BronzeCornerEdges : IDisposable
     /// <summary>向分层窗口上传像素和混合参数。</summary>
     [DllImport("user32.dll", SetLastError = true)] private static extern bool UpdateLayeredWindow(nint window,
         nint destDc, nint dest, ref Size size, nint srcDc, ref Point src, uint key, ref uint blend, uint flags);
-    /// <summary>为同一宿主的角窗开始一次批量移动。</summary>
-    [DllImport("user32.dll")] private static extern nint BeginDeferWindowPos(int count);
-    /// <summary>加入角窗的新坐标，返回后续操作使用的批次句柄。</summary>
-    [DllImport("user32.dll")] private static extern nint DeferWindowPos(nint batch, nint window, nint after,
-        int x, int y, int width, int height, uint flags);
-    /// <summary>让系统同时更新本批次所有角窗。</summary>
-    [DllImport("user32.dll")] private static extern bool EndDeferWindowPos(nint batch);
     /// <summary>更新角窗在桌面上的位置或可见性。</summary>
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after,
         int x, int y, int width, int height, uint flags);

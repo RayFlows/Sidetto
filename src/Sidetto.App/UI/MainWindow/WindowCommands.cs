@@ -15,7 +15,7 @@ internal interface IFrameCommands
     SettingsGear? DrawerGear { get; }
     void HintSettings(Button button);
     void SettleDrawer();
-    void PositionSettingsDrawer();
+    void PositionSettingsDrawer(FrameMoveBatch? move = null);
     void PositionWatchSurface();
     void PaintHomePaper(Graphics graphics, GraphicsPath inner);
     void DismissShortcut();
