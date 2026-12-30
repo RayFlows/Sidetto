@@ -183,6 +183,42 @@ public sealed partial class AccountHomeTests
         Assert.IsFalse(form.IsHandleCreated);
     }
 
+    /// <summary>设置快捷键不能丢失正在编辑的账户。主动离开时仍须销毁编辑页和密码。</summary>
+    [STATestMethod]
+    [DataRow("credentials")]
+    [DataRow("create")]
+    [DataRow("role")]
+    public void SettingsShortcutPreservesAccountDraftUntilExplicitNavigation(string page)
+    {
+        using var root = new Panel { Size = new(926, 646) };
+        using var form = Create(root);
+        form.OpenHomeSettingsFromHotkey();
+        Assert.IsTrue(Button(root, UiText.ToggleWatch).Visible);
+        if (page == "create") Button(root, UiText.HomeAdd).PerformClick();
+        else
+        {
+            Button(root, "Sidetto-Admin").PerformClick();
+            Button(root, UiText.HomeSettings).PerformClick();
+            Button(root, UiText.HomeLogin).PerformClick();
+            if (page == "role") Button(root, UiText.ChangeRole).PerformClick();
+        }
+        var editor = All(root).Single(x => x.Visible && x is InlineCredentialEditor or AccountEditor);
+        var password = All(editor).OfType<TextBox>().SingleOrDefault(x => x.Visible && x.AccessibleName == UiText.AccountPassword);
+        if (page != "role")
+        {
+            Assert.IsNotNull(password);
+            password.Text = Guid.NewGuid().ToString("N");
+        }
+        form.OpenHomeSettingsFromHotkey();
+        Assert.IsTrue(editor.Visible && !editor.IsDisposed);
+        if (password != null) Assert.AreEqual(32, password.TextLength);
+        Button(root, UiText.HomeGeneral).PerformClick();
+        Assert.IsTrue(editor.IsDisposed);
+        if (password != null) Assert.AreEqual(0, password.TextLength);
+        Assert.IsEmpty(_requests);
+        Assert.AreEqual(0, _local.Created + _local.Changes + _local.DeleteAttempts);
+    }
+
     /// <summary>从添加页返回时重建工作区；通用设置始终是同一页，旧的快捷键录入必须结束。</summary>
     [STATestMethod]
     public void BackFromAddReopensWorkspaceAndGeneralSettings()

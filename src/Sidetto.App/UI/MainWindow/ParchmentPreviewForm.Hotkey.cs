@@ -82,9 +82,16 @@ internal sealed partial class ParchmentPreviewForm : IMessageFilter
         }
         // WM_KEYDOWN / WM_SYSKEYDOWN 的第 30 位表示按住连发。
         if ((message.LParam.ToInt64() & (1L << 30)) != 0) return true;
-        if (home) GoHome(HomePage.General);
+        if (home) OpenHomeSettingsFromHotkey();
         else item.Run();
         return true;
+    }
+
+    /// <summary>首页快捷键打开通用设置。编辑账户时保留当前页，避免切页销毁尚未提交的草稿。</summary>
+    internal void OpenHomeSettingsFromHotkey()
+    {
+        if (_drawerChild is InlineCredentialEditor or AccountEditor) return;
+        GoHome(HomePage.General);
     }
 
     private bool CanInvokeShortcut => _recording == null && !_modeDialogOpen && !_confirmingClose &&
