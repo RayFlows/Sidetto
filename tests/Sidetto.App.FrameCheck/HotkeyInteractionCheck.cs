@@ -1,7 +1,6 @@
 /*
- * 文件职责：在交互式桌面验证全局按键能够唤起真正的高级设置侧栏。
- * 验收范围：在测试窗体内完成改键，再由另一个前台窗口触发 Windows 快捷键；
- * 两种最小化路径均使用原应用窗口，子会话状态由夹具提供。
+ * 文件职责：验证快捷键只在当前 Sidetto 窗口处理，不占用主桌面的组合。
+ * 验收范围：真实按键只发送给两个自有测试窗口，分别核对失焦、两种最小化和恢复前台。
  */
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -29,7 +28,12 @@ internal static class HotkeyInteractionCheck
             {
                 SettingsWorkArea = bounds => outside ? Rectangle.Inflate(bounds, bounds.Width, 0) : Program.RightEdge(bounds)
             };
-            using var other = new Form { Text = "Sidetto 快捷键验收" };
+            using var other = new Form { Text = "Sidetto 快捷键验收", KeyPreview = true };
+            int received = 0;
+            other.KeyDown += (_, e) =>
+            {
+                if (e.KeyData == chord) { received++; e.SuppressKeyPress = true; }
+            };
             window.Show();
             Program.Settle();
             var all = ControlsOf(window).ToArray();
@@ -64,24 +68,38 @@ internal static class HotkeyInteractionCheck
                 throw new InvalidOperationException("设置行没有录入实际按下的组合键。");
             CheckValuePlacement(row, null);
 
+            gear.PerformClick();
             other.Show();
+            other.Activate();
+            SendToTestWindow(other, "^%+{F9}");
+            if (received != 1 || entry.Visible || GetForegroundWindow() != other.Handle)
+                throw new InvalidOperationException("同线程的另一个前台窗口没有独占收到组合键。");
+
             foreach (bool connected in new[] { false, true })
             {
-                gear.PerformClick();
+                window.Activate();
                 window.SwitchMainView(connected ? RdpPreviewConnectionState.Connecting : RdpPreviewConnectionState.Disconnected);
                 SendMessageW(window.Handle, 0x0112, 0xf020, 0); // SC_MINIMIZE
                 other.Activate();
+                int before = received;
                 SendToTestWindow(other, "^%+{F9}");
-                if (window.WindowState == FormWindowState.Minimized || !entry.Visible || !IsWindowVisible(window.Handle))
-                    throw new InvalidOperationException($"全局快捷键未从{(connected ? "后台预览" : "普通最小化")}打开设置。");
-                // 已经打开时再次触发仍应保留当前子页。
+                if (received != before + 1 || GetForegroundWindow() != other.Handle || entry.Visible ||
+                    (connected ? !window.Parked || IsWindowVisible(window.Handle) : window.WindowState != FormWindowState.Minimized))
+                    throw new InvalidOperationException("最小化或后台预览夺走了前台组合键。");
+
+                window.RestoreFrame();
+                window.Activate();
+                SendToTestWindow(window, "^%+{F9}");
+                if (!entry.Visible || received != before + 1)
+                    throw new InvalidOperationException("恢复前台后，录入的组合键未能打开设置。");
                 entry.PerformClick();
                 var activeRow = ControlsOf(window).OfType<Button>().Single(button => button.AccessibleName == UiText.OpenAdvanced + UiText.ShortcutSuffix);
-                other.Activate();
-                SendToTestWindow(other, "^%+{F9}");
+                SendToTestWindow(window, "^%+{F9}");
                 if (!activeRow.Visible) throw new InvalidOperationException("重复触发意外关闭了快捷键子页。");
+                gear.PerformClick();
+                Program.Settle();
             }
-            Console.WriteLine("全局快捷键验收通过：录入、普通最小化、后台预览、重复触发。");
+            Console.WriteLine("窗口快捷键验收通过，覆盖录入、失焦、两种最小化、恢复与重复触发。");
             return 0;
         }
         finally { Registry.CurrentUser.DeleteSubKey(key, false); }
@@ -153,7 +171,7 @@ internal static class HotkeyInteractionCheck
             throw new InvalidOperationException("快捷键强调色文字未贴齐行尾内沿，或与功能名称重叠。");
     }
 
-    /// <summary>仅在自有测试窗已处于前台时发送测试按键，随后让系统处理 WM_HOTKEY 消息。</summary>
+    /// <summary>仅在自有测试窗已处于前台时发送测试按键，随后分派按键和界面消息。</summary>
     private static void SendToTestWindow(Form target, string keys)
     {
         Program.Settle();

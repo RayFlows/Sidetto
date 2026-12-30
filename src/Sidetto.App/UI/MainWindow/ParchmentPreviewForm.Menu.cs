@@ -38,12 +38,6 @@ internal sealed partial class ParchmentPreviewForm
     /// <summary>在菜单弹出时同步状态，执行自定义命令后消费消息，避免送入 RDP。</summary>
     protected override void WndProc(ref Message message)
     {
-        if (message.Msg == 0x0312) // WM_HOTKEY
-        {
-            var id = message.WParam;
-            InvokeShortcut(_shortcuts.FirstOrDefault(item => item.Registration.Matches(id)));
-            return;
-        }
         if (message.Msg == 0x02B1) OnSessionChange(message.WParam, message.LParam); // WM_WTSSESSION_CHANGE
         // 手机重新连回 UU 时，RDP 往往已经重连完毕。通知只触发复查，实际尺寸另向 Windows 读取。
         if (message.Msg == 0x007E && _remoteControl != null) _ = _remoteControl.DisplayChangedAsync(); // WM_DISPLAYCHANGE

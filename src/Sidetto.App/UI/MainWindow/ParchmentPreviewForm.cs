@@ -245,7 +245,7 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        if (_registerDesktopKeys) RegisterSettingsHotkey();
+        if (_registerDesktopKeys) Application.AddMessageFilter(this);
         RegisterSessionChanges();
         InstallSessionMenu(Handle);
         ConfigureFrameCompositor();
