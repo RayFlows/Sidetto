@@ -36,7 +36,7 @@ internal sealed partial class ParchmentPreviewForm
         var paper = new PaperSurface { Dock = DockStyle.Fill, Name = "AccountHome" };
         _shell = paper;
         paper.SuspendLayout();
-        _contentSurface = new HomeContentSurface(paper);
+        _contentSurface = new HomeContentSurface(this);
         _rail = new Panel { BackColor = HomeLink.RailPaper, Name = "HomeRail" };
         _checksLink = Link(UiText.HomeChecks, HomeIcon.Warning, (_, _) => GoHome(HomePage.Checks));
         _railHeading = Group(UiText.LoginAccounts);
@@ -55,7 +55,9 @@ internal sealed partial class ParchmentPreviewForm
         _rail.Paint += (_, e) =>
         {
             int D(int n) => _rail.LogicalToDeviceUnits(n);
-            using var rule = new Pen(Color.FromArgb(201, 179, 143));
+            if (HomeArtwork != null)
+                e.Graphics.FillRectangle(HomeArtwork.Rail(RailBounds(Point.Empty)), e.ClipRectangle);
+            using var rule = new Pen(HomeArtwork == null ? Color.FromArgb(201, 179, 143) : Color.FromArgb(115, 152, 104, 49));
             foreach (int y in new[] { _railHeading.Top - D(10), _toolsHeading.Top - D(10), _generalLink.Top - D(10) })
                 e.Graphics.DrawLine(rule, D(29), y, _rail.Width - D(21), y);
         };
@@ -95,6 +97,7 @@ internal sealed partial class ParchmentPreviewForm
         RegisterHomePage(HomePage.Checks, checks);
         BuildHomeOptions();
         BuildHomeLog();
+        ApplyHomeParchment(_previewPreferences.Theme == HomeTheme.Parchment);
         paper.SizeChanged += (_, _) => ArrangeHome();
         paper.DpiChangedAfterParent += (_, _) => ArrangeHome();
         paper.VisibleChanged += (_, _) => ArrangeHome();
@@ -207,33 +210,83 @@ internal sealed partial class ParchmentPreviewForm
         finally { _homeLayoutBusy = false; }
     }
 
+    /// <summary>首页切换装扮只替换画刷和文字样式。保留各页的滚动位置、壁纸和预览窗口。</summary>
+    private void ApplyHomeParchment(bool enabled)
+    {
+        if (enabled == (HomeArtwork != null)) return;
+        var previous = HomeArtwork;
+        HomeArtwork = enabled ? new ParchmentArtwork() : null;
+        ApplyLinks(_shell);
+        _heading.Title.ForeColor = enabled ? Color.FromArgb(57, 51, 67) : TextOnLight;
+        _heading.RuleColor = enabled ? ParchmentArtwork.Rule : HomePageHeading.DefaultRule;
+        foreach (var (id, page) in _homePages)
+        {
+            if (page is not PaperScrollPage) continue;
+            page.BackColor = enabled ? Color.Transparent : id == HomePage.Checks ? Color.Empty : CardLight;
+        }
+        _tile.SetParchment(enabled);
+        previous?.Dispose();
+        _shell.Invalidate(true);
+        Invalidate();
+
+        // 日志筛选按钮也使用和账户设置相同的二级页签，只在切换装扮时遍历。
+        void ApplyLinks(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                if (child is HomeLink link) link.SetArtwork(HomeArtwork, _sectionFont);
+                else if (child.HasChildren) ApplyLinks(child);
+            }
+        }
+    }
+
+    /// <summary>衬纸从左侧铜框内沿开始，覆盖正文左侧圆弧。原点是首页容器在当前绘图区域中的位置。</summary>
+    private Rectangle RailBounds(Point origin)
+    {
+        int rim = _shell.LogicalToDeviceUnits(BronzeWindowFrame.RimWidth);
+        return new Rectangle(origin.X + rim, origin.Y,
+            _rail.Width - rim + _shell.LogicalToDeviceUnits(AccountHomeCornerRadiusDip), _contentSurface.Height);
+    }
+
+    /// <summary>同一张正文纸由正文容器和窗框内沿共用，右边的铜框不占用纸张宽度。</summary>
+    private void PaintHomePage(Graphics graphics, GraphicsPath outline, Point origin)
+    {
+        if (HomeArtwork == null) _shell.PaintPath(graphics, outline, origin);
+        else
+        {
+            int width = _contentSurface.Width - _shell.LogicalToDeviceUnits(BronzeWindowFrame.RimWidth);
+            var bounds = new Rectangle(origin.X, origin.Y, width, _contentSurface.Height);
+            graphics.FillPath(HomeArtwork.Page(bounds), outline);
+        }
+    }
+
     /// <summary>将侧栏底色和正文纸纹延续到整块首页与铜框共用的内沿，纹理原点与正文一致。</summary>
     public void PaintHomePaper(Graphics graphics, GraphicsPath inner)
     {
         int split = _shell.Left + _contentSurface.Left;
         var state = graphics.Save();
         graphics.SetClip(new Rectangle(0, 0, split, ClientSize.Height), CombineMode.Intersect);
-        using (var rail = new SolidBrush(_rail.BackColor))
-            graphics.FillPath(rail, inner);
+        using var rail = new SolidBrush(_rail.BackColor);
+        graphics.FillPath(HomeArtwork?.Rail(RailBounds(_shell.Location)) ?? rail, inner);
         graphics.Restore(state);
         var right = graphics.Save();
         graphics.SetClip(Rectangle.FromLTRB(split, 0, ClientSize.Width, ClientSize.Height), CombineMode.Intersect);
-        _shell.PaintPath(graphics, inner, new Point(split, _shell.Top + _contentSurface.Top));
+        PaintHomePage(graphics, inner, new Point(split, _shell.Top + _contentSurface.Top));
         graphics.Restore(right);
     }
 
     /// <summary>右侧主页容器的纸面。左侧圆角直接绘制，避免 Region 裁切产生锯齿和底角残影。</summary>
     private sealed class HomeContentSurface : Panel
     {
-        private readonly PaperSurface _paper;
+        private readonly ParchmentPreviewForm _home;
 
         /// <summary>正文和窗口内沿共用外层纸面持有的纹理，透明子控件从此容器取得背景。</summary>
-        internal HomeContentSurface(PaperSurface paper)
+        internal HomeContentSurface(ParchmentPreviewForm home)
         {
-            _paper = paper;
+            _home = home;
             Name = "HomeContentSurface";
             Margin = Padding.Empty;
-            BackColor = paper.BackColor;
+            BackColor = home._shell.BackColor;
             DoubleBuffered = true;
             ResizeRedraw = true;
         }
@@ -246,8 +299,8 @@ internal sealed partial class ParchmentPreviewForm
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             graphics.CompositingQuality = CompositingQuality.GammaCorrected;
-            using (var rail = new SolidBrush(HomeLink.RailPaper))
-                graphics.FillRectangle(rail, e.ClipRectangle);
+            using var rail = new SolidBrush(HomeLink.RailPaper);
+            graphics.FillRectangle(_home.HomeArtwork?.Rail(_home.RailBounds(new Point(-Left, -Top))) ?? rail, e.ClipRectangle);
 
             // 顶部与标题栏相接，其余三边对齐像素中心。
             var paperBounds = new RectangleF(.5f, 0, Width - 1f, Height - .5f);
@@ -261,7 +314,7 @@ internal sealed partial class ParchmentPreviewForm
             outline.AddLine(paperBounds.Left, paperBounds.Bottom - radius, paperBounds.Left, paperBounds.Top + radius);
             outline.AddArc(paperBounds.Left, paperBounds.Top, diameter, diameter, 180, 90);
             outline.CloseFigure();
-            _paper.PaintPath(graphics, outline, Point.Empty);
+            _home.PaintHomePage(graphics, outline, Point.Empty);
         }
     }
 

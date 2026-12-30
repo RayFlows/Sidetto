@@ -3990,6 +3990,18 @@ Files and folders:
   <data name="HomePreferences" xml:space="preserve">
     <value>Preferences</value>
   </data>
+  <data name="HomeTheme" xml:space="preserve">
+    <value>Home theme</value>
+  </data>
+  <data name="HomeThemeDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="HomeThemeParchment" xml:space="preserve">
+    <value>Parchment</value>
+  </data>
+  <data name="HomeThemeSaveError" xml:space="preserve">
+    <value>Sidetto couldn't save your home theme. Try again.</value>
+  </data>
   <data name="HomeUpdates" xml:space="preserve">
     <value>Updates &amp; repair</value>
   </data>
