@@ -7,6 +7,7 @@
  */
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
@@ -23,6 +24,8 @@ internal sealed partial class ParchmentPreviewForm
     private bool _enablingChildSessions;
     private Label? _privilegeIcon, _privilegeText;
     private bool? _administrator;
+    private Button? _feedbackButton;
+    private string? _windowsSpecifications;
     private static string AdministratorPrivilegeHint => UiText.RequiresAdmin;
 
     /// <summary>
@@ -94,6 +97,23 @@ internal sealed partial class ParchmentPreviewForm
         if (_systemText is null) return;
         _systemText.Text = edition?.Name ?? UiText.EditionUnknown;
         _editionIndicator?.Apply(edition?.Mark ?? EditionMark.Unknown);
+        _windowsSpecifications = edition?.Specifications;
+        if (_feedbackButton != null) _feedbackButton.Enabled = true;
+    }
+
+    /// <summary>仅响应用户点击。无法复制时先说明剪贴板状态，再由用户决定是否只打开网页。</summary>
+    private void ReportWindowsIssue(object? sender, EventArgs e)
+    {
+        string? error = WindowsFeedback.Report(_windowsSpecifications, Clipboard.SetText, warning =>
+        {
+            using var dialog = new PaperDialog(Program.DisplayName, UiText.CopySpecsAndReport, warning);
+            dialog.AddConfirmation(UiText.OpenReportOnly);
+            return _showAccountDialog(dialog) == DialogResult.OK;
+        }, url =>
+        {
+            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        });
+        if (error != null) _showError(UiText.CopySpecsAndReport, error);
     }
 
     /// <summary>区分开关关闭、已启用和无法查询三种状态。只有明确关闭时才提供启用操作。</summary>

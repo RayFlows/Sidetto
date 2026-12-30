@@ -382,7 +382,12 @@ internal sealed partial class ParchmentPreviewForm : BronzeFramedForm, IPreviewW
         _enableChildButton = MakeCheckAction(UiText.EnableChild, EnableChildSessions);
         _configureCredentialsButton = MakeCheckAction(UiText.ConfigureCredentials, ManageCredentials);
         _editionIndicator = new EditionIndicator(_labelFont, _drawerArrowFont);
-        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, statusIcon: _editionIndicator);
+        _feedbackButton = MakeCheckAction(UiText.CopySpecsAndReport, ReportWindowsIssue);
+        _feedbackButton.Visible = true;
+        _feedbackButton.Enabled = false;
+        _feedbackButton.AccessibleDescription = UiText.CopySpecsHint;
+        _commandHints.SetToolTip(_feedbackButton, UiText.CopySpecsHint);
+        (_, _systemText) = AddCheckRow(_checkRows, 0, UiText.Os, _feedbackButton, _editionIndicator);
         _systemText.Text = UiText.Loading;
         (_privilegeIcon, _privilegeText) = AddCheckRow(_checkRows, 1, UiText.AccessLevel);
         (_checkCapabilityIcon, _checkCapabilityText) = AddCheckRow(_checkRows, 2, UiText.ChildSessions, _enableChildButton);

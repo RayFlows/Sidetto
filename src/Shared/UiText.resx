@@ -1568,6 +1568,30 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
   <data name="OpenLogs" xml:space="preserve">
     <value>打开完整日志文件夹</value>
   </data>
+  <data name="CopySpecsAndReport" xml:space="preserve">
+    <value>复制规格并反馈</value>
+  </data>
+  <data name="CopySpecsHint" xml:space="preserve">
+    <value>复制 Windows 版本、发行版本和完整内部版本号，然后打开 GitHub 反馈页。请将内容粘贴到“Windows 规格”栏。</value>
+  </data>
+  <data name="WindowsSpecsFormat" xml:space="preserve">
+    <value>{0} {1}（操作系统内部版本 {2}.{3}）</value>
+  </data>
+  <data name="OpenReportOnly" xml:space="preserve">
+    <value>仅打开反馈页</value>
+  </data>
+  <data name="WindowsSpecsMissing" xml:space="preserve">
+    <value>无法获取完整的 Windows 规格，未写入剪贴板。请从 Windows 设置的“系统 → 系统信息”中复制“Windows 规格”，不要复制设备规格。</value>
+  </data>
+  <data name="WindowsSpecsCopyFailed" xml:space="preserve">
+    <value>无法复制 Windows 规格。剪贴板可能正被其他程序占用，请稍后重试，或打开反馈页后手动填写。</value>
+  </data>
+  <data name="FeedbackCopiedNoBrowser" xml:space="preserve">
+    <value>已复制 Windows 规格，但无法启动浏览器。请手动打开 {0} 并粘贴到“Windows 规格”栏。</value>
+  </data>
+  <data name="FeedbackNoBrowser" xml:space="preserve">
+    <value>未复制 Windows 规格，也无法启动浏览器。请手动打开 {0} 并填写。</value>
+  </data>
   <data name="Os" xml:space="preserve">
     <value>操作系统</value>
   </data>

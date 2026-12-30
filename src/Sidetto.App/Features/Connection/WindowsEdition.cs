@@ -11,7 +11,7 @@ namespace Sidetto.App;
 
 internal enum EditionMark { Unknown, ListedHost, Home }
 
-internal sealed record WindowsEdition(string Name, EditionMark Mark)
+internal sealed record WindowsEdition(string Name, EditionMark Mark, string? Specifications = null)
 {
     /// <summary>一次查询取得名称、产品 SKU 与系统版本。服务器另核实是否安装桌面体验。</summary>
     internal static WindowsEdition? Read()
@@ -35,7 +35,7 @@ internal sealed record WindowsEdition(string Name, EditionMark Mark)
                 Version.TryParse(row["Version"] as string, out Version? version);
                 uint? sku = row["OperatingSystemSKU"] as uint?;
                 if (DisplayLanguage.IsEnglish && type == 1) name = EnglishCaption(name, sku);
-                return new(name, Classify(version, type, sku, desktopServer));
+                return new(name, Classify(version, type, sku, desktopServer), WindowsFeedback.ReadSpecifications(name, version));
             }
         }
         return null;
