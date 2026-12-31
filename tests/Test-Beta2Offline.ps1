@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $cases = @{
     App = @(
-        'TestDisplayLanguage.', 'AccountAccessTests.', 'AccountCredentialFlowTests.', 'AccountHomeTests.',
+        'TestDisplayLanguage.', 'AccountAccessTests.', 'AccountCredentialFlowTests.', 'AccountHomeTests.', 'RemoteRdpConnectionTests.',
         'AccountLayoutTests.', 'AccountPreferencesBindingTests.', 'AccountPreviewPreferencesTests.',
         'ActivityLogTests.', 'ArchitectureTests.', 'AssistantPreferencesTests.', 'AssistantHandoffTests.', 'ChildConnectionFailureTests.',
         'SettingsComboBoxTests.ClosedSelectorScrollsPageWithoutChangingSelection',
@@ -44,7 +44,7 @@ $cases = @{
         'WindowsSessionInspectorTests.ChildInfoEx_', 'WindowsSessionInspectorTests.UnhandledQueryError_',
         'ChildSessionPreviewPanelTests.Constructor_', 'ChildSessionPreviewPanelTests.SetPreviewState_',
         # 控件用例只在离屏状态配置属性或注入模拟通知。唯一调用 ConnectPreview 的用例由假观察器在创建控件前拒绝。
-        'ChildSessionPreviewControlTests.'
+        'ChildSessionPreviewControlTests.', 'RemoteRdpTests.'
     )
 }
 $failed = @()

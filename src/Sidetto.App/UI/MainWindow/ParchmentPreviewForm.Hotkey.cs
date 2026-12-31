@@ -90,7 +90,8 @@ internal sealed partial class ParchmentPreviewForm : IMessageFilter
     /// <summary>首页快捷键打开通用设置。编辑账户时保留当前页，避免切页销毁尚未提交的草稿。</summary>
     internal void OpenHomeSettingsFromHotkey()
     {
-        if (_drawerChild is InlineCredentialEditor or AccountEditor) return;
+        if (_drawerChild is InlineCredentialEditor or AccountEditor ||
+            _homePage == HomePage.RemoteRdp && _remoteRdp?.HasDraftPassword == true) return;
         GoHome(HomePage.General);
     }
 

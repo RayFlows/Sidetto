@@ -15,6 +15,12 @@ Sidetto.Updater
 
 （\*平时编译 `Sidetto.Windows` 的时候还会一起编译 `Sidetto.SessionAgent`，打安装包的时候会把它单独打出来。[更新器](../src/Sidetto.App/Features/Updates/README.md)自己是一个独立的程序。）
 
+## 本机预览与出站远程桌面
+
+首页「工具 → 远程桌面」由 [RemoteRdpPage](../src/Sidetto.App/Features/RemoteRdp/RemoteRdpPage.cs) 收集输入。[RemoteRdpConnection](../src/Sidetto.App/Features/RemoteRdp/RemoteRdpConnection.cs) 为每次连接创建独立窗口和 [RemoteRdpPreviewControl](../src/Sidetto.Windows/RemoteDesktop/RemoteRdpPreviewControl.cs)。它用 ActiveX 的登录和断开事件更新状态，忽略上一次连接的迟到通知。只有用户主动请求重连、原控件确认断开后，才向同一目标重新提交会话凭据。
+
+本机 [ChildSessionPreviewControl](../src/Sidetto.Windows/RemoteDesktop/ChildSessionPreviewControl.cs) 仍连接 `localhost` 并设置 `ConnectToChildSession`。两个控件共用 [RdpActiveX](../src/Sidetto.Windows/RemoteDesktop/RdpActiveX.cs) 的属性访问、输入配置和密码提交方法。远程连接使用用户给出的地址和端口，不参与本机 WTS 核验、子会话注销、主桌面恢复或 UU 处理。
+
 ## 举个例子，我想给「打开高级设置」加一个快捷键
 
 这个功能我们已经做过了，您可以顺着下面的链接看一下。

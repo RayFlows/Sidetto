@@ -1,4 +1,4 @@
-// 文件职责：账户首页的导航和布局。账户首页与连接画面分开显示，但共用同一条 RDP 连接。
+// 文件职责：管理账户首页的导航和布局。本机账户与远程桌面各自持有独立的连接和预览窗口。
 
 namespace Sidetto.App;
 
@@ -7,7 +7,7 @@ using Sidetto.Core.Sessions;
 
 internal sealed partial class ParchmentPreviewForm
 {
-    private enum HomePage { Desktop, Display, Credentials, Startup, Assistant, Checks, Create, Role, Workspace, Log, General }
+    private enum HomePage { Desktop, Display, Credentials, Startup, Assistant, Checks, Create, Role, Workspace, Log, General, RemoteRdp }
     private readonly bool _accountHome;
     private HomePage _homePage;
     private Action? _returnFromCreate;
@@ -21,7 +21,10 @@ internal sealed partial class ParchmentPreviewForm
     private HomeLink _railHeading = null!, _toolsHeading = null!;
     private Button _endConnection = null!;
     private HomeLink _checksLink = null!, _createLink = null!, _workLink = null!, _logLink = null!, _generalLink = null!;
-    private HomeLink _desktopTab = null!, _optionsTab = null!;
+    private HomeLink _desktopTab = null!, _optionsTab = null!, _remoteRdpLink = null!;
+    private RemoteRdpPage? _remoteRdp;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Func<IRemoteRdpWindow>? RemoteRdpWindowFactory { private get; set; }
     private readonly List<HomeLink> _accountLinks = [];
     private readonly Dictionary<HomePage, HomeLink> _tabs = [];
     private readonly Dictionary<HomePage, Control> _homePages = [];
@@ -50,6 +53,7 @@ internal sealed partial class ParchmentPreviewForm
             else PaperDialog.Tell(this, UiText.HomeAdd, _accounts.Problem ?? (_accounts.HasSession ? UiText.SessionBlocked : UiText.HomeFull));
         });
         _toolsHeading = GroupLabel(UiText.HomeTools);
+        _remoteRdpLink = Link(UiText.RemoteRdpName, HomeIcon.Remote, (_, _) => GoHome(HomePage.RemoteRdp));
         _workLink = Link(UiText.Workspace, HomeIcon.Folder, OpenWorkspacePage);
         _logLink = Link(UiText.ActivityLog, HomeIcon.Log, (_, _) => OpenHomeLog());
         _generalLink = Link(UiText.HomeGeneral, HomeIcon.Settings, (_, _) => GoHome(HomePage.General));
@@ -165,7 +169,9 @@ internal sealed partial class ParchmentPreviewForm
             // 侧栏和正文都由父级裁到铜框内沿。正文左下角在内沿上收口。
             int rim = D(BronzeWindowFrame.RimWidth);
             _contentSurface.SetBounds(rail, 0, Math.Max(1, _shell.Width - rail), Math.Max(1, h - rim));
-            int step = h < D(520) ? D(39) : D(46);
+            // 账户全部展开时也要为远程桌面和底部设置留出位置。
+            int rows = 5 + (_railHeading.Expanded ? 1 + _accountLinks.Count(link => link.Tag != null) : 0);
+            int step = Math.Min(h < D(520) ? D(39) : D(46), Math.Max(D(30), (h - D(145)) / rows));
             void Place(HomeLink item, bool show = true, bool heading = false)
             {
                 if (show) item.SetBounds(D(13), y, rail - D(22), heading ? D(32) : step - D(4));
@@ -179,6 +185,7 @@ internal sealed partial class ParchmentPreviewForm
             Place(_createLink, _railHeading.Expanded);
             y += D(18);
             Place(_toolsHeading, heading: true);
+            Place(_remoteRdpLink);
             Place(_workLink);
             Place(_logLink);
             y = Math.Max(y + D(15), h - step - D(8));
@@ -404,6 +411,15 @@ internal sealed partial class ParchmentPreviewForm
             });
             return;
         }
+        if (page == HomePage.RemoteRdp && _remoteRdp == null)
+        {
+            _remoteRdp = new RemoteRdpPage(_bodyFont, _labelFont, RemoteRdpWindowFactory)
+            {
+                BackColor = HomeArtwork == null ? CardLight : Color.Transparent
+            };
+            _remoteRdp.Connection.Changed += UpdateRemoteRdpLink;
+            RegisterHomePage(page, _remoteRdp);
+        }
         if (page == HomePage.General) RefreshDefaults();
         ShowHomeContent(page);
     }
@@ -492,6 +508,7 @@ internal sealed partial class ParchmentPreviewForm
         var current = _accounts.Selected;
         _heading.Title.Text = _homePage switch
         {
+            HomePage.RemoteRdp => UiText.RemoteRdpTitle,
             HomePage.Checks => UiText.HomeChecks, HomePage.Log => UiText.ActivityLog,
             HomePage.General => UiText.HomeGeneral, HomePage.Create => UiText.HomeAdd,
             HomePage.Role => UiText.ChangeRole, HomePage.Workspace => UiText.Workspace,
@@ -499,6 +516,7 @@ internal sealed partial class ParchmentPreviewForm
         };
         _heading.Subtitle.Text = _homePage switch
         {
+            HomePage.RemoteRdp => UiText.RemoteRdpSubtitle,
             HomePage.Log => UiText.HomeLog, HomePage.General => UiText.HomeGeneralHint,
             _ when account && _accounts.Problem != null => _accounts.Problem,
             _ when account && !_accounts.Separate => UiText.DesktopAccount + " · " + UiText.DesktopData,
@@ -520,7 +538,18 @@ internal sealed partial class ParchmentPreviewForm
         _createLink.Mark(_homePage == HomePage.Create);
         UpdateLogBadge();
         _workLink.Mark(_homePage == HomePage.Workspace);
+        UpdateRemoteRdpLink();
         ArrangeHome();
+    }
+
+    /// <summary>切到其他页后仍可看到远程连接状态。这里不读取本机的账户、环境或会话编号。</summary>
+    private void UpdateRemoteRdpLink()
+    {
+        var session = _remoteRdp?.Connection;
+        bool selected = _homePage == HomePage.RemoteRdp;
+        bool error = session?.Status.Error == true;
+        string badge = selected ? "" : error ? "!" : session?.Profile != null ? "●" : "";
+        _remoteRdpLink.Mark(selected, badge, error ? StatusErr : PaperFieldSurface.EditableInk);
     }
 
     /// <summary>刷新会话和环境状态；轮询只更新变化的文字，不重新装载当前页。</summary>

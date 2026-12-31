@@ -28,6 +28,7 @@ using Sidetto.Core.Platform.Windows;
 using Sidetto.Core.Sessions;
 using Sidetto.Windows.Interop;
 using Sidetto.Windows.RemoteDesktop.Interop;
+using static Sidetto.Windows.RemoteDesktop.RdpActiveX;
 
 namespace Sidetto.Windows.RemoteDesktop;
 
@@ -36,14 +37,12 @@ namespace Sidetto.Windows.RemoteDesktop;
 /// </summary>
 public sealed class ChildSessionPreviewControl : AxHost
 {
-    private static readonly Guid ActiveXClassId = new("8B918B82-7985-4C24-89DF-C33AD2BBFBCD");
     private const string ChildSessionProperty = "ConnectToChildSession";
     private const string LoopbackServerName = "localhost";
 
     // 控制模式下允许 Windows 组合键进入子会话；观看模式必须把它压成 0，让系统组合键留在本机。
     private const int SendSystemShortcutsToRemote = 1;
     private const int KeepSystemShortcutsLocal = 0;
-    private static readonly Guid RdpEventsId = new("336D5562-EFA8-482E-8CB3-C5C0FC7A7DB6");
     private readonly Func<ISessionInspector> _sessionInspectorFactory;
     private ChildSessionAudioMode _audioMode;
     private ChildSessionPreviewSettings _settings;
@@ -262,39 +261,9 @@ public sealed class ChildSessionPreviewControl : AxHost
         }
     }
 
-    /// <summary>配置 Windows 的相对输入协商与坐标模式。旧版控件只提供后者，实际游戏兼容性由宿主试用判断。</summary>
-    private void ConfigureRelativeMouse(object activeX, bool enabled)
-    {
-        try
-        {
-            object settings = GetComProperty(activeX, "AdvancedSettings9")
-                ?? throw new InvalidOperationException(UiText.MouseSettingsMissing);
-            object value = enabled;
-            try
-            {
-                ((IMsRdpExtendedSettings)activeX).SetProperty("AllowRelativeMouseMode", ref value);
-                // 下面的坐标模式可能单独失败。下次连接必须重新协商，不能把半生效的设置带给另一个账户。
-                _relativeMouseConfigured = true;
-            }
-            catch (COMException ex) when (ex.HResult is unchecked((int)0x80070057) or unchecked((int)0x80020006)
-                or unchecked((int)0x80020003) or unchecked((int)0x80004001))
-            {
-                // 较早的 mstscax 没有独立的协商开关，继续核对其 AdvancedSettings 相对坐标模式。
-            }
-            if (enabled || Convert.ToBoolean(GetComProperty(settings, "RelativeMouseMode"),
-                    System.Globalization.CultureInfo.InvariantCulture))
-            {
-                SetComProperty(settings, "RelativeMouseMode", enabled);
-                _relativeMouseConfigured = true;
-            }
-            VerifyBooleanProperty(settings, "RelativeMouseMode", enabled);
-        }
-        catch (Exception ex) when (ex is TargetInvocationException or COMException or MissingMethodException
-            or InvalidCastException or InvalidOperationException)
-        {
-            throw new InvalidOperationException(UiText.MouseRejected, UnwrapComException(ex));
-        }
-    }
+    /// <summary>记录部分写入，以便复用控件时也会重置上一轮的输入设置。</summary>
+    private void ConfigureRelativeMouse(object activeX, bool enabled) =>
+        RdpActiveX.ConfigureRelativeMouse(activeX, enabled, () => _relativeMouseConfigured = true);
 
     /// <summary>
     /// 更新远端分辨率或本地预览显示策略。
@@ -661,7 +630,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         try
         {
             ConfigureChildSessionTarget(GetActiveXOrThrow(), _audioMode, _settings);
-            ConfigureClipboard(GetActiveXOrThrow());
+            ConfigureClipboard(GetActiveXOrThrow(), ShareClipboard);
             _isPrepared = true;
         }
         catch (Exception ex) when (ex is TargetInvocationException
@@ -834,7 +803,7 @@ public sealed class ChildSessionPreviewControl : AxHost
             throw new InvalidOperationException(UiText.AlreadyConnected);
         // 控件可能已准备过；每次连接前重写模式，确保运行时切换在重连后生效。
         ConfigureAudioMode(GetActiveXOrThrow(), _audioMode);
-        ConfigureClipboard(GetActiveXOrThrow());
+        ConfigureClipboard(GetActiveXOrThrow(), ShareClipboard);
         ConfigureDisplaySettings(GetActiveXOrThrow(), _settings);
         // ActiveX 会跨连接复用，先恢复登录页的快捷键归属和输入窗口。
         if (!TryApplyKeyboardHookMode(false, out var failure))
@@ -1159,15 +1128,7 @@ public sealed class ChildSessionPreviewControl : AxHost
     {
         SetComProperty(activeX, "DesktopWidth", settings.Resolution.Width);
         SetComProperty(activeX, "DesktopHeight", settings.Resolution.Height);
-        // SmartSizing 默认只缩小。连接前允许超出原像素尺寸，窗口放大时由原生控件同步缩放画面与鼠标。
-        // EnableZoom 为只写属性，只在 SmartSizing 开启时生效。1:1 模式仍然使用远端像素。
-        object enableZoom = true;
-        try { ((IMsRdpExtendedSettings)activeX).SetProperty("EnableZoom", ref enableZoom); }
-        catch (COMException ex) when (ex.HResult is unchecked((int)0x80070057) or unchecked((int)0x80020006)
-            or unchecked((int)0x80020003) or unchecked((int)0x80004001))
-        {
-            // 较旧的系统控件可能没有此属性，继续使用其支持的原生自适应缩小。
-        }
+        EnableZoom(activeX);
         ConfigurePreviewScaling(activeX, settings.ScalingMode);
 
         // 写入后读回，避免将未被 ActiveX 接受的分辨率当成已应用设置。
@@ -1187,15 +1148,6 @@ public sealed class ChildSessionPreviewControl : AxHost
         bool smartSizing = scalingMode == PreviewScalingMode.Adaptive;
         SetComProperty(advancedSettings, "SmartSizing", smartSizing);
         VerifyBooleanProperty(advancedSettings, "SmartSizing", smartSizing);
-    }
-
-    /// <summary>复用控件时重新协商剪贴板。核对失败时停止连接，避免沿用上一次的共享设置。</summary>
-    private void ConfigureClipboard(object activeX)
-    {
-        object settings = GetComProperty(activeX, "AdvancedSettings9")
-            ?? throw new InvalidOperationException(UiText.RdpAdvanced);
-        SetComProperty(settings, "RedirectClipboard", ShareClipboard);
-        VerifyBooleanProperty(settings, "RedirectClipboard", ShareClipboard);
     }
 
     /// <summary>
@@ -1259,19 +1211,7 @@ public sealed class ChildSessionPreviewControl : AxHost
         VerifyStringProperty(activeX, "Domain", credentials.Domain);
 
         using System.Security.SecureString password = credentials.CopyPassword();
-        IntPtr passwordBstr = Marshal.SecureStringToBSTR(password);
-        try
-        {
-            IMsRdpClientNonScriptable nonScriptable = (IMsRdpClientNonScriptable)activeX;
-
-            // 标记必须先于 COM 调用，以便即使调用抛错也尝试清理 ActiveX 内部状态。
-            _rdpPasswordWasSet = true;
-            nonScriptable.PutClearTextPassword(passwordBstr);
-        }
-        finally
-        {
-            Marshal.ZeroFreeBSTR(passwordBstr);
-        }
+        PutPassword(activeX, password, ref _rdpPasswordWasSet);
     }
 
     /// <summary>
@@ -1336,113 +1276,6 @@ public sealed class ChildSessionPreviewControl : AxHost
         }
     }
 
-    /// <summary>
-    /// 读取并核对 COM 整数属性。
-    /// </summary>
-    /// <param name="target">目标 COM 对象。</param>
-    /// <param name="propertyName">COM 属性名称。</param>
-    /// <param name="expectedValue">预期整数值。</param>
-    private static void VerifyIntegerProperty(object target, string propertyName, int expectedValue)
-    {
-        int actualValue = Convert.ToInt32(
-            GetComProperty(target, propertyName),
-            System.Globalization.CultureInfo.InvariantCulture);
-
-        if (actualValue != expectedValue)
-        {
-            throw new InvalidOperationException(
-                string.Format(UiText.RdpValueMismatch, propertyName, actualValue, expectedValue));
-        }
-    }
-
-    /// <summary>
-    /// 读取并核对 COM 布尔属性。
-    /// </summary>
-    /// <param name="target">目标 COM 对象。</param>
-    /// <param name="propertyName">COM 属性名称。</param>
-    /// <param name="expectedValue">预期布尔值。</param>
-    private static void VerifyBooleanProperty(object target, string propertyName, bool expectedValue)
-    {
-        bool actualValue = Convert.ToBoolean(
-            GetComProperty(target, propertyName),
-            System.Globalization.CultureInfo.InvariantCulture);
-
-        if (actualValue != expectedValue)
-        {
-            throw new InvalidOperationException(
-                string.Format(UiText.RdpValueMismatch, propertyName, actualValue, expectedValue));
-        }
-    }
-
-    /// <summary>
-    /// 通过 COM IDispatch 读取一个无参数属性。
-    /// </summary>
-    /// <param name="target">目标 COM 对象。</param>
-    /// <param name="propertyName">属性名称。</param>
-    /// <returns>COM 属性值。</returns>
-    private static object? GetComProperty(object target, string propertyName)
-    {
-        return target.GetType().InvokeMember(
-            propertyName,
-            BindingFlags.GetProperty | BindingFlags.Public | BindingFlags.Instance,
-            binder: null,
-            target,
-            args: null,
-            modifiers: null,
-            culture: System.Globalization.CultureInfo.InvariantCulture,
-            namedParameters: null);
-    }
-
-    /// <summary>
-    /// 通过 COM IDispatch 设置一个无参数属性。
-    /// </summary>
-    /// <param name="target">目标 COM 对象。</param>
-    /// <param name="propertyName">属性名称。</param>
-    /// <param name="value">需要写入的属性值。</param>
-    private static void SetComProperty(object target, string propertyName, object value)
-    {
-        target.GetType().InvokeMember(
-            propertyName,
-            BindingFlags.SetProperty | BindingFlags.Public | BindingFlags.Instance,
-            binder: null,
-            target,
-            args: [value],
-            modifiers: null,
-            culture: System.Globalization.CultureInfo.InvariantCulture,
-            namedParameters: null);
-    }
-
-    /// <summary>
-    /// 通过 COM IDispatch 调用一个无参数方法。
-    /// </summary>
-    /// <param name="target">目标 COM 对象。</param>
-    /// <param name="methodName">方法名称。</param>
-    private static void InvokeComMethod(object target, string methodName)
-    {
-        target.GetType().InvokeMember(
-            methodName,
-            BindingFlags.InvokeMethod | BindingFlags.Public | BindingFlags.Instance,
-            binder: null,
-            target,
-            args: null,
-            modifiers: null,
-            culture: System.Globalization.CultureInfo.InvariantCulture,
-            namedParameters: null);
-    }
-
-    /// <summary>
-    /// 解开反射调用包装异常，保留最内层 COM 错误诊断。
-    /// </summary>
-    /// <param name="exception">反射或 COM 调用抛出的异常。</param>
-    /// <returns>最内层 COM/反射异常。</returns>
-    private static Exception UnwrapComException(Exception exception)
-    {
-        Exception current = exception;
-        while (current is TargetInvocationException { InnerException: Exception innerException })
-        {
-            current = innerException;
-        }
-
-        return current;
-    }
+    /// <summary>通过同一套 IDispatch 约定读取预览控件的属性。</summary>
+    private static object? GetComProperty(object target, string propertyName) => RdpActiveX.Read(target, propertyName);
 }

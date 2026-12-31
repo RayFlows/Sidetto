@@ -1,5 +1,5 @@
 /*
- * 文件职责：描述本机 RDP 控件实际报告的连接事件，供宿主展示进度或记录诊断。
+ * 文件职责：描述 RDP 控件实际报告的连接事件，供宿主展示进度或记录诊断。
  * 数据边界：仅携带事件类型和原始数值。账户、凭据和用户输入均不属于事件数据。
  */
 namespace Sidetto.Windows.RemoteDesktop;
@@ -13,7 +13,7 @@ public readonly record struct RdpPreviewNotice(RdpPreviewEvent Kind, int Code = 
 /// <summary>按来源区分传输、Windows 登录和连接终止，子会话桌面就绪仍由 WTS 单独核验。</summary>
 public enum RdpPreviewEvent
 {
-    /// <summary>控件开始连接本机 RDP 服务。</summary>
+    /// <summary>控件开始连接指定的 RDP 服务。</summary>
     Connecting,
     /// <summary>RDP 传输连接已建立。</summary>
     Connected,
