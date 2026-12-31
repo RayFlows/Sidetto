@@ -66,6 +66,10 @@ You can choose Simplified Chinese or English during installation. To switch lang
 
 ## Getting started
 
+To connect to another Windows PC, open **Tools → Remote Desktop**. Enter the hostname or IP address, port (default 3389), username, optional domain and password. The remote desktop opens in a separate window. Turn on two-way clipboard sharing or relative mouse mode as needed, then select **Reconnect** to apply changes. Remote policies can restrict either clipboard direction. After disconnecting, enter the password again.
+
+### Use a local child session
+
 1. Open Sidetto on the main desktop and approve the Windows prompt. **Sidetto needs administrator access under your current Windows account.** If you cancel or use a different administrator account, the main window won't open.
 2. Open System check (环境检查). If Child sessions (子会话功能) shows Disabled (未启用), click Enable (启用子会话).
 3. By default, Sidetto uses your main desktop account, so you can keep using your existing app settings and sign-ins. To keep app data separate on the two desktops, click Add separate account (添加独立账户).

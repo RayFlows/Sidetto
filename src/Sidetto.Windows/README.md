@@ -20,6 +20,10 @@ panel1.Controls.Add(preview);
 2. **显示。** 有时候还需要您手动输入密码，所以在等连接完成的这段时间里，就要把登录界面显示出来。我们自己的窗口用定时器调用 [RefreshSessionStatus](../Sidetto.App/UI/MainWindow/ParchmentPreviewForm.cs)，读取 RDP 的连接状态和 Windows 返回的会话信息，再调用 `preview.SetPreviewState` 决定显示登录界面还是桌面。
 3. **断开。** 想保留里面运行的程序，调用 `preview.PreviewControl.DisconnectPreview()` 即可。要结束子会话，另有[注销接口](../Sidetto.Core/Sessions/IChildSessionTerminator.cs)。
 
+## 从 Sidetto 连接其他电脑
+
+[RemoteRdpProfile](./RemoteDesktop/RemoteRdpProfile.cs) 只保存目标、身份和输入选项。应用为每次连接创建一个 [RemoteRdpPreviewControl](./RemoteDesktop/RemoteRdpPreviewControl.cs)，把密码单独交给原生控件。它请求 CredSSP，由 Windows 显示服务器身份警告。连接和错误处理见[远程桌面](../Sidetto.App/Features/RemoteRdp/)，操作步骤见[使用说明](../../docs/remote-desktop.md#连接另一台-windows-电脑)。
+
 ## 怎么确认子会话的分辨率？
 
 比如您选了 2560 × 1440，把预览窗口缩小后，子会话里的桌面有多大？在 Sidetto 的活动日志里，先看「准备连接子会话」时请求的分辨率，再看 Windows 桌面就绪后核对的结果。断开连接再重新连接时会重新核对。

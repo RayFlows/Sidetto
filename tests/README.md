@@ -20,6 +20,17 @@ dotnet test --solution Sidetto.slnx -c Release --no-build -e SIDETTO_TEST_LANGUA
 
 要检查首页和连接窗口拖动时的重画、侧栏和四角位置，可以单独运行 `dotnet test --project tests/Sidetto.App.Tests/Sidetto.App.Tests.csproj -c Release --no-build --filter "TestCategory=OffscreenWindow"`。这些用例在所有显示器之外显示测试窗口，不激活窗口，也不连接子会话。新增同类测试时记得标上 `[TestCategory("OffscreenWindow")]`。
 
+## 怎么测出站远程桌面？
+
+运行 `dotnet test --solution Sidetto.slnx -c Release --no-build --filter "FullyQualifiedName~RemoteRdp"`。离屏用例会核对真实 ActiveX 的目标、端口、安全和输入属性，通过模拟窗口验证登录、断开、超时和重连，不会发起网络登录。
+
+有可用的第二台 Windows 电脑时，按[操作说明](../docs/remote-desktop.md#连接另一台-windows-电脑)做以下检查。
+
+1. 保持本机子会话运行，用获准的测试账户连接远程电脑，确认窗口中显示的是远程桌面。切页、最小化、恢复窗口和重新连接各试一次。
+2. 在两端分别复制无敏感信息的文本，开关剪贴板并重连后各测两个方向。有受限测试主机时再检查禁用重定向的提示。相对鼠标也要在支持相对输入的应用里分别测开和关。
+3. 分别用「断开连接」和窗口的 × 结束远程连接。确认远程密码已清除，本机预览仍能操作，也没有注销或触发恢复操作。
+4. 在受控环境下分别核对不可达端口、凭据拒绝、NLA 协商失败和证书警告。记录提示和代码，避免在截图或日志中包含真实凭据。
+
 ## 我的测试写在哪里？
 
 1. **改了子会话库。** [Sidetto.Core.Tests](./Sidetto.Core.Tests/) 里同时有 `Sidetto.Core` 和 `Sidetto.Windows` 的测试。比如自适应缩放算出来的画面大小对不对，见 [PreviewViewportTests.cs](./Sidetto.Core.Tests/RemoteDesktop/PreviewViewportTests.cs)。

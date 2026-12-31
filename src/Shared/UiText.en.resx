@@ -4394,4 +4394,100 @@ For earlier logs, hover over the “i” next to the filters and open the log fo
 &#xD;
 Try the main desktop account. For a separate account, see the version notes in System check and check for Windows updates.</value>
   </data>
+  <data name="RemoteRdpName" xml:space="preserve">
+    <value>Remote Desktop</value>
+  </data>
+  <data name="RemoteRdpTitle" xml:space="preserve">
+    <value>Remote Desktop (RDP)</value>
+  </data>
+  <data name="RemoteRdpSubtitle" xml:space="preserve">
+    <value>Connect to another Windows PC in a separate window.</value>
+  </data>
+  <data name="RemoteRdpServer" xml:space="preserve">
+    <value>Remote PC</value>
+  </data>
+  <data name="RemoteRdpServerHint" xml:space="preserve">
+    <value>Computer name or IP address</value>
+  </data>
+  <data name="RemoteRdpPort" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="RemoteRdpUser" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="RemoteRdpUserHint" xml:space="preserve">
+    <value>Username, DOMAIN\user or email address</value>
+  </data>
+  <data name="RemoteRdpDomainHint" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="RemoteRdpClipboard" xml:space="preserve">
+    <value>Share clipboard both ways</value>
+  </data>
+  <data name="RemoteRdpMouse" xml:space="preserve">
+    <value>Relative mouse mode</value>
+  </data>
+  <data name="RemoteRdpPrivacy" xml:space="preserve">
+    <value>Your password is held for this connection and reconnects. Enter it again after disconnecting.</value>
+  </data>
+  <data name="RemoteRdpOptionsHint" xml:space="preserve">
+    <value>Reconnect to apply changes. Remote policies can restrict either clipboard direction.</value>
+  </data>
+  <data name="RemoteRdpApply" xml:space="preserve">
+    <value>Settings changed. Select Reconnect to apply them.</value>
+  </data>
+  <data name="RemoteRdpOpen" xml:space="preserve">
+    <value>Show desktop</value>
+  </data>
+  <data name="RemoteRdpInvalidServer" xml:space="preserve">
+    <value>Enter a computer name or IP address. Enter the port separately.</value>
+  </data>
+  <data name="RemoteRdpInvalidPort" xml:space="preserve">
+    <value>Enter a port number from 1 to 65535.</value>
+  </data>
+  <data name="RemoteRdpInvalidAccount" xml:space="preserve">
+    <value>Check your username and domain. Leave Domain blank when using DOMAIN\user.</value>
+  </data>
+  <data name="RemoteRdpSetupFailed" xml:space="preserve">
+    <value>Windows could not set up the Remote Desktop control. Check the system components and connection options.</value>
+  </data>
+  <data name="RemoteRdpNetwork" xml:space="preserve">
+    <value>Cannot reach the remote PC. Check the network, address, port and Remote Desktop settings on that PC.</value>
+  </data>
+  <data name="RemoteRdpCredentials" xml:space="preserve">
+    <value>The remote PC rejected the credentials. Check the username, domain and password.</value>
+  </data>
+  <data name="RemoteRdpNla" xml:space="preserve">
+    <value>Network Level Authentication (NLA) failed. Check CredSSP policies on both PCs and connectivity to the domain.</value>
+  </data>
+  <data name="RemoteRdpCertificate" xml:space="preserve">
+    <value>Cannot verify the remote PC’s certificate. Check its hostname, certificate validity and chain of trust.</value>
+  </data>
+  <data name="RemoteRdpWarning" xml:space="preserve">
+    <value>Windows displayed an authentication warning. Verify the remote PC’s name and certificate before reconnecting.</value>
+  </data>
+  <data name="RemoteRdpClipboardRequested" xml:space="preserve">
+    <value>Two-way clipboard requested. If paste fails, check clipboard redirection policies on the remote PC.</value>
+  </data>
+  <data name="RemoteRdpClipboardBlocked" xml:space="preserve">
+    <value>Clipboard redirection is unavailable. Check remote policies or contact your administrator.</value>
+  </data>
+  <data name="RemoteRdpClipboardOff" xml:space="preserve">
+    <value>Clipboard sharing is off</value>
+  </data>
+  <data name="RemoteRdpClipboardRejected" xml:space="preserve">
+    <value>Windows could not apply clipboard redirection settings. Check local Remote Desktop policies before reconnecting.</value>
+  </data>
+  <data name="RemoteRdpMouseRejected" xml:space="preserve">
+    <value>The Remote Desktop control rejected the relative mouse setting. Try reconnecting with this option off.</value>
+  </data>
+  <data name="RemoteRdpDisconnectFailed" xml:space="preserve">
+    <value>Disconnection was not confirmed. The preview closed. Reconnect manually.</value>
+  </data>
+  <data name="RemoteRdpFailure" xml:space="preserve">
+    <value>The Remote Desktop connection failed. Check Remote Desktop settings on the remote PC.</value>
+  </data>
+  <data name="RemoteRdpCode" xml:space="preserve">
+    <value>{0} (code {1})</value>
+  </data>
 </root>

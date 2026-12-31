@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 
 namespace Sidetto.App;
 
-internal enum HomeIcon { None, Pass, Warning, Error, Desktop, Admin, User, Add, Folder, Log, Settings }
+internal enum HomeIcon { None, Pass, Warning, Error, Desktop, Admin, User, Add, Folder, Log, Settings, Remote }
 
 /// <summary>每个页面只有一个页头。返回键、标题、说明和右侧状态共用下方的内缩线。</summary>
 internal sealed class HomePageHeading : Panel
@@ -270,6 +270,11 @@ internal sealed class HomeLink : PaperCommandButton
                     g.DrawLine(pen, 6, 6, 12, 12);
                     g.DrawLine(pen, 6, 12, 12, 6);
                 }
+                break;
+            case HomeIcon.Remote:
+                g.DrawRectangle(pen, 1, 2, 16, 14);
+                g.DrawLines(pen, new PointF[] { new(4, 7), new(13, 7), new(10.5f, 4.5f) });
+                g.DrawLines(pen, new PointF[] { new(14, 11), new(5, 11), new(7.5f, 13.5f) });
                 break;
             case HomeIcon.Desktop:
                 g.DrawRectangle(pen, 1, 2.5f, 16, 10.5f);

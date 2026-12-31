@@ -8,10 +8,11 @@
 4. **游戏鼠标模式。** [GameMouse](./GameMouse/) 里，[GameMouseController.cs](./GameMouse/GameMouseController.cs) 负责开关和切换目标。比如按住 Alt 能不能把鼠标移出窗口，点回画面之后鼠标能在哪个范围内移动，可以看 [PreviewMouseCapture.cs](./GameMouse/PreviewMouseCapture.cs)。
 5. **观看模式和窗口快捷键。** 进入观看模式时怎么暂停游戏鼠标、点了画面要不要弹窗，可以看[这里](../UI/MainWindow/ParchmentPreviewForm.WatchMode.cs)。如果快捷键在主桌面里能用，点进子会话就用不了，可以先看 [ChildShortcutBinding.cs](./Hotkeys/ChildShortcutBinding.cs)。连续按了几次快捷键，顶部只显示最后一次的结果，见 [ShortcutBanner.cs](./Hotkeys/ShortcutBanner.cs)。
 6. **子会话启动项。** 主桌面账户和独立账户共用的批量开关、恢复原样和卸载时的处理都在 [Startup](./Startup/README.md)。主窗口启动时如何请求管理员权限、核对授权账户，见 [StartupElevation.cs](./Startup/StartupElevation.cs)。
-7. **远程连接与主桌面。** [Windows 远程桌面](./Recovery/) 处理的是您从另一台电脑连进这台电脑，之后又断开远程桌面的情况。Sidetto 窗口里的「断开连接」走的是主窗口的 `DisconnectPreview`。如果手机上的 UU 远程连到了子会话，怎么让它切回主桌面，可以看 [RemoteControl](./RemoteControl/README.md)。
+7. **远程连接与主桌面。** [Windows 远程桌面](./Recovery/) 处理的是您从另一台电脑连进这台电脑，之后又断开远程桌面的情况。本机子会话窗口里的「断开连接」走的是主窗口的 `DisconnectPreview`。如果手机上的 UU 远程连到了子会话，怎么让它切回主桌面，可以看 [RemoteControl](./RemoteControl/README.md)。
 8. **检查更新。** 启动时检查、手动检查、选下载源和安装更新的过程见 [Updates](./Updates/README.md)。
 9. **活动日志。** [Logging](./Logging/) 里，RDP 返回的错误码怎么显示看 [RdpActivityLog.cs](./Logging/RdpActivityLog.cs)，按顺序后台写入见 [ActivityLogWriter.cs](./Logging/ActivityLogWriter.cs)，筛选见 [ActivityLogView.cs](./Logging/ActivityLogView.cs)，日志保留多久看 [ActivityLogStore.cs](./Logging/ActivityLogStore.cs)，日志框和右边的滚动条看 [PaperTextFrame.cs](../UI/Controls/PaperTextFrame.cs)。
 10. **共享工作区。** 选择子会话里 AI 工具使用的工作目录、确认账户权限、迁移文件和拖拽导入，见 [Workspace](./Workspace/README.md)。
 11. **子会话助手。** 从子会话打开 Sidetto 时看 [ChildAssistantEntry.cs](./Assistant/ChildAssistantEntry.cs)。[身份核验](./Accounts/ChildSessionProof.cs)同时供助手、输入代理和启动项使用。自动助手的[主桌面入口](./Assistant/AssistantLink.cs)和[子会话入口](./Assistant/AssistantWorker.cs)共用[消息协议](./Assistant/AssistantProtocol.cs)。同账户下[接管手动助手](./Assistant/AssistantHandoff.cs)需先核实身份。独立账户只唤回已有助手，个人启动项可从[主桌面](./Startup/IndependentStartupPage.cs)或[助手](../UI/Dialogs/IndependentStartupEditor.cs)管理。
+12. **连接另一台 Windows 电脑。** [RemoteRdpPage](./RemoteRdp/RemoteRdpPage.cs) 收集地址、账户和输入选项。[RemoteRdpConnection](./RemoteRdp/RemoteRdpConnection.cs) 管理密码、重连顺序和[独立窗口](./RemoteRdp/RemoteRdpWindow.cs)，[RemoteRdpStatus](./RemoteRdp/RemoteRdpStatus.cs) 解释远程连接错误。
 
 [返回桌面应用](../README.md) · [改界面](../UI/README.md) · [改配置](../Settings/README.md)

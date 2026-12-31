@@ -4388,4 +4388,100 @@ Copyright 2021 Huawei Device Co., Ltd.</value>
 &#xD;
 可以先用主桌面账户连接。如果希望用独立账户，请在「环境检查」里查看版本说明，再检查 Windows 更新。</value>
   </data>
+  <data name="RemoteRdpName" xml:space="preserve">
+    <value>远程桌面</value>
+  </data>
+  <data name="RemoteRdpTitle" xml:space="preserve">
+    <value>远程桌面（RDP）</value>
+  </data>
+  <data name="RemoteRdpSubtitle" xml:space="preserve">
+    <value>连接另一台 Windows 电脑，远程桌面会在独立窗口中打开。</value>
+  </data>
+  <data name="RemoteRdpServer" xml:space="preserve">
+    <value>远程电脑</value>
+  </data>
+  <data name="RemoteRdpServerHint" xml:space="preserve">
+    <value>计算机名或 IP 地址</value>
+  </data>
+  <data name="RemoteRdpPort" xml:space="preserve">
+    <value>端口</value>
+  </data>
+  <data name="RemoteRdpUser" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+  <data name="RemoteRdpUserHint" xml:space="preserve">
+    <value>用户名、域\用户名或电子邮件地址</value>
+  </data>
+  <data name="RemoteRdpDomainHint" xml:space="preserve">
+    <value>可选</value>
+  </data>
+  <data name="RemoteRdpClipboard" xml:space="preserve">
+    <value>双向共享剪贴板</value>
+  </data>
+  <data name="RemoteRdpMouse" xml:space="preserve">
+    <value>相对鼠标模式</value>
+  </data>
+  <data name="RemoteRdpPrivacy" xml:space="preserve">
+    <value>密码仅供本次连接和重连使用。断开后需要重新输入。</value>
+  </data>
+  <data name="RemoteRdpOptionsHint" xml:space="preserve">
+    <value>更改开关后需重新连接。远端策略可能限制剪贴板共享的方向。</value>
+  </data>
+  <data name="RemoteRdpApply" xml:space="preserve">
+    <value>设置已更改。点击「重新连接」后生效。</value>
+  </data>
+  <data name="RemoteRdpOpen" xml:space="preserve">
+    <value>显示远程桌面</value>
+  </data>
+  <data name="RemoteRdpInvalidServer" xml:space="preserve">
+    <value>请填写计算机名或 IP 地址，并在端口栏单独填写端口。</value>
+  </data>
+  <data name="RemoteRdpInvalidPort" xml:space="preserve">
+    <value>请输入 1 到 65535 之间的端口号。</value>
+  </data>
+  <data name="RemoteRdpInvalidAccount" xml:space="preserve">
+    <value>请核对用户名和域。使用「域\用户名」时，所属域一栏请留空。</value>
+  </data>
+  <data name="RemoteRdpSetupFailed" xml:space="preserve">
+    <value>无法配置 Windows 远程桌面控件。请检查系统组件和连接选项。</value>
+  </data>
+  <data name="RemoteRdpNetwork" xml:space="preserve">
+    <value>无法连接到远程电脑。请检查网络、地址、端口和远端的远程桌面设置。</value>
+  </data>
+  <data name="RemoteRdpCredentials" xml:space="preserve">
+    <value>远程电脑未接受登录凭据。请核对用户名、域和密码。</value>
+  </data>
+  <data name="RemoteRdpNla" xml:space="preserve">
+    <value>网络级别身份验证（NLA）失败。请检查两台电脑的 CredSSP 策略及域连接。</value>
+  </data>
+  <data name="RemoteRdpCertificate" xml:space="preserve">
+    <value>无法验证远程电脑的证书。请核对主机名、证书有效期和信任链。</value>
+  </data>
+  <data name="RemoteRdpWarning" xml:space="preserve">
+    <value>Windows 显示了身份验证警告。请核对远程电脑的名称和证书后再连接。</value>
+  </data>
+  <data name="RemoteRdpClipboardRequested" xml:space="preserve">
+    <value>已请求双向剪贴板。若无法粘贴，请检查远端是否限制剪贴板重定向。</value>
+  </data>
+  <data name="RemoteRdpClipboardBlocked" xml:space="preserve">
+    <value>剪贴板重定向未启用。请检查远端策略或联系管理员。</value>
+  </data>
+  <data name="RemoteRdpClipboardOff" xml:space="preserve">
+    <value>未共享剪贴板</value>
+  </data>
+  <data name="RemoteRdpClipboardRejected" xml:space="preserve">
+    <value>Windows 无法应用剪贴板重定向设置。请检查本机的远程桌面策略后重连。</value>
+  </data>
+  <data name="RemoteRdpMouseRejected" xml:space="preserve">
+    <value>Windows 远程桌面控件拒绝了相对鼠标设置。请尝试关闭此选项后重连。</value>
+  </data>
+  <data name="RemoteRdpDisconnectFailed" xml:space="preserve">
+    <value>未收到远程电脑的断开确认，已关闭本次预览。请手动重新连接。</value>
+  </data>
+  <data name="RemoteRdpFailure" xml:space="preserve">
+    <value>远程桌面连接失败。请检查远程电脑的远程桌面设置。</value>
+  </data>
+  <data name="RemoteRdpCode" xml:space="preserve">
+    <value>{0}（代码 {1}）</value>
+  </data>
 </root>
